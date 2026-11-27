@@ -22,13 +22,13 @@ function nameOf(emoji: string) {
   return name?.replace(/_/g, " ");
 }
 
-function derive(reactions: WireReaction[], selfId: string, peerName: string): Reaction[] {
+function derive(reactions: WireReaction[], selfId: string, nameFor: (userId: string) => string): Reaction[] {
   const groups = new Map<string, Reaction>();
   for (const { emoji, userId } of reactions) {
     const group = groups.get(emoji) ?? { emoji, count: 0, people: [] };
     group.count += 1;
     if (userId === selfId) group.mine = true;
-    else group.people?.push(peerName);
+    else group.people?.push(nameFor(userId));
     groups.set(emoji, group);
   }
   return [...groups.values()];
@@ -45,16 +45,16 @@ function single(next: Reaction[], previous: Reaction[]) {
 }
 
 export function MessageReactions({
-  reactions, selfId, peerName, onReact, onFailed, onOpenChange,
+  reactions, selfId, nameFor, onReact, onFailed, onOpenChange,
 }: {
   reactions: WireReaction[];
   selfId: string;
-  peerName: string;
+  nameFor: (userId: string) => string;
   onReact: (emoji: string | null) => Promise<unknown>;
   onFailed: () => void;
   onOpenChange?: (open: boolean) => void;
 }) {
-  const server = useMemo(() => derive(reactions, selfId, peerName), [reactions, selfId, peerName]);
+  const server = useMemo(() => derive(reactions, selfId, nameFor), [reactions, selfId, nameFor]);
   const [local, setLocal] = useState(server);
   const [seen, setSeen] = useState(server);
   if (seen !== server) {

@@ -36,6 +36,22 @@ test("ciphertext opens only on addressed devices and authenticates its sender an
   assert.equal(sender.privateSigningKey.extractable, false);
 });
 
+test("a group message opens on every member device and nowhere else", async () => {
+  const [alice, bob, carol, outsider] = await Promise.all([0, 1, 2, 3].map(() => generateDevice(randomUUID())));
+  const [aliceTablet, bobLaptop] = await Promise.all([generateDevice(alice.userId), generateDevice(bob.userId)]);
+  const members = [alice, aliceTablet, bob, bobLaptop, carol];
+  const id = randomUUID();
+  const encrypted = await encryptMessage(id, randomUUID(), alice, members, "Hi team");
+  assert.deepEqual(Object.keys(encrypted.envelopes).sort(), members.map(({ id }) => id).sort());
+  for (const device of members) {
+    const message = { ...encrypted, senderId: alice.userId, envelope: encrypted.envelopes[device.id] };
+    assert.equal(await decryptMessage(id, device, alice, message), "Hi team");
+  }
+  const leaked = { ...encrypted, senderId: alice.userId, envelope: encrypted.envelopes[carol.id] };
+  await assert.rejects(decryptMessage(id, outsider, alice, leaked));
+  await assert.rejects(decryptMessage(id, carol, bob, leaked));
+});
+
 test("device directories verify approval chains and signed removals", async () => {
   const userId = randomUUID();
   const [first, second, third] = await Promise.all(Array.from({ length: 3 }, () => generateDevice(userId)));

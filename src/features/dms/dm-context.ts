@@ -1,5 +1,5 @@
 import { ApiError } from "@/lib/api";
-import { dmApi, type WireMessage, type WireReaction, type WireVote } from "./dm-api";
+import { dmApi, type DmUser, type SystemEvent, type WireMessage, type WireReaction, type WireReceipt, type WireVote } from "./dm-api";
 import {
   DeviceTrustError, decryptMessage, encryptMessage, fingerprint, formatCode, matchDevice,
   verifyDirectory, type DeviceKeys, type EncryptedMessage, type LocalDevice, type ReceivedMessage,
@@ -8,47 +8,77 @@ import { historicalSenderKeys, pinConversation, rememberRemovals, rootStatus, tr
 import { decodePayload, type MessagePayload } from "./message-payload";
 
 export type DisplayMessage = Pick<ReceivedMessage, "id" | "senderId" | "sequence" | "createdAt">
-  & Omit<MessagePayload, "text"> & { text: string | null; editedAt: string | null; reactions: WireReaction[]; votes: WireVote[] };
+  & Omit<MessagePayload, "text"> & {
+    text: string | null; editedAt: string | null; reactions: WireReaction[]; votes: WireVote[];
+    readBy: WireReceipt[]; system: SystemEvent | null;
+  };
 
 export type Context = Awaited<ReturnType<typeof readContext>>;
 
 export async function readContext(id: string, device: LocalDevice, signal?: AbortSignal) {
-  const { members, devices, inviteStatus, invitedBy, requestSent, selfOptedOut, peerOptedOut } = await dmApi.context(id, device, signal);
-  const peer = members.find(({ id }) => id !== device.userId);
+  const { kind, name, members, former, devices, inviteStatus, invitedBy, requestSent, selfOptedOut, peerOptedOut } = await dmApi.context(id, device, signal);
   const self = members.find(({ id }) => id === device.userId);
-  if (!self || !peer || members.length !== 2)
+  const others = members.filter(({ id }) => id !== device.userId);
+  if (!self || (kind === "direct" && (others.length !== 1 || members.length !== 2)))
     throw new DeviceTrustError("The conversation participants could not be verified.");
-  const [own, theirs] = await Promise.all([verifyDirectory(self.id, devices), verifyDirectory(peer.id, devices)]);
+  const own = await verifyDirectory(self.id, devices);
   if (!own || !await trustedRoot(self.id, own.root, false)) {
     throw new DeviceTrustError("This browser’s approval could not be verified.");
   }
   await rememberRemovals(self.id, own);
   if (!own.active.some((entry) => matchDevice(device, entry)))
     throw new DeviceTrustError("This browser’s approval could not be verified.");
-  if (!await pinConversation(self.id, id, peer.id))
+  // Direct chats pin their one peer. Group rosters change, and the server announces each change as a system message.
+  if (kind === "direct" && !await pinConversation(self.id, id, others[0]!.id))
     throw new DeviceTrustError("The conversation participants could not be verified.");
-  const peerTrusted = theirs ? await trustedRoot(self.id, theirs.root, true) : false;
-  if (theirs && peerTrusted) await rememberRemovals(self.id, theirs);
-  const peerIdentity = theirs && !peerTrusted ? await rootStatus(self.id, theirs.root) : undefined;
+  const people = await Promise.all(others.map(async (member) => {
+    const directory = await verifyDirectory(member.id, devices);
+    const trusted = directory ? await trustedRoot(self.id, directory.root, true) : false;
+    if (directory && trusted) await rememberRemovals(self.id, directory);
+    const identity = directory && !trusted ? await rootStatus(self.id, directory.root) : undefined;
+    return { member, directory, trusted, identity };
+  }));
+  // Former members only ever send old messages, so their keys are used to read, never to encrypt.
+  const departed = await Promise.all(former.map(async (person) => {
+    const directory = await verifyDirectory(person.id, devices);
+    return { directory, trusted: directory ? await trustedRoot(self.id, directory.root, true) : false };
+  }));
   const senderKeys = new Map<string, DeviceKeys>(own.verified);
-  if (theirs) {
-    for (const [key, sender] of await historicalSenderKeys(self.id, theirs, devices)) senderKeys.set(key, sender);
-    if (peerTrusted) for (const [key, sender] of theirs.verified) senderKeys.set(key, sender);
+  for (const { directory, trusted } of [...people, ...departed]) {
+    if (!directory) continue;
+    for (const [key, sender] of await historicalSenderKeys(self.id, directory, devices)) senderKeys.set(key, sender);
+    if (trusted) for (const [key, sender] of directory.verified) senderKeys.set(key, sender);
   }
+  // The person whose security code needs checking, else the first other member, drives the code panel.
+  const focus = people.find(({ identity }) => identity) ?? people[0];
+  const theirs = focus?.directory;
+  const receiving = people.filter(({ member }) => member.receives);
   return {
-    self, peer, own, theirs, inviteStatus, invitedBy, requestSent, selfOptedOut, peerOptedOut, senderKeys, peerIdentity,
+    id, kind, name, self, members, former, others, people, own, theirs,
+    peer: focus?.member ?? self,
+    /** Devices other than our own that every send must be encrypted for. */
+    recipients: receiving.flatMap(({ directory }) => directory?.active ?? []),
+    /** Receiving members with no verified device; a direct chat can't send until its peer has one. */
+    unreachable: receiving.filter(({ directory }) => !directory?.active.length).map(({ member }) => member),
+    inviteStatus, invitedBy, requestSent, selfOptedOut, peerOptedOut, senderKeys,
+    peerIdentity: focus?.identity,
     peerCode: theirs ? formatCode(await fingerprint(theirs.root)) : "",
   };
 }
 
+/** Everyone who has been in the chat by id, so names resolve for people who since left too. */
+export function memberById(context: Pick<Context, "members" | "former">) {
+  return new Map<string, DmUser>([...context.former, ...context.members].map((person) => [person.id, person]));
+}
+
 export async function decryptPage(id: string, device: LocalDevice, context: Context, messages: WireMessage[]) {
   return Promise.all(messages.map(async (message): Promise<DisplayMessage> => {
+    const { id: messageId, senderId, sequence, createdAt, editedAt, reactions, votes, readBy, system, envelope } = message;
+    const unreadable = { id: messageId, senderId, sequence, createdAt, editedAt, reactions, votes, readBy, system, text: null };
     const sender = context.senderKeys.get(message.senderDeviceId);
-    const { id: messageId, senderId, sequence, createdAt, editedAt, reactions, votes } = message;
-    const unreadable = { id: messageId, senderId, sequence, createdAt, editedAt, reactions, votes, text: null };
-    if (!sender) return unreadable;
+    if (message.kind === "system" || !sender || !envelope) return unreadable;
     try {
-      return { ...unreadable, ...decodePayload(await decryptMessage(id, device, sender, message)) };
+      return { ...unreadable, ...decodePayload(await decryptMessage(id, device, sender, { ...message, envelope })) };
     } catch {
       return unreadable;
     }
@@ -68,13 +98,16 @@ export async function transmitMessage({ id, device, signal, peerId, messageId, p
 }) {
   for (let attempt = 0; ; attempt++) {
     const next = await readContext(id, device, signal);
-    if (peerId && next.peer.id !== peerId) throw new DeviceTrustError("The conversation participants changed. This conversation is locked.");
+    if (peerId && next.kind === "direct" && next.peer.id !== peerId)
+      throw new DeviceTrustError("The conversation participants changed. This conversation is locked.");
     if (next.peerIdentity) {
       onStale?.();
-      throw new DeviceTrustError("Verify the contact’s new security code before sending.");
+      throw new DeviceTrustError(next.kind === "group"
+        ? `Verify @${next.peer.handle}’s new security code before sending.`
+        : "Verify the contact’s new security code before sending.");
     }
-    if (!next.theirs?.active.length) throw new Error("The other person needs a verified device to receive messages.");
-    const body = await encryptMessage(id, messageId, device, [...next.own.active, ...next.theirs.active], payload);
+    if (next.kind === "direct" && next.unreachable.length) throw new Error("The other person needs a verified device to receive messages.");
+    const body = await encryptMessage(id, messageId, device, [...next.own.active, ...next.recipients], payload);
     try {
       await send(body, signal);
       return next;

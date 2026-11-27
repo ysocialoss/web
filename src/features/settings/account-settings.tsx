@@ -40,6 +40,7 @@ import {
 import { ConnectionsPanel } from "@/features/settings/connections-panel";
 import { NavigationEditor } from "./navigation-editor";
 import { NotificationPreferences } from "./notification-preferences";
+import { ReadReceiptsRow } from "./read-receipts-row";
 import { SettingsGroup } from "./settings-group";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -614,6 +615,7 @@ function SignedInSettings({
 
                 <Section title="Privacy and safety">
                   <SettingsGroup>
+                    <ReadReceiptsRow />
                     <button
                       type="button"
                       aria-haspopup="dialog"

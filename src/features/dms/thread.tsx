@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type FormEvent, type ReactElement, type RefObject } from "react";
-import { ArrowDown, ArrowLeft, Ban, Search, CornerUpLeft, EyeOff, LockKeyhole, Mail, SendHorizontal, ShieldCheck, ShieldQuestion, X } from "lucide-react";
-import { Link, useSearchParams } from "react-router";
+import { ArrowDown, ArrowLeft, Ban, Search, CornerUpLeft, EyeOff, LockKeyhole, LogOut, Mail, SendHorizontal, ShieldCheck, ShieldQuestion, Users, X } from "lucide-react";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { DisplayName } from "@/components/display-name";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
@@ -10,8 +10,8 @@ import { MentionTextarea } from "@/features/feed/mention-textarea";
 import { useNotifications } from "@/features/notifications/notifications-context";
 import { ApiError } from "@/lib/api";
 import { peekEmojiIndex, renderShortcodes } from "@/lib/emoji";
-import { dmApi, dmError, requestLimit, type InviteResponse, type WireMessage } from "./dm-api";
-import { decryptPage, readContext, transmitMessage, type Context, type DisplayMessage } from "./dm-context";
+import { dmApi, dmError, requestLimit, type DmUser, type InviteResponse, type WireMessage } from "./dm-api";
+import { decryptPage, memberById, readContext, transmitMessage, type Context, type DisplayMessage } from "./dm-context";
 import { DeviceTrustError, matchDevice, messageByteLimit, type LocalDevice } from "./dm-crypto";
 import { sendTyping, subscribeDm, useDmUpdates, type DmLiveEvent } from "./dm-live";
 import { useVisibleMessageReads } from "./dm-read";
@@ -24,7 +24,11 @@ import { FileDraftChip, useFileDraft } from "./file-message";
 import { TypingBubble } from "./typing-bubble";
 import { Collapse } from "@/components/ui/collapse";
 import { ThreadSearch } from "./thread-search";
-import { MessageRow, nameOf, PersonAvatar, reportText, type RowActions, type OutgoingMessage } from "./message-row";
+import { MessageRow, nameOf, PersonAvatar, reportText, type RowActions, type OutgoingMessage, type SeenMarker } from "./message-row";
+import { GroupAvatar, groupTitle } from "./group-avatar";
+import { GroupInfo } from "./group-info";
+import { MessageInfo } from "./message-info";
+import { SystemMessage } from "./system-message";
 import { EarlierMessagesSkeleton, ThreadSkeleton } from "./messages-loading";
 import { maxReportContext } from "@/features/reports/report-dialog";
 import { useMessageWindow } from "./message-window";
@@ -48,6 +52,7 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
   onClose: () => void;
   renderCloseConfirmation: (trigger: ReactElement) => ReactElement;
 }) {
+  const navigate = useNavigate();
   const { refresh: refreshNotifications } = useNotifications();
   const { refresh: refreshUnread } = useDmUnread();
   const [context, setContext] = useState<Context>();
@@ -74,7 +79,14 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [flashId, setFlashId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<DisplayMessage | null>(null);
-  const [typing, setTyping] = useState(false);
+  // Who is typing, newest last; each person drops off a few seconds after their last keystroke.
+  const [typing, setTyping] = useState<string[]>([]);
+  const typingTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const [infoFor, setInfoFor] = useState<DisplayMessage | null>(null);
+  const [groupInfo, setGroupInfo] = useState(false);
+  // The copy opened from the ⋯ drawer, kept apart so the header's panel doesn't open with it.
+  const [menuGroupInfo, setMenuGroupInfo] = useState(false);
+  const [receiptsOn, setReceiptsOn] = useState(true);
   const [recording, setRecording] = useState(false);
   const [searching, setSearching] = useState(false);
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
@@ -87,7 +99,6 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
   const sendBusy = useRef(false);
   const paging = useRef(false);
   const historyVersion = useRef(0);
-  const typingTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const typingSent = useRef(0);
   const setOutbox = useCallback((update: (current: OutgoingMessage[]) => OutgoingMessage[]) => {
     updateOutbox(id, update);
@@ -187,10 +198,12 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
           const arrived = new Set(incoming.map(({ id }) => id));
           setOutbox((current) => current.some(({ id }) => arrived.has(id)) ? current.filter(({ id }) => !arrived.has(id)) : current);
         }
-        const fromPeer = incoming.filter(({ senderId, sequence }) => senderId === next.peer.id
+        const fromPeer = incoming.filter(({ senderId, sequence, system }) => senderId !== next.self.id && !system
           && (!previousCursor || BigInt(sequence) > BigInt(previousCursor))).length;
         if (fromPeer) {
-          setTyping(false);
+          const senders = new Set(incoming.map(({ senderId }) => senderId));
+          for (const sender of senders) clearTimeout(typingTimers.current.get(sender));
+          setTyping((current) => current.some((userId) => senders.has(userId)) ? current.filter((userId) => !senders.has(userId)) : current);
           if (!firstPage && !stickToBottom.current) setNewMessages((count) => count + fromPeer);
         }
       }
@@ -203,7 +216,7 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
   }, [id, device, setOutbox]);
   const threadChange = useCallback((event: DmLiveEvent) => {
     if (event.type === "devices") return true;
-    if (event.type === "conversation" && event.id === id && !event.message && !event.read) return event.roster;
+    if (event.type === "conversation" && event.id === id && !event.message && !event.read && !event.receipts) return event.roster;
   }, [id]);
   const refreshNow = useDmUpdates(device.userId, refresh, threadChange);
   useEffect(() => {
@@ -232,16 +245,46 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
     }
   }, [id, device]);
 
+  const refreshReceipts = useCallback(async () => {
+    const signal = operations.current?.signal;
+    if (!signal) return;
+    try {
+      const { messages: latest } = await dmApi.messages(id, device, undefined, signal);
+      const receipts = new Map(latest.map((message) => [message.id, message.readBy]));
+      if (!signal.aborted) setMessages((list) => list?.map((entry) => {
+        const readBy = receipts.get(entry.id);
+        return readBy && JSON.stringify(readBy) !== JSON.stringify(entry.readBy) ? { ...entry, readBy } : entry;
+      }));
+    } catch {
+      // Receipts catch up on the next refresh.
+    }
+  }, [id, device]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    dmApi.preferences(controller.signal).then(({ readReceipts }) => setReceiptsOn(readReceipts)).catch(() => {});
+    return () => controller.abort();
+  }, []);
+
   useEffect(() => subscribeDm(device.userId, (event) => {
     if (event.type === "typing" && event.id === id) {
-      setTyping(true);
-      clearTimeout(typingTimer.current);
-      typingTimer.current = setTimeout(() => setTyping(false), 5500);
+      const { userId } = event;
+      setTyping((current) => current.includes(userId) ? current : [...current, userId]);
+      clearTimeout(typingTimers.current.get(userId));
+      typingTimers.current.set(userId, setTimeout(() => {
+        typingTimers.current.delete(userId);
+        setTyping((current) => current.filter((entry) => entry !== userId));
+      }, 5500));
     } else if (event.type === "conversation" && event.id === id && event.message) {
       void refreshOne(event.message);
+    } else if (event.type === "conversation" && event.id === id && event.receipts) {
+      void refreshReceipts();
     }
-  }), [device.userId, id, refreshOne]);
-  useEffect(() => () => clearTimeout(typingTimer.current), []);
+  }), [device.userId, id, refreshOne, refreshReceipts]);
+  useEffect(() => {
+    const timers = typingTimers.current;
+    return () => { for (const timer of timers.values()) clearTimeout(timer); };
+  }, []);
 
   const acknowledge = useCallback(async (ids: string[], signal: AbortSignal) => {
     await dmApi.read(id, device, ids, signal);
@@ -278,6 +321,14 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
     try {
       await dmApi.respondToInvite(id, device, response, signal);
       if (signal.aborted) return;
+      if (response === "declined" && contextRef.current?.kind === "group") {
+        // Declining a group invite leaves it.
+        onChange();
+        void refreshNotifications();
+        refreshUnread();
+        void navigate("/messages");
+        return;
+      }
       if (contextRef.current) {
         contextRef.current = { ...contextRef.current, inviteStatus: response };
         setContext(contextRef.current);
@@ -357,11 +408,19 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
   const requestCount = Math.max(context?.requestSent ?? 0, sentInRequest + outbox.filter(({ delivery }) => delivery !== "failed").length);
   const requestOpen = asked && requestCount < requestLimit;
   const peer = context?.peer;
-  const needsDevice = !!context && !context.theirs?.active.length;
+  const group = context?.kind === "group";
+  const people = useMemo(() => context ? memberById(context) : new Map<string, DmUser>(), [context]);
+  const title = context ? group ? groupTitle(context.name, context.members, context.self.id) : nameOf(context.peer) : "";
+  const inviter = context?.invitedBy ? people.get(context.invitedBy) : undefined;
+  const typists = typing.flatMap((userId) => {
+    const person = people.get(userId) ?? (peer?.id === userId ? peer : undefined);
+    return person ? [person] : [];
+  });
+  const needsDevice = !!context && !group && context.unreachable.length > 0;
   const paused = !!context && (context.peerOptedOut || context.selfOptedOut);
   const canSend = (accepted || requestOpen) && !needsDevice && !paused && !context?.peerIdentity && !locked;
   const payload = encodePayload({ text: withEmoji(draft.trim()), reply: replyTo?.id });
-  const replyAuthor = context && replyTo ? (replyTo.senderId === device.userId ? context.self : context.peer) : null;
+  const replyAuthor = context && replyTo ? people.get(replyTo.senderId) ?? (replyTo.senderId === device.userId ? context.self : context.peer) : null;
   const tooLong = new TextEncoder().encode(payload).length > messageByteLimit;
 
   const deliver = useCallback(async (message: OutgoingMessage) => {
@@ -497,6 +556,7 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
         throw error;
       }
     },
+    info: setInfoFor,
     jump(messageId) {
       historyWindow.current?.scrollToMessage(messageId);
       setFlashId(messageId);
@@ -545,12 +605,20 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
   if (!messages && !readError) return <ThreadSkeleton />;
 
   return (
-    <section aria-label={peer ? `Conversation with ${nameOf(peer)}` : "Conversation"} className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
+    <section aria-label={context ? group ? `Group chat ${title}` : `Conversation with ${title}` : "Conversation"} className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
       <header className="flex shrink-0 items-center gap-1.5 border-b border-border px-2 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-4 md:pt-2">
         <Link to="/messages" aria-label="Back to conversations" className="grid size-10 shrink-0 place-items-center rounded-lg outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring md:hidden">
           <ArrowLeft aria-hidden="true" className="size-5" />
         </Link>
-        {peer ? (
+        {context && group ? (
+          <button type="button" onClick={() => setGroupInfo(true)} className="group/profile flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1 py-0.5 text-left outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">
+            <GroupAvatar members={context.members} selfId={context.self.id} />
+            <span className="min-w-0 flex-1">
+              <h2 className="truncate text-sm font-semibold group-hover/profile:underline">{title}</h2>
+              <span className="block truncate text-xs text-muted-foreground">{context.members.length} people</span>
+            </span>
+          </button>
+        ) : peer ? (
           <Link to={`/@${peer.handle}`} className="group/profile flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1 py-0.5 outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">
             <PersonAvatar user={peer} />
             <span className="min-w-0 flex-1">
@@ -574,8 +642,17 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
           hideTitle
           trigger={<IconButton label="Conversation options" aria-label="Conversation options"><span aria-hidden="true" className="text-lg leading-none">⋯</span></IconButton>}
           items={[
+            ...(group && context ? [{
+              label: "Group info", icon: Users, kind: "action" as const, onClick: () => setGroupInfo(true),
+              renderInDrawer: (trigger: ReactElement) => (
+                <GroupInfo trigger={trigger} open={menuGroupInfo} onOpenChange={setMenuGroupInfo} context={context} device={device}
+                  onChange={() => { onChange(); refreshNow(); }} />
+              ),
+            }] : []),
             { label: "Security code", icon: ShieldCheck, kind: "action", onClick: () => setShowCode(true) },
-            { label: "Close conversation", icon: EyeOff, kind: "action", onClick: onClose, renderInDrawer: renderCloseConfirmation, destructive: true },
+            group
+              ? { label: "Leave group", icon: LogOut, kind: "action", onClick: onClose, renderInDrawer: renderCloseConfirmation, destructive: true }
+              : { label: "Close conversation", icon: EyeOff, kind: "action", onClick: onClose, renderInDrawer: renderCloseConfirmation, destructive: true },
           ]}
         />
       </header>
@@ -583,8 +660,9 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
         {context && <ThreadSearch
           device={device}
           conversationId={id}
-          peer={context.peer}
+          peer={group ? { id: context.id, handle: "", displayName: "Others", avatarUrl: null, paint: null } : context.peer}
           self={context.self}
+          people={people}
           lastMessageAt={messages?.at(-1)?.createdAt ?? null}
           onPick={(messageId) => setParams((current) => { const next = new URLSearchParams(current); next.set("m", messageId); return next; }, { replace: true })}
           onClose={() => setSearching(false)}
@@ -592,7 +670,7 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
       </Collapse>
       {context?.peerIdentity && (
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-2 text-sm" role="status">
-          <p>Verify this contact’s new security code before sending messages.</p>
+          <p>{group ? `Verify @${peer?.handle}’s new security code before sending messages.` : "Verify this contact’s new security code before sending messages."}</p>
           {!showCode && <Button size="sm" variant="outline" onClick={() => setShowCode(true)}>View code</Button>}
         </div>
       )}
@@ -610,7 +688,19 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
         </div>
       </Collapse>
 
-      {context?.inviteStatus === "pending" && !locked && context.invitedBy !== device.userId && (
+      {group && context?.inviteStatus === "pending" && !locked && (
+        <div className="flex shrink-0 flex-col gap-3 border-b border-border bg-muted/30 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 text-sm">
+            <p className="font-medium">{inviter ? `${nameOf(inviter)} added you to this group` : "You were added to this group"}</p>
+            <p className="text-xs text-muted-foreground">Accept to send messages. Declining leaves the group.</p>
+          </div>
+          <div className="flex shrink-0 gap-2">
+            <Button size="sm" disabled={responding} onClick={() => void respond("accepted")}>Accept</Button>
+            <Button size="sm" variant="outline" disabled={responding} onClick={() => void respond("declined")}>Decline</Button>
+          </div>
+        </div>
+      )}
+      {!group && context?.inviteStatus === "pending" && !locked && context.invitedBy !== device.userId && (
         <div className="flex shrink-0 flex-col gap-3 border-b border-border bg-muted/30 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0 text-sm">
             <p className="font-medium">@{context.peer.handle} wants to message you</p>
@@ -661,14 +751,14 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
             {scroller && content && hasHistory && messages && (messages.length > 0 || outbox.length > 0) && (
               <MessageRows
                 historyWindow={historyWindow} scroller={scroller} content={content} stickToBottom={stickToBottom}
-                messages={messages} outbox={outbox} peer={context.peer} self={context.self} conversationId={id} byId={byId} actions={actions} acknowledge={acknowledge}
+                messages={messages} outbox={outbox} peer={context.peer} self={context.self} people={people} group={group} conversationId={id} byId={byId} actions={actions} acknowledge={acknowledge}
                 editingId={editingId} setEditingId={setEditingId} selectedId={selectedId} setSelectedId={setSelectedId}
                 flashId={flashId} fadingOlder={fadingOlder} canWrite={accepted} retry={deliver} dismiss={dismissOutgoing}
                 retryDisabled={sending || paused || needsDevice || !!context.peerIdentity || blocked || blocker}
               />
             )}
             {blocked && !locked && <p className="px-2 pt-3 text-sm text-muted-foreground">@{context.peer.handle} isn’t accepting messages from you.</p>}
-            {typing && peer && accepted && <TypingBubble user={peer} />}
+            {accepted && typists.length > 0 && <TypingBubble users={typists} />}
           </div>
         </div>
         {newMessages > 0 && (
@@ -776,7 +866,7 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
                     value={draft}
                     onValueChange={onDraft}
                     onChange={(event) => onDraft(event.target.value)}
-                    placeholder={!canSend && !accepted && !requestOpen ? "Waiting for them to accept" : peer ? `Message @${peer.handle}` : "Message"}
+                    placeholder={!canSend && !accepted && !requestOpen ? group ? "Accept the invite to write" : "Waiting for them to accept" : group ? `Message ${title}` : peer ? `Message @${peer.handle}` : "Message"}
                     disabled={!canSend}
                     rows={1}
                     dropUp
@@ -806,23 +896,27 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
         open={!!deleting}
         onOpenChange={(open) => { if (!open) setDeleting(null); }}
         title="Delete this message?"
-        description="It disappears for both of you and can’t be brought back."
+        description={group ? "It disappears for everyone and can’t be brought back." : "It disappears for both of you and can’t be brought back."}
         confirmLabel="Delete"
         destructive
         onConfirm={deleteMessage}
       />
+      {context && <MessageInfo message={infoFor} members={context.members} selfId={context.self.id} receiptsOn={receiptsOn} onClose={() => setInfoFor(null)} />}
+      {context && group && <GroupInfo open={groupInfo} onOpenChange={setGroupInfo} context={context} device={device} onChange={() => { onChange(); refreshNow(); }} />}
     </section>
   );
 }
 
 const MessageRows = memo(function MessageRows({
-  messages, outbox, peer, self, conversationId, byId, actions, acknowledge, editingId, setEditingId, selectedId, setSelectedId,
+  messages, outbox, peer, self, people, group, conversationId, byId, actions, acknowledge, editingId, setEditingId, selectedId, setSelectedId,
   flashId, fadingOlder, canWrite, retry, dismiss, retryDisabled, historyWindow, scroller, content, stickToBottom,
 }: {
   messages: DisplayMessage[];
   outbox: OutgoingMessage[];
   peer: Context["peer"];
   self: Context["self"];
+  people: ReadonlyMap<string, DmUser>;
+  group: boolean;
   conversationId: string;
   byId: Map<string, DisplayMessage>;
   actions: RowActions;
@@ -853,14 +947,33 @@ const MessageRows = memo(function MessageRows({
       const date = new Date(message.createdAt);
       const day = dateFormat.format(date);
       const newDay = !previous || dateFormat.format(new Date(previous.createdAt)) !== day;
-      const withHeader = newDay || previous.senderId !== message.senderId
-        || date.getTime() - Date.parse(previous.createdAt) > 5 * 60_000 || !!message.reply;
+      const system = "system" in message ? message.system : null;
+      const withHeader = !system && (newDay || previous.senderId !== message.senderId || ("system" in previous && !!previous.system)
+        || date.getTime() - Date.parse(previous.createdAt) > 5 * 60_000 || !!message.reply);
       const estimatedHeight = (withHeader ? 55 : 28) + (newDay ? 38 : 0) + (message.reply ? 18 : 0)
         + (message.text ? Math.floor(message.text.length / 55) * 20 : 0)
         + (message.gif ? 180 : message.voice ? 66 : message.poll ? 110 : message.file ? 64 : 0);
-      return { id: message.id, estimatedHeight, message, day, newDay, withHeader, sender: message.senderId === self.id ? self : peer };
+      const sender = people.get(message.senderId) ?? (message.senderId === self.id ? self : peer);
+      return { id: message.id, estimatedHeight: system ? 36 + (newDay ? 38 : 0) : estimatedHeight, message, day, newDay, withHeader, sender, system };
     });
-  }, [messages, outbox, self, peer]);
+  }, [messages, outbox, self, peer, people]);
+  // Each reader's marker sits under the newest message they've read. Direct chats only mark your own messages.
+  const seen = useMemo(() => {
+    const latest = new Map<string, { messageId: string; receipt: DisplayMessage["readBy"][number] }>();
+    for (const message of messages) {
+      if (message.system || (!group && message.senderId !== self.id)) continue;
+      for (const receipt of message.readBy) {
+        if (receipt.userId !== self.id && receipt.userId !== message.senderId) latest.set(receipt.userId, { messageId: message.id, receipt });
+      }
+    }
+    const markers = new Map<string, SeenMarker>();
+    for (const { messageId, receipt } of latest.values()) {
+      const marker = markers.get(messageId) ?? { receipts: [], group };
+      marker.receipts.push(receipt);
+      markers.set(messageId, marker);
+    }
+    return markers;
+  }, [messages, group, self.id]);
   const retained = useMemo(() => {
     const ids = new Set(interacting);
     if (selectedId) ids.add(selectedId);
@@ -894,19 +1007,21 @@ const MessageRows = memo(function MessageRows({
         if (!event.currentTarget.contains(event.relatedTarget)) setFocusedId(undefined);
       }}>
       {positions.map((position) => {
-        const { message, day, newDay, withHeader, sender } = rows[position];
+        const { message, day, newDay, withHeader, sender, system } = rows[position];
         const original = message.reply ? byId.get(message.reply) : undefined;
         const pending = "delivery" in message;
         return (
           <MessageListItem key={message.id} id={message.id} top={offsets[position]} position={position}
-            count={rows.length} readable={message.text !== null && sender.id === peer.id} fading={fadingOlder?.has(message.id)}
+            count={rows.length} readable={sender.id !== self.id && (message.text !== null || !!system)} fading={fadingOlder?.has(message.id)}
             observe={observeRow} onFocus={setFocusedId}>
             {newDay && <div className="my-3 flex items-center gap-3 text-xs text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">{day}</div>}
-            <MessageRow
+            {system ? <SystemMessage event={system} people={people} selfId={self.id} /> : <MessageRow
               message={message}
               sender={sender}
               peer={peer}
               self={self}
+              people={people}
+              seen={seen.get(message.id)}
               conversationId={conversationId}
               withHeader={withHeader}
               replied={original}
@@ -921,11 +1036,11 @@ const MessageRows = memo(function MessageRows({
               dismiss={pending ? dismiss : undefined}
               sending={pending && retryDisabled}
               onInteraction={onInteraction}
-              reportContext={!pending && sender.id === peer.id
+              reportContext={!pending && sender.id !== self.id
                 ? () => messages.slice(0, position).filter(({ text }) => text !== null).slice(-maxReportContext)
                   .map((earlier) => ({ id: earlier.id, text: reportText(earlier) }))
                 : undefined}
-            />
+            />}
           </MessageListItem>
         );
       })}

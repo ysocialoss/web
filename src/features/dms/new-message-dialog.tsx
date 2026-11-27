@@ -1,21 +1,31 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
-import { Search } from "lucide-react";
+import { Search, Users, X } from "lucide-react";
 import { useNavigate } from "react-router";
 import { DisplayName } from "@/components/display-name";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { api, type SearchUser } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { dmError } from "./dm-api";
+import { dmApi, dmError, groupLimit } from "./dm-api";
 import type { LocalDevice } from "./dm-crypto";
 import { openConversation } from "./dm-send";
 import { nameOf, PersonAvatar } from "./message-row";
 
 const searchTerm = (query: string) => query.trim().replace(/^@/, "");
 
+/** Adding people to an existing group: the dialog only picks, the caller adds. */
+export type AddToGroup = {
+  /** People already in the group, counted against the limit and hidden from results. */
+  memberIds: string[];
+  onSubmit: (users: SearchUser[]) => Promise<void>;
+};
+
 export function NewMessageDialog({
-  open, onOpenChange, device, selfId, onOpened, onPick, title = "New message", description = "Find someone by their name or @handle.",
+  open, onOpenChange, device, selfId, onOpened, onPick, addToGroup, title, description,
 }: {
   onPick?: (user: SearchUser) => Promise<void> | void;
+  addToGroup?: AddToGroup;
   title?: string;
   description?: string;
   open: boolean;
@@ -26,6 +36,16 @@ export function NewMessageDialog({
 }) {
   const navigate = useNavigate();
   const listId = useId();
+  const [mode, setMode] = useState<"direct" | "group">("direct");
+  const [picked, setPicked] = useState<SearchUser[]>([]);
+  const [name, setName] = useState("");
+  const grouping = !!addToGroup || (mode === "group" && !onPick);
+  const taken = addToGroup?.memberIds ?? [selfId];
+  const room = groupLimit - taken.length - picked.length;
+  const heading = title ?? (addToGroup ? "Add people" : grouping ? "New group" : "New message");
+  const blurb = description ?? (grouping
+    ? `Pick up to ${groupLimit - taken.length} people. Groups hold ${groupLimit} including you.`
+    : "Find someone by their name or @handle.");
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<{ term: string; users: SearchUser[] }>();
   const [active, setActive] = useState(0);
@@ -43,6 +63,9 @@ export function NewMessageDialog({
       setResults(undefined);
       setError("");
       setActive(0);
+      setMode("direct");
+      setPicked([]);
+      setName("");
     }, 0);
     return () => clearTimeout(reset);
   }, [open]);
@@ -53,7 +76,7 @@ export function NewMessageDialog({
     const timer = setTimeout(() => {
       api.searchUsers(term, undefined, controller.signal).then(({ users }) => {
         if (controller.signal.aborted) return;
-        setResults({ term, users: users.filter((user) => user.id !== selfId).slice(0, 8) });
+        setResults({ term, users: users.filter((user) => user.id !== selfId && !taken.includes(user.id)).slice(0, 8) });
         setActive(0);
         setError("");
       }).catch(() => {
@@ -64,11 +87,46 @@ export function NewMessageDialog({
       clearTimeout(timer);
       controller.abort();
     };
+    // `taken` only narrows results; re-searching when it changes would flash the list.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, searching, term, selfId]);
 
   const shown = term ? results?.users ?? [] : [];
 
+  function toggle(user: SearchUser) {
+    setError("");
+    if (picked.some(({ id }) => id === user.id)) setPicked((current) => current.filter(({ id }) => id !== user.id));
+    else if (room > 0) {
+      setPicked((current) => [...current, user]);
+      setQuery("");
+      setResults(undefined);
+      input.current?.focus();
+    } else setError(`Groups can have up to ${groupLimit} people.`);
+  }
+
+  async function submitGroup() {
+    if (busy || !picked.length) return;
+    setBusy("group");
+    setError("");
+    try {
+      if (addToGroup) {
+        await addToGroup.onSubmit(picked);
+        onOpenChange(false);
+      } else {
+        const { id } = await dmApi.createGroup(picked.map(({ handle }) => handle), name.trim() || null, device);
+        onOpened();
+        onOpenChange(false);
+        void navigate(`/messages/${id}`);
+      }
+    } catch (reason) {
+      setError(dmError(reason));
+    } finally {
+      setBusy("");
+    }
+  }
+
   async function choose(user: SearchUser) {
+    if (grouping) return toggle(user);
     if (busy) return;
     setBusy(user.handle);
     setError("");
@@ -106,9 +164,35 @@ export function NewMessageDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="gap-3 sm:max-w-md" initialFocus={input}>
         <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
+          <DialogTitle>{heading}</DialogTitle>
+          <DialogDescription>{blurb}</DialogDescription>
         </DialogHeader>
+        {!onPick && !addToGroup && (
+          <Button type="button" variant="ghost" size="sm" className="-my-1 w-fit" aria-pressed={grouping}
+            onClick={() => { setMode(grouping ? "direct" : "group"); setPicked([]); setError(""); input.current?.focus(); }}>
+            <Users aria-hidden="true" /> {grouping ? "Message one person instead" : "Start a group"}
+          </Button>
+        )}
+        {grouping && !addToGroup && (
+          <Input value={name} onChange={(event) => setName(event.target.value)} maxLength={64} placeholder="Group name (optional)" aria-label="Group name" />
+        )}
+        {grouping && (
+          <div className="flex flex-wrap items-center gap-1.5" aria-live="polite">
+            {picked.map((user) => (
+              <span key={user.id} className="inline-flex h-7 items-center gap-1 rounded-full bg-muted pr-1 pl-1 text-xs font-medium">
+                <PersonAvatar user={user} className="size-5" />
+                <span className="max-w-32 truncate">{nameOf(user)}</span>
+                <button type="button" aria-label={`Remove ${nameOf(user)}`} onClick={() => toggle(user)}
+                  className="grid size-5 place-items-center rounded-full outline-none hover:bg-background focus-visible:ring-2 focus-visible:ring-ring">
+                  <X aria-hidden="true" className="size-3" />
+                </button>
+              </span>
+            ))}
+            <span className="ml-auto text-xs text-muted-foreground tabular-nums" aria-label={`${taken.length + picked.length} of ${groupLimit} people`}>
+              {taken.length + picked.length}/{groupLimit}
+            </span>
+          </div>
+        )}
         <label className="flex h-10 items-center gap-2 rounded-lg border border-input bg-background px-3 focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
           <Search aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
           <input
@@ -120,7 +204,7 @@ export function NewMessageDialog({
               if (!searchTerm(value)) setResults(undefined);
             }}
             onKeyDown={onKeyDown}
-            placeholder="Search people"
+            placeholder={grouping && room <= 0 ? "Group is full" : "Search people"}
             aria-label="Recipient"
             role="combobox"
             aria-expanded={shown.length > 0}
@@ -140,7 +224,7 @@ export function NewMessageDialog({
               key={user.id}
               id={`${listId}-${index}`}
               role="option"
-              aria-selected={index === active}
+              aria-selected={grouping ? picked.some(({ id }) => id === user.id) : index === active}
               onPointerMove={() => setActive(index)}
               onClick={() => void choose(user)}
               className={cn(
@@ -165,6 +249,13 @@ export function NewMessageDialog({
           )}
         </div>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        {grouping && (
+          <DialogFooter>
+            <Button type="button" disabled={!picked.length || !!busy} onClick={() => void submitGroup()}>
+              {addToGroup ? (picked.length ? `Add ${picked.length}` : "Add") : "Create group"}
+            </Button>
+          </DialogFooter>
+        )}
       </DialogContent>
     </Dialog>
   );

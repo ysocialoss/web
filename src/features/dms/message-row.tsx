@@ -1,5 +1,5 @@
-import { memo, useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { CornerUpLeft, Flag, Pencil, SmilePlus, Trash2 } from "lucide-react";
+import { memo, useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { CornerUpLeft, Flag, Info, Pencil, SmilePlus, Trash2 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -9,7 +9,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { MentionTextarea } from "@/features/feed/mention-textarea";
 import { cn } from "@/lib/utils";
 import { DisplayName } from "@/components/display-name";
-import type { DmUser } from "./dm-api";
+import type { DmUser, WireReceipt } from "./dm-api";
 import { messageByteLimit } from "./dm-crypto";
 import type { DisplayMessage } from "./dm-context";
 import { ReportDialog, type MessageContext } from "@/features/reports/report-dialog";
@@ -27,11 +27,12 @@ export type OutgoingMessage = MessagePayload & Pick<DisplayMessage, "id" | "send
 
 export const nameOf = (user: DmUser) => user.displayName.trim() || user.handle;
 
-export function PersonAvatar({ user, className }: { user: DmUser; className?: string }) {
+export function PersonAvatar({ user, size, className }: { user: DmUser; size?: "sm" | "default" | "lg"; className?: string }) {
   return (
-    <Avatar className={className}>
+    <Avatar size={size} className={cn("@container", className)}>
       {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" referrerPolicy="no-referrer" />}
-      <AvatarFallback>{nameOf(user).slice(0, 2)}</AvatarFallback>
+      {/* Initials scale with the avatar, so tiny ones (receipts, typing, stacks) stay legible. */}
+      <AvatarFallback className="text-[length:38cqw]! leading-none">{nameOf(user).slice(0, 2)}</AvatarFallback>
     </Avatar>
   );
 }
@@ -56,10 +57,38 @@ export type RowActions = {
   refetch: (message: DisplayMessage) => void;
   jump: (id: string) => void;
   vote: (message: DisplayMessage, option: number | null) => Promise<unknown>;
+  /** Opens who has read one of your messages. */
+  info: (message: DisplayMessage) => void;
 };
 
+/** Readers whose latest read message is this row. */
+export type SeenMarker = { receipts: WireReceipt[]; group: boolean };
+
+const seenFormat = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
+// The marker sits on the message's last line at the right; rows that carry one reserve room for it (see seenRoom).
+const seenPlacement = "pointer-events-auto absolute right-2 bottom-1";
+const seenRoom = "pr-24";
+
+function SeenBy({ marker, people }: { marker: SeenMarker; people: ReadonlyMap<string, DmUser> }) {
+  const readers = marker.receipts.flatMap(({ userId, readAt }) => {
+    const user = people.get(userId);
+    return user ? [{ user, readAt }] : [];
+  });
+  if (!readers.length) return null;
+  if (!marker.group) {
+    return <p className={cn(seenPlacement, "text-[0.7rem] leading-4 text-muted-foreground")}>Seen · {seenFormat.format(new Date(readers[0]!.readAt))}</p>;
+  }
+  const label = `Seen by ${readers.map(({ user }) => nameOf(user)).join(", ")}`;
+  return (
+    <span role="img" aria-label={label} title={label} className={cn(seenPlacement, "flex h-4 items-center -space-x-1")}>
+      {readers.slice(0, 6).map(({ user }) => <PersonAvatar key={user.id} user={user} className="size-4 ring-1 ring-background" />)}
+      {readers.length > 6 && <span className="pl-1.5 text-[0.65rem] text-muted-foreground">+{readers.length - 6}</span>}
+    </span>
+  );
+}
+
 export const MessageRow = memo(function MessageRow({
-  message, sender, peer, self, conversationId, withHeader, replied, editing, onEditing, flash, selected, onSelect, actions, canWrite,
+  message, sender, peer, self, people, seen, conversationId, withHeader, replied, editing, onEditing, flash, selected, onSelect, actions, canWrite,
   retry, dismiss, sending, onInteraction, reportContext,
 }: {
   conversationId: string;
@@ -67,6 +96,9 @@ export const MessageRow = memo(function MessageRow({
   sender: DmUser;
   peer: DmUser;
   self: DmUser;
+  /** Everyone who may appear in this chat, by id. */
+  people: ReadonlyMap<string, DmUser>;
+  seen?: SeenMarker;
   withHeader: boolean;
   replied?: DisplayMessage;
   editing: boolean;
@@ -86,7 +118,11 @@ export const MessageRow = memo(function MessageRow({
   const confirmed = "delivery" in message ? undefined : message;
   const selfId = self.id;
   const mine = sender.id === selfId;
-  const replyAuthor = replied?.senderId === selfId ? self : peer;
+  const replyAuthor = (replied && people.get(replied.senderId)) ?? (replied?.senderId === selfId ? self : peer);
+  const nameFor = useCallback((userId: string) => {
+    const person = people.get(userId);
+    return person ? nameOf(person) : "Someone";
+  }, [people]);
   const [reporting, setReporting] = useState<MessageContext[] | null>(null);
   const readable = message.text !== null;
   const time = timeFormat.format(new Date(message.createdAt));
@@ -221,6 +257,7 @@ export const MessageRow = memo(function MessageRow({
         "group relative isolate grid touch-pan-y touch-pinch-zoom grid-cols-[2.25rem_minmax(0,1fr)] gap-x-2.5 rounded-md px-2 transition-[translate,background-color] duration-150 ease-out active:duration-0 motion-reduce:transition-none pointer-coarse:select-none hover:bg-muted/55 data-selected:bg-muted/55",
         "translate-x-[var(--drag,0px)] data-selected:bg-accent",
         withHeader ? "mt-2 py-1.5" : "py-0.5",
+        seen && seenRoom,
       )}
     >
       <span aria-hidden="true" data-swipe-reply className="pointer-events-none absolute right-full top-1/2 mr-0.5 grid size-7 -translate-y-1/2 place-items-center rounded-full bg-muted text-muted-foreground opacity-[var(--reply-progress,0)] group-data-reply-ready:bg-primary group-data-reply-ready:text-primary-foreground">
@@ -300,7 +337,7 @@ export const MessageRow = memo(function MessageRow({
                 </div>
               )}
             </div>
-          ) : <p className="text-sm text-muted-foreground">This message couldn’t be opened.</p>}
+          ) : <p className="text-sm text-muted-foreground italic">This message couldn’t be opened.</p>}
           {pending && pending.delivery !== "failed" && (
             <p role="status" className="sr-only">{pending.delivery === "sending" ? "Sending…" : "Sent"}</p>
           )}
@@ -312,7 +349,7 @@ export const MessageRow = memo(function MessageRow({
           <MessageReactions
             reactions={confirmed.reactions}
             selfId={selfId}
-            peerName={nameOf(peer)}
+            nameFor={nameFor}
             onReact={(emoji) => actions.react(confirmed, emoji)}
             onFailed={() => actions.refetch(confirmed)}
             onOpenChange={setTrayOpen}
@@ -328,6 +365,8 @@ export const MessageRow = memo(function MessageRow({
           ))}
         </div>
       )}
+
+      {seen && <SeenBy marker={seen} people={people} />}
 
       {pickingEmoji && confirmed && (
         <Dialog open onOpenChange={setPickingEmoji}>
@@ -378,6 +417,11 @@ export const MessageRow = memo(function MessageRow({
             </IconButton>
           )}
           {mine && (
+            <IconButton label="Message info" size={selected ? "sm" : "icon-sm"} className={selected ? "h-11 justify-start text-sm" : undefined} onClick={() => { onSelect(null); actions.info(confirmed); }}>
+              <Info aria-hidden="true" />{selected && "Info"}
+            </IconButton>
+          )}
+          {mine && (
             <IconButton label="Delete" size={selected ? "sm" : "icon-sm"} className={cn("hover:bg-destructive/10 hover:text-destructive", selected && "h-11 justify-start text-sm")} onClick={() => actions.remove(confirmed)}>
               <Trash2 aria-hidden="true" />{selected && "Delete"}
             </IconButton>
@@ -397,7 +441,7 @@ export const MessageRow = memo(function MessageRow({
             type: "message",
             conversationId,
             messageId: message.id,
-            peerHandle: peer.handle,
+            peerHandle: sender.id === peer.id ? peer.handle : sender.handle,
             message: { id: message.id, text: reportText(confirmed) },
             earlier: reporting,
           }}

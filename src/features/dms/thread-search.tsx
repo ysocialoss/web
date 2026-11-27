@@ -62,11 +62,13 @@ function Snippet({ hit, query }: { hit: SearchHit; query: string }) {
   );
 }
 
-export function ThreadSearch({ device, conversationId, peer, self, lastMessageAt, onPick, onClose }: {
+export function ThreadSearch({ device, conversationId, peer, self, people, lastMessageAt, onPick, onClose }: {
   device: LocalDevice;
   conversationId: string;
   peer: DmUser;
   self: DmUser;
+  /** Group members by id, so results show who wrote each message. */
+  people?: ReadonlyMap<string, DmUser>;
   lastMessageAt: string | null;
   onPick: (messageId: string) => void;
   onClose: () => void;
@@ -109,7 +111,7 @@ export function ThreadSearch({ device, conversationId, peer, self, lastMessageAt
             value={query}
             onChange={(event) => { setQuery(event.target.value); setShowing(true); }}
             onFocus={() => setShowing(true)}
-            placeholder={`Search messages with ${nameOf(peer)}`}
+            placeholder={peer.handle ? `Search messages with ${nameOf(peer)}` : "Search this group"}
             aria-label="Search this conversation"
             autoComplete="off"
             spellCheck={false}
@@ -176,7 +178,7 @@ export function ThreadSearch({ device, conversationId, peer, self, lastMessageAt
           )}
           <ul>
             {hits.map((hit) => {
-              const author = hit.senderId === self.id ? self : peer;
+              const author = people?.get(hit.senderId) ?? (hit.senderId === self.id ? self : peer);
               return (
                 <li key={hit.id}>
                   <button

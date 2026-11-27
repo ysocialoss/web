@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactElement } from "react";
 import { Ban, Mail, Plus, ShieldCheck, X } from "lucide-react";
 import { NavLink } from "react-router";
 import { DisplayName } from "@/components/display-name";
@@ -6,9 +6,13 @@ import { IconButton, IconLink } from "@/components/ui/icon-button";
 import { JellyRadio } from "@/components/ui/jelly-radio";
 import { cn } from "@/lib/utils";
 import { requestLimit, type Conversation } from "./dm-api";
+import type { LocalDevice } from "./dm-crypto";
 import { countLabel } from "./dm-unread";
 import { nameOf, PersonAvatar } from "./message-row";
 import { ConversationListSkeleton } from "./messages-loading";
+import { GroupAvatar, groupTitle } from "./group-avatar";
+import { ChatActionsDrawer, useLongPress } from "./chat-actions-drawer";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 type Filter = "all" | "requests" | "unread";
 
@@ -27,10 +31,18 @@ const incoming = (conversation: Conversation, userId: string) =>
   conversation.inviteStatus === "pending" && conversation.invitedBy !== userId;
 const blockedByMe = (conversation: Conversation, userId: string) =>
   conversation.inviteStatus === "declined" && conversation.invitedBy !== userId;
+// Requests and group invites wait under Requests, so Unread only counts chats you're in.
+const unreadChat = (conversation: Conversation, userId: string) =>
+  conversation.unread > 0 && !blockedByMe(conversation, userId) && !incoming(conversation, userId);
 
 export function ConversationList({
-  conversations, error, userId, typing, pendingDevices, onNew, onClose,
+  conversations, error, userId, device, typing, pendingDevices, onNew, onClose, onChange, renderCloseConfirmation,
 }: {
+  device: LocalDevice;
+  /** Refreshes the inbox after a change made from the long-press drawer. */
+  onChange: () => void;
+  /** Wraps a close/leave button so its confirmation stacks on the long-press drawer. */
+  renderCloseConfirmation: (trigger: ReactElement, id: string) => ReactElement;
   conversations: Conversation[] | undefined;
   error: string;
   userId: string;
@@ -40,16 +52,29 @@ export function ConversationList({
   onClose: (conversation: Conversation) => void;
 }) {
   const [filter, setFilter] = useState<Filter>("all");
+  // On phones, long-pressing a chat opens the same actions as its ⋯ menu.
+  const mobile = useIsMobile();
+  const [pressed, setPressed] = useState<Conversation | null>(null);
+  const titleOf = (conversation: Conversation) => conversation.kind === "group" || !conversation.peer
+    ? groupTitle(conversation.name, conversation.members, userId)
+    : nameOf(conversation.peer);
+  const [pressedTitle, setPressedTitle] = useState("");
+  const longPress = useLongPress<Conversation>((conversation) => {
+    setPressed(conversation);
+    setPressedTitle(titleOf(conversation));
+  }, mobile);
+  // Leaving or closing removes the chat from the list; that closes the whole drawer stack for good.
+  if (pressed && conversations && !conversations.some(({ id }) => id === pressed.id)) setPressed(null);
   const counts = useMemo(() => {
     const list = conversations ?? [];
     return {
       requests: list.filter((conversation) => incoming(conversation, userId)).length,
-      unread: list.filter((conversation) => conversation.unread > 0 && !blockedByMe(conversation, userId)).length,
+      unread: list.filter((conversation) => unreadChat(conversation, userId)).length,
     };
   }, [conversations, userId]);
   const shown = useMemo(() => (conversations ?? []).filter((conversation) => {
     if (filter === "requests") return incoming(conversation, userId) || blockedByMe(conversation, userId);
-    if (filter === "unread") return conversation.unread > 0 && !blockedByMe(conversation, userId);
+    if (filter === "unread") return unreadChat(conversation, userId);
     return !incoming(conversation, userId) && !blockedByMe(conversation, userId);
   }), [conversations, filter, userId]);
 
@@ -116,26 +141,29 @@ export function ConversationList({
         )}
         {shown.map((conversation) => {
           const { id, peer, unread, lastMessageAt, inviteStatus } = conversation;
+          const group = conversation.kind === "group" || !peer;
           const isTyping = typing.has(id);
           const asked = inviteStatus === "pending" && conversation.invitedBy === userId;
           const request = incoming(conversation, userId);
           const blocked = blockedByMe(conversation, userId);
           const preview = isTyping ? "typing…"
             : blocked ? "Blocked"
-            : request ? "Message request"
+            : request ? group ? "Group invite" : "Message request"
             : asked ? `Request · ${conversation.requestSent}/${requestLimit} sent`
             : inviteStatus === "declined" ? "Request declined"
+            : group ? `${conversation.members.length} people`
             : `@${peer.handle}`;
           return (
             <div key={id} className="group relative">
               <NavLink
                 to={`/messages/${id}`}
-                className="flex items-center gap-3 rounded-lg px-2.5 py-2 pr-3 outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-muted"
+                {...longPress(conversation)}
+                className="flex items-center gap-3 rounded-lg px-2.5 py-2 pr-3 outline-none transition-colors select-none [-webkit-touch-callout:none] hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-muted"
               >
-                <PersonAvatar user={peer} className="size-10" />
+                {group ? <GroupAvatar members={conversation.members} selfId={userId} className="size-10" /> : <PersonAvatar user={peer} className="size-10" />}
                 <span className="min-w-0 flex-1">
                   <span className={cn("block truncate text-sm", unread > 0 ? "font-semibold" : "font-medium")}>
-                    <DisplayName user={peer} name={nameOf(peer)} />
+                    {group ? groupTitle(conversation.name, conversation.members, userId) : <DisplayName user={peer} name={nameOf(peer)} />}
                   </span>
                   <span className={cn("flex items-center gap-1 truncate text-xs", unread > 0 || isTyping ? "text-foreground" : "text-muted-foreground", isTyping && "italic")}>
                     {blocked && <Ban aria-hidden="true" className="size-3 shrink-0" />}
@@ -152,7 +180,7 @@ export function ConversationList({
                 </span>
               </NavLink>
               <div className="absolute top-1.5 right-1.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:hidden">
-                <IconButton label="Close conversation" size="icon-xs" onClick={() => onClose(conversation)}>
+                <IconButton label={group ? "Leave group" : "Close conversation"} size="icon-xs" onClick={() => onClose(conversation)}>
                   <X aria-hidden="true" />
                 </IconButton>
               </div>
@@ -160,6 +188,14 @@ export function ConversationList({
           );
         })}
       </nav>
+      <ChatActionsDrawer
+        conversation={pressed}
+        title={pressedTitle}
+        device={device}
+        onChange={onChange}
+        onOpenChange={(open) => { if (!open) setPressed(null); }}
+        renderCloseConfirmation={renderCloseConfirmation}
+      />
     </>
   );
 }
