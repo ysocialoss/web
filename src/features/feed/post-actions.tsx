@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import NumberFlow from "@number-flow/react";
 import {
   Heart,
@@ -28,6 +28,34 @@ export function PostActions({ post, feed }: { post: Post; feed: FeedState }) {
   const [quoting, setQuoting] = useState(false);
   const optimistic = feed.optimisticPostIds.includes(post.id);
   const disabled = feed.pending.includes(post.id);
+  // A long press on the repost button reposts (or undoes it) straight away, skipping the menu.
+  const longPressTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const longPressed = useRef(false);
+  // The repost menu opens on release (the click), never on press, so a long press can skip it.
+  const [repostMenuOpen, setRepostMenuOpen] = useState(false);
+  const cancelLongPress = () => clearTimeout(longPressTimer.current);
+  const startLongPress = () => {
+    longPressed.current = false;
+    cancelLongPress();
+    longPressTimer.current = setTimeout(() => {
+      longPressed.current = true;
+      // Reposting can shift the layout, so the release may land on the post card (or anything
+      // else) instead of this button. Swallow that one click wherever it lands.
+      const swallow = (event: MouseEvent) => {
+        event.preventDefault();
+        event.stopPropagation();
+        longPressed.current = false;
+      };
+      window.addEventListener("click", swallow, { capture: true, once: true });
+      // If the release produces no click at all (e.g. the finger moved off), stop waiting for one.
+      window.addEventListener(
+        "pointerup",
+        () => setTimeout(() => window.removeEventListener("click", swallow, { capture: true }), 0),
+        { capture: true, once: true },
+      );
+      react("repost", () => feed.setRepost(post, post.reposted ? null : "public"));
+    }, 500);
+  };
   // Signed-out people get an explanation instead of dead, greyed-out buttons.
   function react(action: "like" | "repost" | "quote", run: () => unknown) {
     if (feed.canPost) return void run();
@@ -85,9 +113,6 @@ export function PostActions({ post, feed }: { post: Post; feed: FeedState }) {
           <IconButton
             variant="ghost"
             size="sm"
-            className={actionClass(
-              post.reposted && "text-green-500 hover:text-green-500",
-            )}
             label={
               post.reposted
                 ? post.repostAudience === "friends"
@@ -98,14 +123,35 @@ export function PostActions({ post, feed }: { post: Post; feed: FeedState }) {
             aria-haspopup="menu"
             disabled={disabled || feed.readOnly}
             // Signed-out people get the explanation toast instead of the menu.
-            onClick={
-              feed.canPost
-                ? undefined
-                : (event) => {
-                    event.preventDefault();
-                    react("repost", () => undefined);
-                  }
-            }
+            className={actionClass(
+              cn("select-none [-webkit-touch-callout:none]", post.reposted && "text-green-500 hover:text-green-500"),
+            )}
+            onPointerDown={(event) => {
+              // Stop the menu from opening on press; it opens in onClick instead.
+              (event as { preventBaseUIHandler?: () => void }).preventBaseUIHandler?.();
+              startLongPress();
+            }}
+            onPointerUp={cancelLongPress}
+            onPointerLeave={cancelLongPress}
+            onPointerCancel={cancelLongPress}
+            onContextMenu={(event) => event.preventDefault()}
+            onMouseDown={(event) => {
+              (event as { preventBaseUIHandler?: () => void }).preventBaseUIHandler?.();
+            }}
+            onClick={(event) => {
+              (event as { preventBaseUIHandler?: () => void }).preventBaseUIHandler?.();
+              event.preventDefault();
+              // The click that ends a long press must not also open the menu.
+              if (longPressed.current) {
+                longPressed.current = false;
+                return;
+              }
+              if (!feed.canPost) {
+                react("repost", () => undefined);
+                return;
+              }
+              setRepostMenuOpen((open) => !open);
+            }}
           >
             <Repeat2
               key={String(post.reposted)}
@@ -125,6 +171,11 @@ export function PostActions({ post, feed }: { post: Post; feed: FeedState }) {
             hideTitle
             large
             trigger={repostButton}
+            open={repostMenuOpen}
+            // Only closes come from the menu itself; opening is driven by the click above.
+            onOpenChange={(next) => {
+              if (!next) setRepostMenuOpen(false);
+            }}
             items={[
               {
                 kind: "action",

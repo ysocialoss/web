@@ -37,7 +37,12 @@ export function ActionMenu({
   items,
   hideTitle = false,
   large = false,
+  open,
+  onOpenChange,
 }: {
+  /** Optional controlled open state. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   trigger: ReactElement;
   title?: ReactNode;
   items: ActionMenuItem[];
@@ -48,7 +53,7 @@ export function ActionMenu({
   const mobile = useIsMobile();
   if (mobile) {
     return (
-      <Drawer showSwipeHandle>
+      <Drawer showSwipeHandle open={open} onOpenChange={onOpenChange && ((next) => onOpenChange(next))}>
         <DrawerTrigger render={trigger} />
         <DrawerContent aria-describedby={undefined}>
           {hideTitle ? (
@@ -105,7 +110,7 @@ export function ActionMenu({
     );
   }
   return (
-    <DropdownMenu>
+    <DropdownMenu open={open} onOpenChange={onOpenChange && ((next) => onOpenChange(next))}>
       <DropdownMenuTrigger render={trigger} />
       <DropdownMenuContent
         align="end"
