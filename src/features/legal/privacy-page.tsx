@@ -2,7 +2,7 @@ import { LegalLayout } from "./legal-layout";
 import { useOperator } from "./use-operator";
 import { collectedFeedData } from "./account-gates";
 
-export const privacyVersion = "2026-11-27";
+export const privacyVersion = "2026-11-29";
 
 const storageKeys = [
   { key: "theme, branding", de: "Gewähltes Farbschema und Logo", en: "Chosen colour scheme and logo" },
@@ -58,6 +58,8 @@ export function PrivacyPage() {
 
           <h2>4. Direktnachrichten</h2>
           <p>Direktnachrichten und ihre Anhänge sind Ende-zu-Ende-verschlüsselt. Der Server speichert nur verschlüsselte Inhalte und Metadaten (Teilnehmende, Zeitpunkte, Geräteschlüssel). Inhalte sehen wir nur, wenn du eine Nachricht meldest; dann wird der gemeldete Ausschnitt entschlüsselt mitgesendet.</p>
+          <p>Gruppenchats haben bis zu 10 Personen. Für sie speichert der Server zusätzlich den Gruppennamen, die Mitglieder mit ihrer Rolle (Inhaber oder Mitglied), wer sie eingeladen hat, Beitritts- und Austrittszeitpunkte sowie Gruppenereignisse wie Erstellen, Hinzufügen, Entfernen, Verlassen und Umbenennen. Gruppenname und Gruppenereignisse sind nicht Ende-zu-Ende-verschlüsselt, damit alle Mitglieder sie auf jedem Gerät sehen. Schreib deshalb nichts Vertrauliches in den Gruppennamen. Mitglieder sehen Handle, Anzeigenamen und Avatar der anderen Mitglieder. Wenn du eine Gruppe verlässt, sehen die übrigen Mitglieder weiterhin deinen Namen bei Gruppenereignissen und deine bisherigen Nachrichten. Eine Gruppe wird gelöscht, sobald niemand mehr darin ist. Bei Push-Benachrichtigungen kann der Gruppenname angezeigt werden, außer du blendest Inhalte in Benachrichtigungen aus.</p>
+          <p>Wir speichern, wann du eine Nachricht gelesen hast, um ungelesene Nachrichten anzuzeigen. Mit eingeschalteten Lesebestätigungen sehen die anderen Personen im Chat, wann du ihre Nachrichten gelesen hast. Du kannst Lesebestätigungen unter Einstellungen, Datenschutz und Sicherheit ausschalten. Dann zeigen wir niemandem, wann du gelesen hast, und du siehst auch die Lesebestätigungen der anderen nicht. Rechtsgrundlage für Direktnachrichten, Gruppenchats und Lesebestätigungen: Art. 6 Abs. 1 lit. b DSGVO.</p>
 
           <h2>5. Sicherheit und Bildprüfung</h2>
           <p>Hochgeladene Bilder prüft ein selbst betriebenes Klassifikationsmodell automatisch auf Nacktheit. Abgelehnte Uploads werden 7 Tage für eine Überprüfung durch das Moderationsteam aufbewahrt. Rechtsgrundlage: berechtigtes Interesse am Schutz der Nutzenden und Dritter (Art. 6 Abs. 1 lit. f DSGVO).</p>
@@ -142,6 +144,8 @@ export function PrivacyPage() {
 
           <h2>4. Direct messages</h2>
           <p>Direct messages and their attachments are end-to-end encrypted. The server only stores encrypted content and metadata (participants, timestamps, device keys). We only see content if you report a message, in which case the reported excerpt is decrypted and sent along.</p>
+          <p>Group chats have up to 10 people. For these, the server also stores the group name, the members with their role (owner or member), who invited them, when they joined and left, and group events such as creating, adding, removing, leaving and renaming. The group name and group events are not end-to-end encrypted, so that every member can see them on any device. Don't put anything confidential in a group name. Members see each other's handle, display name and avatar. If you leave a group, the remaining members still see your name on group events and your earlier messages. A group is deleted once nobody is left in it. Push notifications may show the group name unless you hide content in notifications.</p>
+          <p>We store when you read a message so that we can show unread messages. With read receipts on, the other people in the chat can see when you read their messages. You can turn read receipts off in Settings, Privacy and safety. Then we don't show anyone when you read, and you don't see other people's read receipts either. Legal basis for direct messages, group chats and read receipts: Art. 6(1)(b) GDPR.</p>
 
           <h2>5. Safety and image checks</h2>
           <p>A self-hosted classification model automatically checks uploaded images for nudity. Rejected uploads are kept for 7 days so the moderation team can review them. Legal basis: our legitimate interest in protecting users and others (Art. 6(1)(f) GDPR).</p>
