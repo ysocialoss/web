@@ -188,7 +188,7 @@ export function AccountSettingsModal({
       }}
     >
       <SettingsDialog.Portal>
-        <SettingsDialog.Backdrop className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs duration-200 ease-out data-open:animate-in data-open:fade-in-0" />
+        <SettingsDialog.Backdrop className="fixed inset-0 z-50 bg-black/40 backdrop-blur-md duration-200 ease-out data-open:animate-in data-open:fade-in-0" />
         <SettingsDialog.Popup
           ref={popup}
           initialFocus={popup}
