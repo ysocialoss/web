@@ -160,7 +160,8 @@ export function AccountGates({ auth }: { auth: AuthState }) {
   if (!session?.authenticated || session.needsOnboarding) return null;
   if (session.termsCurrent === false)
     return <TermsUpdateDialog version={session.termsVersion} onDone={() => void auth.reload()} onLogout={auth.logout} />;
-  if (session.feedChoiceNeeded && !session.ban && !auth.showApprovalWelcome)
+  // Feed preferences require an approved account, so pending users are asked after approval.
+  if (session.feedChoiceNeeded && !session.pendingApproval && !session.ban && !auth.showApprovalWelcome)
     return <FeedChoiceDialog onDone={() => void auth.reload()} />;
   return null;
 }
