@@ -5,7 +5,7 @@ import { Link } from "react-router";
 import { DisplayName } from "@/components/display-name";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
-import { api, type Post } from "@/lib/api";
+import { api, type Post, gifMediaUrl } from "@/lib/api";
 import { countFormat } from "@/lib/count-format";
 import { cn } from "@/lib/utils";
 import { ExternalLink } from "@/components/ui/external-link";
@@ -119,7 +119,7 @@ export function PostCard({ postId, href }: { postId: string; href: string }) {
   const body = post ? (
     <span className="block space-y-2 px-3.5 py-3">
       <span className="flex items-center gap-2.5">
-        <Avatar className="size-8 shrink-0">
+        <Avatar userId={post.author.id} className="size-8 shrink-0">
           {post.author.avatarUrl && <AvatarImage src={post.author.avatarUrl} alt="" referrerPolicy="no-referrer" />}
           <AvatarFallback className="text-[0.65rem]">{(post.author.displayName || post.author.handle).slice(0, 2)}</AvatarFallback>
         </Avatar>
@@ -145,7 +145,7 @@ export function PostCard({ postId, href }: { postId: string; href: string }) {
           <Mic aria-hidden="true" className="size-4 shrink-0" /> Voice note
         </span>
       )}
-      {post.gif && <img src={post.gif.url} alt={post.gif.title || "GIF"} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="max-h-52 max-w-full rounded-lg object-contain" />}
+      {post.gif && <img src={gifMediaUrl(post.gif.url)} alt={post.gif.title || "GIF"} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="max-h-52 max-w-full rounded-lg object-contain" />}
       <PostImages ids={post.imageIds} compact />
       <span className="flex items-center gap-4 pt-0.5 text-xs text-muted-foreground">
         <Count icon={Heart} value={post.likes} label="likes" active={post.liked} activeLabel="you liked this" className="text-red-500" fill />
@@ -195,7 +195,7 @@ export function ProfileCard({ handle }: { handle: string }) {
         className="block w-full max-w-md space-y-2 overflow-hidden rounded-xl border bg-card px-3.5 py-3 text-sm text-card-foreground outline-none transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
       >
         <span className="flex min-w-0 items-center gap-2.5">
-          <Avatar className="size-10 shrink-0">
+          <Avatar userId={profile?.id} className="size-10 shrink-0">
             {profile?.avatarUrl && (
               <AvatarImage src={profile.avatarUrl} alt="" referrerPolicy="no-referrer" />
             )}

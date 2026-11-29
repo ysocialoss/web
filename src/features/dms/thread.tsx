@@ -660,7 +660,7 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
         {context && <ThreadSearch
           device={device}
           conversationId={id}
-          peer={group ? { id: context.id, handle: "", displayName: "Others", avatarUrl: null, paint: null } : context.peer}
+          peer={group ? { id: context.id, handle: "", displayName: "Others", avatarUrl: null, paint: null, eveStar: null } : context.peer}
           self={context.self}
           people={people}
           lastMessageAt={messages?.at(-1)?.createdAt ?? null}
@@ -876,6 +876,12 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
                       if (event.nativeEvent.isComposing) return;
                       if (event.key === "Escape" && replyTo) {
                         setReplyTo(null);
+                      } else if (event.key === "ArrowUp" && !event.defaultPrevented && !draft && !fileDraft.draft) {
+                        const latest = messages?.findLast((message) => message.senderId === device.userId && !!message.text);
+                        if (latest) {
+                          event.preventDefault();
+                          setEditingId(latest.id);
+                        }
                       } else if (event.key === "Enter" && !event.shiftKey && !window.matchMedia("(pointer: coarse)").matches) {
                         event.preventDefault();
                         submit();

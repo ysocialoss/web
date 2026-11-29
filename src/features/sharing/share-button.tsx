@@ -73,6 +73,7 @@ export function ShareButton({
   open: controlledOpen,
   onOpenChange,
   hiddenTrigger = false,
+  onShared,
 }: {
   target: ShareTarget;
   viewerId: string | null;
@@ -80,6 +81,7 @@ export function ShareButton({
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   hiddenTrigger?: boolean;
+  onShared?: () => void;
 }) {
   const [innerOpen, setInnerOpen] = useState(false);
   const open = controlledOpen ?? innerOpen;
@@ -139,6 +141,7 @@ export function ShareButton({
       return;
     }
     setCopied(true);
+    onShared?.();
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setCopied(false), 1800);
   }
@@ -171,6 +174,7 @@ export function ShareButton({
     }
     setSelected(failed);
     setSending(false);
+    if (failed.length < selected.length) onShared?.();
     if (failed.length) setError(message);
     else {
       closing.current = window.setTimeout(() => setOpen(false), 900);
@@ -243,7 +247,7 @@ export function ShareButton({
             {ready && people.map((person) => (
               <Tile key={person.id} caption={status[person.id] === "sent" ? "Sent" : <DisplayName user={person} name={name(person)} />}
                 selected={selected.some(({ id }) => id === person.id)} status={status[person.id]} onClick={() => toggle(person)}>
-                <Avatar className={circle}>
+                <Avatar userId={person.id} className={circle}>
                   {person.avatarUrl && <AvatarImage src={person.avatarUrl} alt="" referrerPolicy="no-referrer" />}
                   <AvatarFallback className="text-sm">{name(person).slice(0, 2)}</AvatarFallback>
                 </Avatar>

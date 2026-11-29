@@ -1,3 +1,6 @@
+import { BADGE_DAY, BannerFrame, FRAME_DAY, FRAME_SPACE, SNOW_DAY, useCosmetics } from "@/features/advent/cosmetics";
+import { setRewardEnabled, useRewards, type Reward } from "@/features/advent/advent-store";
+import { EVE_DAY, EveStarArt, eveStarShown, eveTierFor } from "@/features/advent/eve-star";
 import {
   createContext,
   useContext,
@@ -54,6 +57,9 @@ import {
 import { ThemeSwitch } from "@/features/auth/account-menu";
 import { useSessionHint } from "@/features/auth/session-hint";
 import type { AuthState } from "@/features/auth/use-auth";
+import { YourDataSettings } from "./your-data-settings";
+import { clearRecentSearches } from "@/lib/search";
+import { FeedActivitySettings } from "./feed-activity-settings";
 import { BannerEditor } from "@/features/profile/banner-editor";
 import { BannerImage } from "@/features/profile/banner-image";
 import {
@@ -73,8 +79,9 @@ import {
 import { PushSettings } from "@/features/notifications/push-settings";
 import { useNotifications } from "@/features/notifications/notifications-context";
 import { BlockedAccountsDialog } from "@/features/reports/blocked-accounts-dialog";
+import { useCelebrations } from "@/lib/celebrations";
 import { SiteWordmark } from "@/components/layout/site-wordmark";
-import { api, errorMessage, type NamePaintPreference, type Profile, type Session } from "@/lib/api";
+import { api, errorMessage, type NamePaintPreference, type Profile, type Session, gifMediaUrl } from "@/lib/api";
 import {
   useBranding,
   variations,
@@ -349,6 +356,7 @@ function SignedInSettings({
   active: boolean;
 }) {
   const own = useOwnProfile(user);
+  const cosmetics = useCosmetics(user.id);
   const [params] = useSearchParams();
   const [selected, setSelected] = useState<SettingsSection>(() => {
     if (!active) return "Appearance";
@@ -423,14 +431,15 @@ function SignedInSettings({
               <>
                 <Section title="Account">
                   <div className="overflow-hidden rounded-lg border bg-card text-card-foreground">
-                    <div className="relative aspect-3/1 bg-linear-to-br from-muted to-muted/40">
+                    <div className={`relative aspect-3/1 bg-linear-to-br from-muted to-muted/40${cosmetics.frame ? " rounded-xl" : ""}`} style={cosmetics.frame ? { marginInline: FRAME_SPACE.side, marginTop: FRAME_SPACE.top } : undefined}>
                       {user.bannerUrl && (
                         <BannerImage
-                          src={user.bannerUrl}
+                          src={gifMediaUrl(user.bannerUrl)}
                           crop={user.bannerCrop}
                           alt=""
                         />
                       )}
+                      {cosmetics.frame && <BannerFrame />}
                       <BannerEditor
                         bannerUrl={user.bannerUrl}
                         verifyAccount={(signal) =>
@@ -549,7 +558,7 @@ function SignedInSettings({
                   <SettingsGroup title="Danger zone">
                     <Row
                       title="Delete account"
-                      description="Permanently delete your profile, posts and media. This can't be undone."
+                      description="Permanently delete your profile, posts, media, messages and activity data. Backups are overwritten within 30 days. This can't be undone."
                       action={
                         <Button
                           size="sm"
@@ -586,6 +595,7 @@ function SignedInSettings({
                 <ThemeSwitch />
               </SettingsGroup>
               <NamePaintSettings user={user} auth={auth} />
+              <AdventSettings />
               <BrandingPicker />
               {active && (
                 <SettingsGroup title="Navigation">
@@ -634,6 +644,12 @@ function SignedInSettings({
                       />
                     </Link>
                   </SettingsGroup>
+                  <FeedActivitySettings
+                    userId={user.id}
+                    personalize={user.feedPersonalize}
+                    onChange={auth.updateFeedPersonalize}
+                  />
+                  <YourDataSettings />
                 </Section>
               </>
             )}
@@ -707,7 +723,7 @@ function SignedInSettings({
           </div>
         </div>
         <div className="hidden items-center gap-2.5 border-t border-r bg-muted/40 p-3 sm:flex">
-          <Avatar className="size-8">
+          <Avatar hat className="size-8">
             {avatarUrl && (
               <AvatarImage
                 src={avatarUrl}
@@ -838,6 +854,76 @@ function NamePaintSettings({ user, auth }: { user: SignedInUser; auth: AuthState
   );
 }
 
+function AdventSettings() {
+  const rewards = useRewards();
+  const { eveStarSince } = useCelebrations();
+  const [error, setError] = useState("");
+  if (!rewards) return null;
+
+  async function change(reward: Reward, enabled: boolean) {
+    setError("");
+    try {
+      await setRewardEnabled(reward.year, reward.day, enabled);
+    } catch (reason) {
+      setError(errorMessage(reason));
+    }
+  }
+  const row = (reward: Reward, label: string) => (
+    <label key={`${reward.year}-${reward.day}`} className="flex items-center justify-between gap-4">
+      <span className="min-w-0">
+        <span className="block font-medium">{label}</span>
+        <span className="block text-xs text-muted-foreground">Christmas {reward.year}</span>
+      </span>
+      <Switch checked={reward.enabled} onCheckedChange={(enabled) => void change(reward, enabled)} />
+    </label>
+  );
+  const stars = rewards.filter(
+    (reward) => reward.day === EVE_DAY && reward.doorsOpened !== null && eveStarShown(reward.year, eveStarSince),
+  );
+  const starRow = (reward: Reward) => {
+    const tier = eveTierFor(reward.doorsOpened ?? 0);
+    return (
+      <label key={`${reward.year}-${reward.day}`} className="flex items-center justify-between gap-4">
+        <span className="flex min-w-0 items-center gap-3">
+          <EveStarArt tier={tier.id} className="size-6 shrink-0" />
+          <span className="min-w-0">
+            <span className="block font-medium">Show your {tier.name}</span>
+            <span className="block text-xs text-muted-foreground">
+              Next to your name until February 1, {reward.year + 1}
+            </span>
+          </span>
+        </span>
+        <Switch checked={reward.enabled} onCheckedChange={(enabled) => void change(reward, enabled)} />
+      </label>
+    );
+  };
+  const badges = rewards.filter((reward) => reward.day === BADGE_DAY);
+  const effects = rewards.filter((reward) => reward.day === FRAME_DAY || reward.day === SNOW_DAY);
+  if (badges.length === 0 && effects.length === 0 && stars.length === 0) return null;
+  return (
+    <>
+      {(badges.length > 0 || stars.length > 0) && (
+        <SettingsGroup title="Badges">
+          <div className="space-y-3 px-4 py-3 text-sm">
+            {stars.map(starRow)}
+            {badges.map((reward) => row(reward, "Show your Christmas badge"))}
+          </div>
+        </SettingsGroup>
+      )}
+      {effects.length > 0 && (
+        <SettingsGroup title="Profile effects">
+          <div className="space-y-3 px-4 py-3 text-sm">
+            {effects.map((reward) =>
+              row(reward, reward.day === FRAME_DAY ? "Show your Christmas frame" : "Let it snow on your profile"),
+            )}
+          </div>
+        </SettingsGroup>
+      )}
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+    </>
+  );
+}
+
 function BrandingPicker() {
   const { preference, automatic, setPreference } = useBranding();
   const options: {
@@ -949,6 +1035,7 @@ function DeleteAccountDialog({
       setBusy(false);
       return;
     }
+    clearRecentSearches();
     onDeleted();
     toast.add({ title: "Your account was deleted" });
     void navigate("/", { replace: true });

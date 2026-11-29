@@ -19,6 +19,7 @@ import { PollMessage } from "./poll-message";
 import { VoiceMessage } from "./voice-message";
 import { FileMessage } from "./file-message";
 import type { MessagePayload } from "./message-payload";
+import { gifMediaUrl } from "@/lib/api";
 
 export type { DisplayMessage };
 export type OutgoingMessage = MessagePayload & Pick<DisplayMessage, "id" | "senderId" | "createdAt"> & (
@@ -29,7 +30,7 @@ export const nameOf = (user: DmUser) => user.displayName.trim() || user.handle;
 
 export function PersonAvatar({ user, size, className }: { user: DmUser; size?: "sm" | "default" | "lg"; className?: string }) {
   return (
-    <Avatar size={size} className={cn("@container", className)}>
+    <Avatar userId={user.id} size={size} className={cn("@container", className)}>
       {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" referrerPolicy="no-referrer" />}
       {/* Initials scale with the avatar, so tiny ones (receipts, typing, stacks) stay legible. */}
       <AvatarFallback className="text-[length:38cqw]! leading-none">{nameOf(user).slice(0, 2)}</AvatarFallback>
@@ -309,7 +310,7 @@ export const MessageRow = memo(function MessageRow({
               {message.text && <MessageBody text={message.text} />}
               {message.gif && (
                 <img
-                  src={message.gif.url}
+                  src={gifMediaUrl(message.gif.url)}
                   alt={message.gif.title || "GIF"}
                   width={message.gif.width}
                   height={message.gif.height}

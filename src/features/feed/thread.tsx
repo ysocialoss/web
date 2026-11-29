@@ -8,6 +8,7 @@ import {
 import { Link, useNavigationType } from "react-router";
 import { cn } from "@/lib/utils";
 import { api, errorMessage, type Post, type Session } from "@/lib/api";
+import { startDetailDwell } from "./tracking/tracker";
 import {
   ArrowLeft,
   ChevronRight,
@@ -97,6 +98,7 @@ export function Thread({
   const focusedRef = useRef<HTMLDivElement>(null);
   const anchored = useRef(false);
   const navigationType = useNavigationType();
+  useEffect(() => startDetailDwell(id), [id]);
   const parentPath = data?.post.parentId ? `/posts/${data.post.parentId}` : "/";
   const goBack = useGoBack(parentPath);
   const load = useCallback(
@@ -478,7 +480,7 @@ function ReplyNode({
           className="my-1 flex w-full min-w-0 items-center gap-2 rounded-lg px-1 py-2 text-left text-xs text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
         >
           <ChevronsUpDown className="size-4 shrink-0" aria-hidden="true" />
-          <Avatar className="size-5 shrink-0">
+          <Avatar userId={post.author.id} className="size-5 shrink-0">
             {post.author.avatarUrl && (
               <AvatarImage
                 src={post.author.avatarUrl}
