@@ -20,10 +20,9 @@ export async function recentContacts(userId: string, signal: AbortSignal, limit 
   if (!device) return { state: "setup" };
   const { conversations } = await dmApi.conversations(device, signal);
   const people = conversations
-    .filter((conversation) => conversation.inviteStatus === "accepted"
-      || (conversation.inviteStatus === "pending" && conversation.invitedBy === userId && conversation.requestSent < requestLimit))
-    .slice(0, limit)
-    .map(({ peer }) => peer);
+    .flatMap(({ kind, peer, inviteStatus, invitedBy, requestSent }) => kind === "direct" && peer && (inviteStatus === "accepted"
+      || (inviteStatus === "pending" && invitedBy === userId && requestSent < requestLimit)) ? [peer] : [])
+    .slice(0, limit);
   return { state: "ready", device, people };
 }
 

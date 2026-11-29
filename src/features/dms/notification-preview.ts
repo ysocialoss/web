@@ -10,6 +10,7 @@ const device = z.object({
 });
 const responseSchema = z.object({
   conversationId: z.uuid(),
+  group: z._default(z.boolean(), false),
   author: z.optional(z.object({ displayName: z.string(), handle: z.string() })),
   devices: z.array(device).check(z.maxLength(256)),
   message: z.object({
@@ -28,7 +29,7 @@ export async function chatNotificationPreview(userId: string, notificationId: st
     const headers = await deviceAccess(local, "GET", path);
     const response = await fetch(path, { headers, credentials: "same-origin", cache: "no-store", signal });
     if (response.status !== 200) return;
-    const { conversationId, author, message, devices } = responseSchema.parse(await response.json());
+    const { conversationId, group, author, message, devices } = responseSchema.parse(await response.json());
     if (message.senderId === userId) return;
     const [own, peer] = await Promise.all([verifyDirectory(userId, devices), verifyDirectory(message.senderId, devices)]);
     if (!own || !peer || !own.active.some((entry) => matchDevice(local, entry))) return;
@@ -38,7 +39,8 @@ export async function chatNotificationPreview(userId: string, notificationId: st
     await rememberRemovals(userId, own);
     const text = notificationLabel(decodePayload(await decryptMessage(conversationId, local, sender, message))).replace(/\s+/gu, " ").trim();
     signal.throwIfAborted();
-    if (!await pinConversation(userId, conversationId, message.senderId) || !await trustedRoot(userId, peer.root, true)) return;
+    // Group chats have many senders, so only direct chats pin theirs.
+    if ((!group && !await pinConversation(userId, conversationId, message.senderId)) || !await trustedRoot(userId, peer.root, true)) return;
     await rememberRemovals(userId, peer);
     signal.throwIfAborted();
     const characters = Array.from(segmenter.segment(text), ({ segment }) => segment);

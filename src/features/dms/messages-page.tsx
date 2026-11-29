@@ -123,15 +123,24 @@ function Inbox({ device, conversationId, pending }: { device: LocalDevice; conve
     };
   }, [device.userId]);
 
-  function requestClose(id: string) {
+  // Stacked confirmations (opened from a drawer) and the page's own one share this state;
+  // remembering which kind asked keeps the other copy from opening on top and dismissing the stack.
+  const [closingStacked, setClosingStacked] = useState(false);
+  function requestClose(id: string, stacked = false) {
     setCloseError("");
     setClosingId(id);
+    setClosingStacked(stacked);
   }
+
+  // Groups can't be hidden; closing one from the inbox or thread means leaving it.
+  const closing = conversations?.find(({ id }) => id === closingId);
+  const leavingGroup = closing?.kind === "group";
 
   async function close() {
     if (!closingId) return false;
     try {
-      await dmApi.close(closingId, device);
+      if (leavingGroup) await dmApi.leave(closingId, device);
+      else await dmApi.close(closingId, device);
       setConversations((list) => list?.filter(({ id }) => id !== closingId));
       if (closingId === conversationId) void navigate("/messages", { replace: true });
       changed();
@@ -142,18 +151,25 @@ function Inbox({ device, conversationId, pending }: { device: LocalDevice; conve
     }
   }
 
-  function closeConfirmation(trigger?: ReactElement) {
+  function closeConfirmation(trigger?: ReactElement, id = conversationId) {
     return (
       <ConfirmationDialog
-        open={closingId !== undefined}
+        open={trigger ? closingStacked && closingId === id : closingId !== undefined && !closingStacked}
         trigger={trigger}
         onOpenChange={(open) => {
-          if (!open) setClosingId(undefined);
-          else if (trigger && conversationId) requestClose(conversationId);
+          if (!open) {
+            setClosingId(undefined);
+            setClosingStacked(false);
+          } else if (trigger && id) requestClose(id, true);
         }}
-        title="Close this conversation?"
-        description="This hides the conversation from your inbox. Your messages will still be there when you reopen it."
-        confirmLabel="Close conversation"
+        title={leavingGroup ? "Leave this group?" : "Close this conversation?"}
+        description={leavingGroup
+          ? closing?.role === "owner"
+            ? "You’ll stop getting its messages. If you’re the only owner, someone else in the group becomes the owner at random."
+            : "You’ll stop getting its messages. Someone in the group can add you back."
+          : "This hides the conversation from your inbox. Your messages will still be there when you reopen it."}
+        confirmLabel={leavingGroup ? "Leave group" : "Close conversation"}
+        destructive={leavingGroup}
         onConfirm={close}
         error={closeError}
       />
@@ -167,10 +183,13 @@ function Inbox({ device, conversationId, pending }: { device: LocalDevice; conve
         conversations={conversations}
         error={error}
         userId={device.userId}
+        device={device}
+        onChange={changed}
         typing={typing}
         pendingDevices={pending}
         onNew={() => setComposing(true)}
         onClose={(conversation) => requestClose(conversation.id)}
+        renderCloseConfirmation={closeConfirmation}
       />
     )}>
       {target && !conversationId ? (

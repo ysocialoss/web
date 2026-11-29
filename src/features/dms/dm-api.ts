@@ -19,13 +19,32 @@ const directoryDevice = z.object({
 });
 const ownDevice = z.extend(directoryDevice, { label: z.string(), createdAt: z.iso.datetime() });
 const invite = z.object({ invitedBy: z.nullable(z.uuid()), inviteStatus: z.enum(["pending", "accepted", "declined"]) });
+const role = z._default(z.enum(["owner", "admin", "member"]), "member");
+const memberStatus = z._default(z.enum(["pending", "accepted"]), "accepted");
+const kind = z._default(z.enum(["direct", "group"]), "direct");
+const member = z.extend(user, { role, status: memberStatus });
 const conversation = z.extend(invite, {
-  id: z.uuid(), peer: user, lastMessageAt: z.nullable(z.iso.datetime()),
+  id: z.uuid(), kind, name: z._default(z.nullable(z.string()), null), role,
+  peer: z._default(z.nullable(user), null), members: z._default(z.array(member), []),
+  lastMessageAt: z.nullable(z.iso.datetime()),
   unread: z._default(z.int().check(z.nonnegative()), 0), requestSent: z._default(z.int().check(z.nonnegative()), 0),
 });
+const contextMember = z.extend(member, {
+  joinedSequence: z._default(z.string(), "0"), receives: z._default(z.boolean(), true),
+});
 const context = z.extend(invite, {
-  members: z.array(user), devices: z.array(directoryDevice), requestSent: z._default(z.int().check(z.nonnegative()), 0),
+  kind, name: z._default(z.nullable(z.string()), null),
+  members: z.array(contextMember), devices: z.array(directoryDevice),
+  /** People who left; kept so their earlier messages still open and show their name. */
+  former: z._default(z.array(user), []), requestSent: z._default(z.int().check(z.nonnegative()), 0),
   selfOptedOut: z._default(z.boolean(), false), peerOptedOut: z._default(z.boolean(), false),
+});
+/** Server-written group events; they share the message sequence but carry no ciphertext. */
+const systemEvent = z.object({
+  type: z.enum(["created", "added", "removed", "left", "renamed", "promoted", "demoted"]),
+  actorId: z.uuid(),
+  targetIds: z.optional(z.array(z.uuid())),
+  name: z.optional(z.nullable(z.string())),
 });
 export type InviteResponse = Exclude<z.infer<typeof invite>["inviteStatus"], "pending">;
 const message = z.object({
@@ -36,12 +55,15 @@ const message = z.object({
   iv: z.string(),
   ciphertext: z.string(),
   signature: z.string(),
-  envelope: z.string(),
+  kind: z._default(z.enum(["user", "system"]), "user"),
+  system: z._default(z.nullable(systemEvent), null),
+  envelope: z._default(z.nullable(z.string()), null),
   sequence: z.string().check(z.regex(/^[1-9][0-9]{0,18}$/)),
   createdAt: z.iso.datetime(),
   editedAt: z._default(z.nullable(z.iso.datetime()), null),
   reactions: z._default(z.array(z.object({ userId: z.uuid(), emoji: z.string() })), []),
   votes: z._default(z.array(z.object({ userId: z.uuid(), option: z.int() })), []),
+  readBy: z._default(z.array(z.object({ userId: z.uuid(), readAt: z.iso.datetime() })), []),
 });
 const linkPreview = z.object({
   previews: z.array(z.object({
@@ -51,6 +73,11 @@ const linkPreview = z.object({
 });
 
 export type DmUser = z.infer<typeof user>;
+export type DmMember = z.infer<typeof contextMember>;
+export type DmRole = z.infer<typeof role>;
+export type SystemEvent = z.infer<typeof systemEvent>;
+export type WireReceipt = z.infer<typeof message>["readBy"][number];
+export const groupLimit = 10;
 export type OwnDevice = z.infer<typeof ownDevice>;
 export type Conversation = z.infer<typeof conversation>;
 export type WireMessage = z.infer<typeof message>;
@@ -70,6 +97,12 @@ async function request<T>(path: string, schema: z.ZodMiniType<T>, { method = "GE
   const headers = device ? await deviceAccess(device, method, url, binding) : undefined;
   const timeout = AbortSignal.timeout(12_000);
   return sendRequest(url, schema, method, body, signal ? AbortSignal.any([signal, timeout]) : timeout, headers);
+}
+
+/** Group management requests are signed over their exact JSON body. */
+function signed<T>(path: string, schema: z.ZodMiniType<T>, method: string, device: LocalDevice, fields: Record<string, unknown>) {
+  const body = { ...fields, deviceId: device.id };
+  return request(path, schema, { method, body, device, binding: JSON.stringify(body) });
 }
 
 function conversationPath(id: string) {
@@ -92,7 +125,10 @@ export const dmApi = {
     request(`/devices/${encodeURIComponent(id)}/${action}`, z.undefined(), { method: "POST", body: { actorId, signature } }),
   conversations: (device: LocalDevice, signal?: AbortSignal) =>
     request(`/conversations?${new URLSearchParams({ device: device.id })}`, z.object({ conversations: z.array(conversation) }), { device, signal }),
-  preferences: (signal?: AbortSignal) => request("/preferences", z.object({ enabled: z.boolean() }), { signal }),
+  preferences: (signal?: AbortSignal) =>
+    request("/preferences", z.object({ enabled: z.boolean(), readReceipts: z._default(z.boolean(), true) }), { signal }),
+  setReadReceipts: (enabled: boolean) =>
+    request("/preferences/read-receipts", z.undefined(), { method: "PUT", body: { enabled } }),
   setMessaging: (device: LocalDevice, enabled: boolean) =>
     request("/preferences", z.undefined(), { method: "PUT", body: { deviceId: device.id, enabled }, device, binding: enabled ? "on" : "off" }),
   unread: (signal?: AbortSignal) => request("/unread", z.object({ unread: z.number(), requests: z.number() }), { signal }),
@@ -100,6 +136,19 @@ export const dmApi = {
     request("/conversations", z.object({ id: z.uuid(), peerId: z.uuid() }), {
       method: "POST", body: { handle, deviceId: device.id }, device, binding: handle,
     }),
+  createGroup: (handles: string[], name: string | null, device: LocalDevice) =>
+    signed("/conversations", z.object({ id: z.uuid() }), "POST", device, { handles, name }),
+  rename: (id: string, name: string | null, device: LocalDevice) =>
+    signed(conversationPath(id), z.undefined(), "PUT", device, { name }),
+  addMembers: (id: string, handles: string[], device: LocalDevice) =>
+    signed(`${conversationPath(id)}/members`, z.undefined(), "POST", device, { handles }),
+  removeMember: (id: string, userId: string, device: LocalDevice) =>
+    signed(`${conversationPath(id)}/members/${encodeURIComponent(userId)}`, z.undefined(), "DELETE", device, {}),
+  /** Groups can have several owners; making someone one can't be undone by another owner. */
+  makeOwner: (id: string, userId: string, device: LocalDevice) =>
+    signed(`${conversationPath(id)}/members/${encodeURIComponent(userId)}/role`, z.undefined(), "PUT", device, { role: "owner" }),
+  leave: (id: string, device: LocalDevice) =>
+    signed(`${conversationPath(id)}/leave`, z.undefined(), "POST", device, {}),
   context: (id: string, device: LocalDevice, signal?: AbortSignal) =>
     request(`${conversationPath(id)}?${new URLSearchParams({ device: device.id })}`, context, { device, signal }),
   respondToInvite: (id: string, device: LocalDevice, response: InviteResponse, signal?: AbortSignal) =>
@@ -183,6 +232,10 @@ export const dmApi = {
 const messages: Record<string, string> = {
   dm_user_not_found: "No available user has that handle.",
   dm_self: "Choose someone other than yourself.",
+  dm_group_limit: "Groups can have up to 10 people.",
+  dm_group_forbidden: "Only the group’s owner or admins can do that.",
+  dm_group_required: "That only works in group chats.",
+  dm_member_not_found: "That person isn’t in this group anymore.",
   dm_identity_changed: "The account’s chat identity changed. Reload Messages and try again.",
   dm_device_limit: "This account has reached its device limit.",
   dm_device_unverified: "This browser needs to be verified.",
