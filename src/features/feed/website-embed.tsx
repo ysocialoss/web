@@ -74,14 +74,14 @@ function ImgurImageEmbed({ href, src }: { href: string; src: string }) {
 function PreviewImage({ src }: { src: string }) {
   const [failed, setFailed] = useState(false);
   return failed ? null : (
-    <span className="block aspect-[2/1] border-b bg-black">
+    <span className="block aspect-[1200/630] border-b bg-muted">
       <img
         src={src}
         alt=""
         loading="lazy"
         decoding="async"
         onError={() => setFailed(true)}
-        className="size-full object-contain"
+        className="size-full object-cover"
       />
     </span>
   );

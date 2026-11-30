@@ -24,7 +24,7 @@ function parse(raw: string | null): VoiceVolume {
   }
 }
 
-function subscribe(onChange: () => void) {
+export function subscribeVoiceVolume(onChange: () => void) {
   window.addEventListener(changeEvent, onChange);
   window.addEventListener("storage", onChange);
   return () => {
@@ -33,7 +33,7 @@ function subscribe(onChange: () => void) {
   };
 }
 
-function getSnapshot() {
+export function getVoiceVolume() {
   try {
     const raw = window.localStorage.getItem(key);
     if (raw !== currentRaw) {
@@ -59,5 +59,9 @@ export function setVoiceVolume(next: VoiceVolume) {
 }
 
 export function useVoiceVolume() {
-  return useSyncExternalStore(subscribe, getSnapshot, () => fallback);
+  return useSyncExternalStore(
+    subscribeVoiceVolume,
+    getVoiceVolume,
+    () => fallback,
+  );
 }

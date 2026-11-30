@@ -1,6 +1,7 @@
 import { z } from "zod/mini";
 import { ApiError, errorMessage, sendRequest, userSchema } from "@/lib/api";
-import { deviceAccess, DeviceTrustError, type EncryptedMessage, type LocalDevice, type Registration } from "./dm-crypto";
+import { detectDevice } from "./device-info";
+import { deviceAccess, DeviceTrustError, envelopeBinding, type EncryptedMessage, type LocalDevice, type Registration } from "./dm-crypto";
 
 const user = z.extend(userSchema, { id: z.uuid() });
 const directoryDevice = z.object({
@@ -17,7 +18,10 @@ const directoryDevice = z.object({
   revokedBy: z.nullable(z.uuid()),
   revocation: z.nullable(z.string()),
 });
-const ownDevice = z.extend(directoryDevice, { label: z.string(), createdAt: z.iso.datetime() });
+const deviceKind = z._default(z.nullable(z.enum(["phone", "tablet", "desktop"])), null);
+const ownDevice = z.extend(directoryDevice, {
+  label: z.string(), kind: deviceKind, recovery: z._default(z.boolean(), false), createdAt: z.iso.datetime(),
+});
 const invite = z.object({ invitedBy: z.nullable(z.uuid()), inviteStatus: z.enum(["pending", "accepted", "declined"]) });
 const role = z._default(z.enum(["owner", "admin", "member"]), "member");
 const memberStatus = z._default(z.enum(["pending", "accepted"]), "accepted");
@@ -65,6 +69,19 @@ const message = z.object({
   votes: z._default(z.array(z.object({ userId: z.uuid(), option: z.int() })), []),
   readBy: z._default(z.array(z.object({ userId: z.uuid(), readAt: z.iso.datetime() })), []),
 });
+const backfillPage = z.object({
+  messages: z.array(z.object({
+    id: z.uuid(),
+    conversationId: z.uuid(),
+    senderId: z.uuid(),
+    senderDeviceId: z.uuid(),
+    version: z.number(),
+    envelope: z.string(),
+    sequence: z.string().check(z.regex(/^[1-9][0-9]{0,18}$/)),
+  })),
+  more: z.boolean(),
+});
+export type BackfillMessage = z.infer<typeof backfillPage>["messages"][number];
 const linkPreview = z.object({
   previews: z.array(z.object({
     kind: z.optional(z.string()), href: z.string(), title: z.string(), description: z.optional(z.string()),
@@ -110,19 +127,34 @@ function conversationPath(id: string) {
 }
 
 function registration({ id, signingKey, encryptionKey, proof }: Registration) {
-  return { id, signingKey, encryptionKey, proof, label: `Browser ${id.slice(-6).toUpperCase()}` };
+  const { kind, label } = detectDevice();
+  return { id, signingKey, encryptionKey, proof, label, kind };
 }
 
 export const dmApi = {
   devices: (signal?: AbortSignal) => request("/devices", z.object({ devices: z.array(ownDevice) }), { signal }),
   register: (device: Registration, signal: AbortSignal) =>
     request("/devices", z.undefined(), { method: "POST", body: registration(device), signal }),
+  registerRecovery: (device: Registration, signal?: AbortSignal) =>
+    request("/devices", z.undefined(), {
+      method: "POST", signal,
+      body: { id: device.id, signingKey: device.signingKey, encryptionKey: device.encryptionKey, proof: device.proof, label: "Recovery key", recovery: true },
+    }),
   reset: (device: Registration, previousRootId: string) =>
     request("/devices/reset", z.undefined(), {
       method: "POST", body: { ...registration(device), previousRootId },
     }),
+  updateDevice: (actor: LocalDevice, id: string, fields: { label?: string; kind?: OwnDevice["kind"] & string }) =>
+    signed(`/devices/${encodeURIComponent(id)}`, z.undefined(), "PATCH", actor, fields),
   deviceAction: (id: string, action: "approve" | "revoke", actorId: string, signature: string) =>
     request(`/devices/${encodeURIComponent(id)}/${action}`, z.undefined(), { method: "POST", body: { actorId, signature } }),
+  backfill: (actor: LocalDevice, targetId: string, after: string | undefined, signal?: AbortSignal) =>
+    request(`/devices/${encodeURIComponent(targetId)}/backfill?${new URLSearchParams({ device: actor.id, ...(after ? { after } : {}) })}`,
+      backfillPage, { device: actor, signal }),
+  uploadEnvelopes: async (actor: LocalDevice, targetId: string, items: { messageId: string; envelope: string }[], signal?: AbortSignal) =>
+    request(`/devices/${encodeURIComponent(targetId)}/envelopes`, z.object({ stored: z.number() }), {
+      method: "POST", body: { deviceId: actor.id, items }, device: actor, binding: await envelopeBinding(items), signal,
+    }),
   conversations: (device: LocalDevice, signal?: AbortSignal) =>
     request(`/conversations?${new URLSearchParams({ device: device.id })}`, z.object({ conversations: z.array(conversation) }), { device, signal }),
   preferences: (signal?: AbortSignal) =>

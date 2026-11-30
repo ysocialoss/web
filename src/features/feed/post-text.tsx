@@ -295,7 +295,7 @@ function EmbedSkeleton({ website }: { website: boolean }) {
         aria-hidden="true"
         className="animate-pulse motion-reduce:animate-none"
       >
-        {website && <div className="aspect-[2/1] border-b bg-muted" />}
+        {website && <div className="aspect-[1200/630] border-b bg-muted" />}
         <div className="flex gap-2.5 p-3">
           {!website && (
             <div className="size-7 shrink-0 rounded-[30%] bg-muted" />

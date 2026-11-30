@@ -58,6 +58,7 @@ import { ThemeSwitch } from "@/features/auth/account-menu";
 import { useSessionHint } from "@/features/auth/session-hint";
 import type { AuthState } from "@/features/auth/use-auth";
 import { YourDataSettings } from "./your-data-settings";
+import { InviteSettings } from "./invite-settings";
 import { clearRecentSearches } from "@/lib/search";
 import { FeedActivitySettings } from "./feed-activity-settings";
 import { BannerEditor } from "@/features/profile/banner-editor";
@@ -554,6 +555,8 @@ function SignedInSettings({
                       )}
                     </div>
                   </div>
+
+                  <InviteSettings />
 
                   <SettingsGroup title="Danger zone">
                     <Row

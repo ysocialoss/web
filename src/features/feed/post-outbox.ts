@@ -2,7 +2,9 @@ import {
   api,
   ApiError,
   errorMessage,
+  raceAbort,
   retryRequest,
+  timeoutSignal,
   type GifSearchItem,
   type PollDraft,
   type VoiceDraft,
@@ -11,7 +13,10 @@ import {
 import { beginReply, rememberPosts } from "./optimistic-actions";
 import { toast } from "@/components/ui/toast-manager";
 import { extractTopics } from "@/lib/topics";
+import { imageMetaFor } from "@/lib/post-image-meta";
 import { quoteOf } from "./quote";
+
+const SEND_DEADLINE_MS = 120_000;
 
 type LocalPost = { status: "sending" | "confirmed"; post: Post };
 let snapshot: LocalPost[] = [];
@@ -74,6 +79,9 @@ export function publishOptimistically({
     gif: gif ? { url: gif.url, title: gif.title } : null,
     voice: voice ?? null,
     imageIds,
+    images: imageIds.map(
+      (id) => imageMetaFor(id) ?? { id, width: null, height: null, blurhash: null },
+    ),
     poll: poll
       ? {
           ...poll,
@@ -107,6 +115,7 @@ export function publishOptimistically({
   async function send(retry = false): Promise<boolean> {
     if (inFlight.has(optimistic.id)) return false;
     inFlight.add(optimistic.id);
+    const deadline = timeoutSignal(SEND_DEADLINE_MS);
     const finishReply = parentId ? beginReply(parentId, author.id) : undefined;
     if (failedToastId) toast.close(failedToastId);
     update([
@@ -123,14 +132,15 @@ export function publishOptimistically({
         )
           throw new ApiError(403, "retry_account_changed");
       }
-      if (retry) await verifyAccount();
+      if (retry) await raceAbort(verifyAccount(), deadline);
       const { post } = await retryRequest(
         () =>
           parentId
-            ? api.reply(parentId, content, optimistic.id, gif?.token, poll, voice?.token, attachments)
-            : api.publish(content, optimistic.id, gif?.token, poll, quoting?.id, voice?.token, attachments),
+            ? api.reply(parentId, content, optimistic.id, gif?.token, poll, voice?.token, attachments, deadline)
+            : api.publish(content, optimistic.id, gif?.token, poll, quoting?.id, voice?.token, attachments, deadline),
         {
           context: parentId ? "publish reply" : "publish post",
+          signal: deadline,
           beforeRetry: verifyAccount,
           maxDelayMs: voice ? 3000 : undefined,
         },
@@ -156,7 +166,9 @@ export function publishOptimistically({
       failedToastId = toast.add({
         type: "error",
         title: parentId ? "Reply wasn't sent" : "Post wasn't sent",
-        description: errorMessage(error),
+        description: errorMessage(
+          deadline.aborted ? new ApiError(408, "request_timeout") : error,
+        ),
         timeout: 8000,
         priority: "high",
         actionProps: {

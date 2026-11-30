@@ -424,7 +424,12 @@ export function useFeed(
   }
   return {
     feedPosts: [
-      ...visibleLocalPosts.map((entry) => entry.post),
+      ...visibleLocalPosts.map((entry) => {
+        const ancestors = feedPosts.find(
+          (post) => post.id === entry.post.id,
+        )?.ancestors;
+        return ancestors ? { ...entry.post, ancestors } : entry.post;
+      }),
       ...feedPosts.filter((post) => !localIds.has(post.id)),
     ]
       .map((post) => projectPost(post, viewerId))

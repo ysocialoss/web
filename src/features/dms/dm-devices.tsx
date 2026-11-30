@@ -1,12 +1,16 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { ArrowLeft, Check, Copy, KeyRound, Monitor, ShieldAlert, ShieldCheck } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowLeft, Check, Copy, KeyRound, Monitor, MonitorSmartphone, Pencil, ShieldAlert, ShieldCheck, Smartphone, Tablet, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { IconButton, IconLink } from "@/components/ui/icon-button";
 import { MessagingToggle } from "./messaging-preference";
 import { ApiError } from "@/lib/api";
 import { useDmUpdates } from "./dm-live";
+import { backfillDevice } from "./dm-backfill";
+import { detectDevice, isDefaultLabel } from "./device-info";
+import { RecoveryCard, RecoveryRequiredScreen, RecoveryRestore, activeRecovery, recoveryRequired, requireRecovery } from "./recovery-key";
 import { dmApi, dmError, type OwnDevice } from "./dm-api";
 import {
   DeviceTrustError, fingerprint, formatCode, matchDevice, pairingCode,
@@ -23,13 +27,33 @@ type State =
   | { kind: "pending"; device: LocalDevice; root: DirectoryDevice; requestCode: string; label: string }
   | { kind: "recovery"; device: LocalDevice; root: DirectoryDevice }
   | { kind: "confirm"; device: LocalDevice; root: DirectoryDevice; requestCode: string; label: string; expected?: string; localRoot: boolean }
+  | { kind: "recovery-setup"; device: LocalDevice; root: DirectoryDevice }
   | { kind: "ready"; device: LocalDevice; root: DirectoryDevice; devices: OwnDevice[]; requests: VerificationRequest[] };
+
+const described = new Set<string>();
+
+async function describeCurrent(device: LocalDevice, current: OwnDevice) {
+  const unnamed = isDefaultLabel(current.label);
+  if (current.kind && !unnamed) return;
+  if (described.has(device.id)) return;
+  described.add(device.id);
+  const detected = detectDevice();
+  try {
+    await dmApi.updateDevice(device, device.id, {
+      ...(current.kind ? {} : { kind: detected.kind }),
+      ...(unnamed ? { label: detected.label } : {}),
+    });
+  } catch {
+    described.delete(device.id);
+  }
+}
 
 async function deviceState(userId: string, signal: AbortSignal): Promise<State> {
   const [local, roster] = await Promise.all([readLocalDevice(userId), dmApi.devices(signal)]);
   signal.throwIfAborted();
   const device = local ?? await createLocalDevice(userId);
   let { devices } = roster;
+  if (!devices.length) requireRecovery(userId);
   if (!devices.some(({ id }) => id === device.id)) {
     signal.throwIfAborted();
     try {
@@ -60,6 +84,7 @@ async function deviceState(userId: string, signal: AbortSignal): Promise<State> 
   const isTrusted = await trustedRoot(userId, directory.root, current.root);
   if (isTrusted) await rememberRemovals(userId, directory);
   if (current.revokedAt) return { kind: "revoked", device };
+  if (isTrusted) await describeCurrent(device, current);
   if (!isTrusted) {
     const { known, code } = await rootStatus(userId, root);
     return {
@@ -67,10 +92,46 @@ async function deviceState(userId: string, signal: AbortSignal): Promise<State> 
       requestCode: current.root ? code : await pairingCode(root, device), label: current.label,
     };
   }
+  if (recoveryRequired(userId) && !activeRecovery(devices)) return { kind: "recovery-setup", device, root };
   const requests = await Promise.all(devices
-    .filter((entry) => !entry.root && !entry.approval && !entry.revokedAt)
+    .filter((entry) => !entry.root && !entry.approval && !entry.revokedAt && !entry.recovery)
     .map(async (entry) => ({ device: entry, code: await pairingCode(root, entry) })));
   return { kind: "ready", device, root, devices, requests };
+}
+
+type Backfill = { running: boolean; shared: number };
+
+function useDeviceBackfill(state: State): Backfill {
+  const [progress, setProgress] = useState<Backfill>({ running: false, shared: 0 });
+  const ready = state.kind === "ready" ? state : null;
+  const device = ready?.device;
+  const others = ready
+    ? ready.devices.filter((entry) => entry.id !== ready.device.id && (entry.root || entry.approval) && !entry.revokedAt)
+    : [];
+  const key = others.map(({ id }) => id).sort().join(",");
+  const targets = useRef(others);
+  useEffect(() => {
+    targets.current = others;
+  });
+  useEffect(() => {
+    if (!device || !key) return;
+    const controller = new AbortController();
+    let total = 0;
+    void (async () => {
+      setProgress({ running: true, shared: 0 });
+      for (const target of targets.current) {
+        if (controller.signal.aborted) return;
+        try {
+          total += await backfillDevice(device, target, { signal: controller.signal });
+        } catch {
+          if (controller.signal.aborted) return;
+        }
+      }
+      if (!controller.signal.aborted) setProgress({ running: false, shared: total });
+    })();
+    return () => controller.abort();
+  }, [device, key]);
+  return progress;
 }
 
 export function DmDeviceGate({
@@ -103,6 +164,7 @@ export function DmDeviceGate({
     }
   }, [userId]);
   const refreshNow = useDmUpdates(userId, refresh, deviceChange);
+  const backfill = useDeviceBackfill(state);
 
   async function act(operation: () => Promise<void>) {
     setBusy(true);
@@ -119,10 +181,11 @@ export function DmDeviceGate({
 
   if (state.kind === "ready") {
     return managingDevices
-      ? <DeviceSettings state={state} refresh={refreshNow} />
+      ? <DeviceSettings state={state} refresh={refreshNow} backfill={backfill} />
       : children(state.device, state.requests.length);
   }
   if (state.kind === "loading" && !refreshError) return loading;
+  if (state.kind === "recovery-setup") return <RecoveryRequiredScreen actor={state.device} onDone={refreshNow} />;
 
   const waiting = state.kind === "pending" || state.kind === "confirm";
   return (
@@ -163,6 +226,7 @@ export function DmDeviceGate({
             )}
           </>
         )}
+        {state.kind === "pending" && <RecoveryRestore userId={userId} device={state.device} onRestored={refreshNow} />}
         {state.kind === "recovery" && <p className="text-center text-sm text-muted-foreground">This account already has the maximum number of verified devices. Remove one from a device that is still verified.</p>}
         {(state.kind === "pending" || state.kind === "recovery") && (
           <div className="rounded-xl border border-border p-3 text-sm">
@@ -190,6 +254,60 @@ export function DmDeviceGate({
   );
 }
 
+function DeviceIcon({ kind, className = "size-4.5" }: { kind: OwnDevice["kind"]; className?: string }) {
+  const Icon = kind === "phone" ? Smartphone : kind === "tablet" ? Tablet : kind === "desktop" ? Monitor : MonitorSmartphone;
+  return <Icon aria-hidden="true" className={className} />;
+}
+
+function DeviceName({ device, disabled, onRename }: {
+  device: OwnDevice;
+  disabled: boolean;
+  onRename: (label: string) => Promise<void>;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(device.label);
+  const label = value.trim();
+  if (!editing) {
+    return (
+      <span className="flex min-w-0 items-center gap-0.5">
+        <span className="truncate text-sm font-medium">{device.label}</span>
+        <IconButton
+          label={`Rename ${device.label}`}
+          size="icon-sm"
+          className="size-6 shrink-0 text-muted-foreground"
+          disabled={disabled}
+          onClick={() => { setValue(device.label); setEditing(true); }}
+        >
+          <Pencil aria-hidden="true" className="size-3.5" />
+        </IconButton>
+      </span>
+    );
+  }
+  return (
+    <form
+      className="flex min-w-0 items-center gap-1"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!label) return;
+        setEditing(false);
+        if (label !== device.label) void onRename(label);
+      }}
+    >
+      <Input
+        autoFocus
+        value={value}
+        maxLength={60}
+        aria-label="Device name"
+        className="h-8 min-w-0 flex-1"
+        onChange={(event) => setValue(event.target.value)}
+        onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); setEditing(false); } }}
+      />
+      <IconButton label="Save name" size="icon-sm" type="submit" disabled={!label}><Check aria-hidden="true" /></IconButton>
+      <IconButton label="Cancel rename" size="icon-sm" onClick={() => setEditing(false)}><X aria-hidden="true" /></IconButton>
+    </form>
+  );
+}
+
 function CodeBlock({ code }: { code: string }) {
   const [copied, setCopied] = useState(false);
   return (
@@ -211,9 +329,10 @@ function CodeBlock({ code }: { code: string }) {
   );
 }
 
-function DeviceSettings({ state, refresh }: {
+function DeviceSettings({ state, refresh, backfill }: {
   state: Extract<State, { kind: "ready" }>;
   refresh: () => void;
+  backfill: Backfill;
 }) {
   const [approved, setApproved] = useState<{ label: string; code: string }>();
   const [busy, setBusy] = useState(false);
@@ -243,13 +362,16 @@ function DeviceSettings({ state, refresh }: {
     }
   }
 
+  const rename = (target: OwnDevice, label: string) =>
+    act(() => dmApi.updateDevice(device, target.id, { label }));
+
   async function approve({ device: target, code }: VerificationRequest) {
     const signature = await signApproval(device, target);
     await dmApi.deviceAction(target.id, "approve", device.id, signature);
     setApproved({ label: target.label, code });
   }
 
-  const verified = devices.filter((entry) => (entry.root || entry.approval) && !entry.revokedAt);
+  const verified = devices.filter((entry) => (entry.root || entry.approval) && !entry.revokedAt && !entry.recovery);
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
       <header className="flex shrink-0 items-center gap-2 border-b border-border px-2 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-4 md:pt-2">
@@ -263,7 +385,9 @@ function DeviceSettings({ state, refresh }: {
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div className="mx-auto w-full max-w-2xl space-y-6 px-4 py-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6">
-          <p className="text-sm text-muted-foreground">A new device receives messages sent after verification. If you lose access to every verified device, you can’t add another one.</p>
+          <p className="text-sm text-muted-foreground">A new device gets your older messages from a device that can already read them. If you lose access to every verified device, you can’t add another one.</p>
+          {backfill.running && <p role="status" className="text-sm text-muted-foreground">Syncing older messages between your devices…</p>}
+          {!backfill.running && backfill.shared > 0 && <p role="status" className="text-sm text-muted-foreground">Shared {backfill.shared} older {backfill.shared === 1 ? "message" : "messages"} with your other devices.</p>}
           {error && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">{error}</p>}
           {approved && (
             <div role="status" className="space-y-2 rounded-xl border border-border bg-muted/40 p-4">
@@ -277,8 +401,8 @@ function DeviceSettings({ state, refresh }: {
               {requests.map((request) => (
                 <div key={request.device.id} className="space-y-3 rounded-xl border border-border p-4">
                   <div className="flex items-center gap-2.5">
-                    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"><Monitor aria-hidden="true" className="size-4.5" /></span>
-                    <p className="min-w-0 flex-1 truncate text-sm font-medium">{request.device.label}</p>
+                    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"><DeviceIcon kind={request.device.kind} /></span>
+                    <div className="min-w-0 flex-1"><DeviceName key={request.device.label} device={request.device} disabled={busy} onRename={(label) => rename(request.device, label)} /></div>
                   </div>
                   <CodeBlock code={formatCode(request.code)} />
                   <p className="text-xs text-muted-foreground">Approve only if this code matches the one on the new browser.</p>
@@ -294,10 +418,10 @@ function DeviceSettings({ state, refresh }: {
                 const current = entry.id === device.id;
                 return (
                   <li key={entry.id} className="flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-muted/40">
-                    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"><Monitor aria-hidden="true" className="size-4.5" /></span>
+                    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"><DeviceIcon kind={entry.kind} /></span>
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                        <span className="truncate text-sm font-medium">{entry.label}</span>
+                        <DeviceName key={entry.label} device={entry} disabled={busy} onRename={(label) => rename(entry, label)} />
                         {current && <Badge variant="secondary">This browser</Badge>}
                       </span>
                       <span className="flex items-center gap-1 text-xs text-muted-foreground">
@@ -321,6 +445,15 @@ function DeviceSettings({ state, refresh }: {
               })}
             </ul>
           </section>
+          <RecoveryCard
+            actor={device}
+            devices={devices}
+            busy={busy}
+            onChanged={refresh}
+            onRemove={(entry) => act(async () => {
+              await dmApi.deviceAction(entry.id, "revoke", device.id, await signRevocation(device, entry.id));
+            })}
+          />
           <section aria-labelledby="code-heading" className="space-y-2">
             <h2 id="code-heading" className="text-sm font-semibold">Your security code</h2>
             <p className="text-sm text-muted-foreground">Share this with a contact outside this app so they can check your identity.</p>

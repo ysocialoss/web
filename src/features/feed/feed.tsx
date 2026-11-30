@@ -174,11 +174,22 @@ function FeedItem({ post, feed }: { post: Post; feed: FeedState }) {
   if (ancestors.length === 0) {
     const selfReply = post.selfReply ? feed.resolvePost(post.selfReply) : null;
     if (!selfReply)
-      return <PostCard post={post} feed={feed} repost={repost} replyContext />;
+      return (
+        <div>
+          <PostCard
+            key="post"
+            post={post}
+            feed={feed}
+            repost={repost}
+            replyContext
+          />
+        </div>
+      );
     const hidden = selfReply.replies;
     return (
       <div>
         <PostCard
+          key="post"
           post={post}
           feed={feed}
           repost={repost}
@@ -245,7 +256,13 @@ function FeedItem({ post, feed }: { post: Post; feed: FeedState }) {
           </FeedTrackingContext.Provider>
         ),
       )}
-      <PostCard post={post} feed={feed} repost={repost} connectFromPrev />
+      <PostCard
+        key="post"
+        post={post}
+        feed={feed}
+        repost={repost}
+        connectFromPrev
+      />
     </div>
   );
 }

@@ -33,6 +33,8 @@ import {
   MobileHeader,
   MobileNavigation,
 } from "@/components/layout/mobile-navigation";
+import { VoiceMiniPlayer } from "@/components/voice-mini-player";
+import { stopVoice } from "@/lib/voice-playback";
 import { Toaster } from "@/components/ui/toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { IconLink } from "@/components/ui/icon-button";
@@ -60,6 +62,7 @@ import { DmUnreadProvider } from "@/features/dms/dm-unread";
 import { ActivityPage, NotificationsPage } from "@/features/notifications/notifications";
 import { ChangelogDialog } from "@/features/changelog/changelog-dialog";
 import { UpdateBanner } from "@/features/changelog/update-banner";
+import { RecoveryBanner } from "@/features/dms/recovery-key";
 import { AdventCalendar } from "@/features/advent/advent-calendar";
 import { AdventGift } from "@/features/advent/advent-gift";
 import {
@@ -73,6 +76,7 @@ import {
   TopicPage,
   preloadRoutesWhenIdle,
   ImprintPage,
+  InvitePage,
   PrivacyPage,
   TermsPage,
   FeedExplainerPage,
@@ -114,6 +118,7 @@ function AppShell() {
     [namePaintsDisabled, namePaintAnimationsDisabled],
   );
   useSearchShortcut();
+  useEffect(() => stopVoice, [viewerId]);
   const tracking = Boolean(
     viewer && auth.session?.authenticated && !auth.session.needsOnboarding &&
       !auth.session.pendingApproval && !auth.session.ban && viewer.feedPersonalize &&
@@ -295,6 +300,7 @@ function AppShell() {
         >
           <ConnectionBanner />
           <UpdateBanner signedIn={Boolean(viewer)} />
+          <RecoveryBanner signedIn={Boolean(viewer) && !awaitingApproval && !threadView} />
         </div>
         <ChangelogDialog />
         <AdventCalendar
@@ -372,6 +378,10 @@ function AppShell() {
                 path="/login"
                 element={<LoginRoute session={auth.session} />}
               />
+              <Route
+                path="/invite/:code"
+                element={<InviteRoute session={auth.session} />}
+              />
               <Route path="/messages/:conversationId?" element={<MessagesPage session={auth.session} sessionError={auth.error} />} />
               <Route path="/messages/devices" element={<MessagesPage session={auth.session} sessionError={auth.error} managingDevices />} />
               <Route
@@ -410,6 +420,7 @@ function AppShell() {
           </section>
           {!hideAccountSidebar && <AccountSidebar auth={auth} />}
         </main>
+        <VoiceMiniPlayer />
         {!threadView && <MobileNavigation auth={auth} />}
       </div>
       </AccountSettingsContext.Provider>
@@ -486,6 +497,10 @@ function LoginRoute({ session }: { session: Session | null }) {
   return session?.authenticated && !session.needsOnboarding ? (
     <Navigate to="/" replace />
   ) : null;
+}
+function InviteRoute({ session }: { session: Session | null }) {
+  const { code = "" } = useParams();
+  return <InvitePage key={code} code={code} session={session} />;
 }
 function TopicRoute({ session }: { session: Session | null }) {
   const { topic = "" } = useParams();

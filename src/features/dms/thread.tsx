@@ -20,6 +20,7 @@ import { confirmRoot } from "./dm-storage";
 import { encryptFile } from "./dm-files";
 import { encodePayload, type MessagePayload } from "./message-payload";
 import { AttachMenu, VoiceRecorderBar, type Recorded } from "./composer-extras";
+import { ImageCropDialog } from "@/components/image-crop-dialog";
 import { FileDraftChip, useFileDraft } from "./file-message";
 import { TypingBubble } from "./typing-bubble";
 import { Collapse } from "@/components/ui/collapse";
@@ -836,6 +837,7 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
           {tooLong && <p role="alert" className="px-1 pb-1 text-xs text-destructive">This message is too long.</p>}
           {!needsDevice && !paused && <div className={`rounded-xl border bg-muted/30 transition-colors focus-within:border-ring ${dragging ? "border-ring border-dashed" : "border-input"}`}>
             {fileDraft.draft && !recording && <FileDraftChip draft={fileDraft.draft} onRemove={fileDraft.clear} onRetry={fileDraft.retry} />}
+            <ImageCropDialog file={fileDraft.review} onCancel={fileDraft.cancelReview} onConfirm={fileDraft.confirmReview} />
             {replyTo && replyAuthor && (
               <div className="flex items-center gap-2 border-b border-border/70 px-3 py-1.5 text-xs text-muted-foreground">
                 <CornerUpLeft aria-hidden="true" className="size-3.5 shrink-0" />

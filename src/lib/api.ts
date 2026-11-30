@@ -59,11 +59,26 @@ const activityUserSchema = z.extend(userSchema, {
 export const repostAudienceSchema = z.enum(["public", "friends"]);
 export type RepostAudience = z.infer<typeof repostAudienceSchema>;
 const postImageIdsSchema = z._default(z.array(z.uuid()), []);
+const postImageMetaSchema = z.object({
+  id: z.uuid(),
+  width: z.nullable(z.int().check(z.positive())),
+  height: z.nullable(z.int().check(z.positive())),
+  blurhash: z.nullable(z.string()),
+});
+export type PostImageMeta = z.infer<typeof postImageMetaSchema>;
+const uploadedImageSchema = z.object({
+  id: z.uuid(),
+  width: z._default(z.nullable(z.int().check(z.positive())), null),
+  height: z._default(z.nullable(z.int().check(z.positive())), null),
+  blurhash: z._default(z.nullable(z.string()), null),
+});
+const postImagesSchema = z._default(z.array(postImageMetaSchema), []);
 /** The post embedded in a quote, one level deep. */
 const quotedPostSchema = z.object({
   id: z.string(),
   content: z.string(),
   imageIds: postImageIdsSchema,
+  images: postImagesSchema,
   gif: z._default(z.nullable(z
     .object({ url: z.string(), title: z.string() })), null),
   createdAt: z.string(),
@@ -125,6 +140,7 @@ const basePostSchema = z.object({
   content: z.string(),
   gif: z._default(z.nullable(postGifSchema), null),
   imageIds: postImageIdsSchema,
+  images: postImagesSchema,
   voice: z._default(z.nullable(voiceSchema), null),
   poll: z._default(z.nullable(pollSchema), null),
   createdAt: z.string(),
@@ -229,6 +245,7 @@ const sessionSchema = z.union([
     authenticated: z.literal(true),
     needsOnboarding: z.literal(false),
     pendingApproval: z._default(z.boolean(), false),
+    translation: z._default(z.boolean(), false),
     ban: z._default(z.nullable(z.object({
       at: z.iso.datetime(),
       reason: z.nullable(z.string()),
@@ -337,6 +354,33 @@ const domainSchema = z.object({
   record: z.nullable(z.object({ type: z.literal("TXT"), host: z.string(), name: z.string(), value: z.string() })),
 });
 export type OwnedDomain = z.infer<typeof domainSchema>;
+const translationSchema = z.object({
+  text: z.string(),
+  source: z.nullable(z.string()),
+  target: z.string(),
+  translated: z.boolean(),
+});
+export type Translation = z.infer<typeof translationSchema>;
+const inviteSchema = z.object({
+  id: z.uuid(),
+  code: z.string(),
+  createdAt: z.string(),
+  expiresAt: z.string(),
+  redeemedAt: z.nullable(z.string()),
+  redeemedBy: z.nullable(z.object({ handle: z.string(), displayName: z.string() })),
+});
+const invitesSchema = z.object({
+  allowance: z.number(),
+  used: z.number(),
+  remaining: z.number(),
+  invites: z.array(inviteSchema),
+});
+const inviteCheckSchema = z.object({
+  valid: z.boolean(),
+  inviter: z.nullable(z.object({ handle: z.string(), displayName: z.string() })),
+});
+export type Invite = z.infer<typeof inviteSchema>;
+export type InviteList = z.infer<typeof invitesSchema>;
 const profileCardSchema = z.object({
   profile: z.extend(userSchema, {
     cosmetics: adventCosmeticsSchema,
@@ -659,6 +703,15 @@ const traceCodes: Record<string, number> = {
   domain_connect_unsupported: 9110,
   domain_connect_unavailable: 9111,
   domain_already_verified: 9112,
+  invite_limit_reached: 9201,
+  invite_invalid: 9202,
+  invite_not_found: 9203,
+  already_approved: 9204,
+  translate_unavailable: 9301,
+  translate_limit: 9302,
+  translate_unsupported: 9303,
+  translate_busy: 9304,
+  invalid_translation: 9305,
 };
 
 export class ApiError extends Error {
@@ -713,6 +766,20 @@ export function waitForRetry(delay: number, signal?: AbortSignal) {
 
 // Only transport and temporary capacity failures are retried. Validation and authorization errors
 // still reach the caller so the user can act on them.
+export function raceAbort<T>(promise: Promise<T>, signal?: AbortSignal) {
+  if (!signal) return promise;
+  return new Promise<T>((resolve, reject) => {
+    if (signal.aborted) {
+      reject(signal.reason);
+      return;
+    }
+    const onAbort = () => reject(signal.reason);
+    signal.addEventListener("abort", onAbort, { once: true });
+    promise
+      .then(resolve, reject)
+      .finally(() => signal.removeEventListener("abort", onAbort));
+  });
+}
 export async function retryRequest<T>(
   operation: () => Promise<T>,
   {
@@ -733,7 +800,7 @@ export async function retryRequest<T>(
     while (true) {
       signal?.throwIfAborted();
       try {
-        if (attempt > 0) await beforeRetry?.();
+        if (attempt > 0 && beforeRetry) await raceAbort(beforeRetry(), signal);
         return await operation();
       } catch (error) {
         signal?.throwIfAborted();
@@ -846,6 +913,14 @@ function friendlyMessage(error: unknown) {
       return "Another account has already verified this domain.";
     if (error.message === "domain_exists") return "You already added this domain.";
     if (error.message === "domain_limit") return "You can connect up to 10 domains.";
+    if (error.message === "translate_unavailable") return "Translation isn't available right now.";
+    if (error.message === "translate_limit") return "You've translated a lot recently. Try again in a few minutes.";
+    if (error.message === "translate_busy") return "Translation is busy. Try again in a moment.";
+    if (error.message === "translate_unsupported") return "This language isn't supported for translation.";
+    if (error.message === "invite_limit_reached") return "You have no invites left.";
+    if (error.message === "invite_invalid") return "This invite link is invalid, expired or already used.";
+    if (error.message === "invite_not_found") return "This invite no longer exists.";
+    if (error.message === "already_approved") return "Your account is already approved.";
     if (error.message === "domain_not_found") return "This domain is no longer in your list.";
     if (error.message === "domain_record_missing")
       return "We couldn't find the TXT record yet. DNS changes can take a few minutes to appear.";
@@ -902,6 +977,8 @@ function friendlyMessage(error: unknown) {
         : "That handle is taken. Choose another.";
     if (error.status === 0)
       return "You seem to be offline. Check your connection and try again.";
+    if (error.status === 408)
+      return "The server took too long to answer. Check your connection and try again.";
     if (error.status === 403) return "You don't have permission to do that.";
     if (error.status === 404)
       return "We couldn't find what you were looking for.";
@@ -1000,8 +1077,16 @@ function request<T>(
     ? retryRequest(send, { context: `${method} ${path}`, signal })
     : send();
 }
+export function timeoutSignal(ms: number) {
+  const controller = new AbortController();
+  setTimeout(
+    () => controller.abort(new DOMException("Timed out", "TimeoutError")),
+    ms,
+  );
+  return controller.signal;
+}
 function attemptSignal(ms: number, signal?: AbortSignal) {
-  const timeout = AbortSignal.timeout(ms);
+  const timeout = timeoutSignal(ms);
   return signal ? AbortSignal.any([signal, timeout]) : timeout;
 }
 const postPath = (id: string) => `/api/posts/${encodeURIComponent(id)}`;
@@ -1019,7 +1104,7 @@ export const api = {
   setNamePaintPreference: (userId: string, preference: NamePaintPreference, disabled: boolean) =>
     request(namePaintPreferencePaths[preference], z.undefined(), "PUT", { userId, disabled }, AbortSignal.timeout(10_000)),
   uploadPostImage: (file: File, signal: AbortSignal) =>
-    sendRequest("/api/post-images", z.object({ id: z.uuid() }), "POST",
+    sendRequest("/api/post-images", uploadedImageSchema, "POST",
       file.slice(0, file.size, "application/octet-stream"), attemptSignal(45_000, signal), {
         "X-Post-Image-Name": encodeURIComponent(Array.from(file.name).slice(0, 255).join("")),
       }),
@@ -1061,6 +1146,17 @@ export const api = {
     request(`/api/connections/${provider}/link`, z.object({
       connection: linkedAccountSchema,
     }), "POST", { url }),
+  translatePost: (id: string, target: string, signal?: AbortSignal) =>
+    request(`/api/posts/${encodeURIComponent(id)}/translate`, translationSchema, "POST", { target }, signal),
+  invites: (signal?: AbortSignal) =>
+    request("/api/invites", invitesSchema, "GET", undefined, signal),
+  createInvite: () => request("/api/invites", inviteSchema, "POST"),
+  revokeInvite: (id: string) =>
+    request(`/api/invites/${encodeURIComponent(id)}`, z.undefined(), "DELETE"),
+  checkInvite: (code: string, signal?: AbortSignal) =>
+    request(`/api/invites/${encodeURIComponent(code)}`, inviteCheckSchema, "GET", undefined, signal),
+  redeemInvite: (code: string) =>
+    request("/api/invites/redeem", z.undefined(), "POST", { code }),
   domains: (signal?: AbortSignal) =>
     request("/api/domains", z.object({ domains: z.array(domainSchema), max: z.number() }), "GET", undefined, signal),
   addDomain: (domain: string) =>
@@ -1479,6 +1575,7 @@ export const api = {
     quotedPostId?: string,
     voiceToken?: string,
     attachmentIds?: string[],
+    signal?: AbortSignal,
   ) =>
     request("/api/posts", postResponseSchema, "POST", {
       content,
@@ -1488,7 +1585,7 @@ export const api = {
       attachmentIds,
       poll,
       quotedPostId,
-    }, voiceToken ? AbortSignal.timeout(15_000) : undefined, quotedPostId ? feedContextHeader(quotedPostId) : undefined),
+    }, attemptSignal(voiceToken ? 15_000 : 20_000, signal), quotedPostId ? feedContextHeader(quotedPostId) : undefined),
   replies: (id: string, cursor?: string, signal?: AbortSignal) =>
     request(
       `${postPath(id)}/replies${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
@@ -1505,6 +1602,7 @@ export const api = {
     poll?: PollDraft,
     voiceToken?: string,
     attachmentIds?: string[],
+    signal?: AbortSignal,
   ) =>
     request(`${postPath(id)}/replies`, postResponseSchema, "POST", {
       content,
@@ -1513,7 +1611,7 @@ export const api = {
       voiceToken,
       attachmentIds,
       poll,
-    }, voiceToken ? AbortSignal.timeout(15_000) : undefined, feedContextHeader(id)),
+    }, attemptSignal(voiceToken ? 15_000 : 20_000, signal), feedContextHeader(id)),
   vote: (id: string, optionIndex: number) =>
     request(
       `${postPath(id)}/poll/vote`,

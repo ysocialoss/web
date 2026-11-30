@@ -223,7 +223,7 @@ test("records compressed audio, previews, publishes voice-only posts and resets"
       }),
     )
     .toBe(true);
-  const publishedAudio = published.locator("audio");
+  const publishedAudio = page.locator("audio[data-voice-playback]");
   const currentTime = () =>
     publishedAudio.evaluate((audio: HTMLAudioElement) => audio.currentTime);
   await expect.poll(currentTime).toBeGreaterThan(0.15);

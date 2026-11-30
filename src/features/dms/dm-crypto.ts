@@ -70,10 +70,10 @@ async function verify(device: DeviceKeys, payload: Uint8Array<ArrayBuffer>, sign
   }
 }
 
-export async function generateDevice(userId: string): Promise<LocalDevice> {
+export async function generateDevice(userId: string, extractable = false): Promise<LocalDevice> {
   const [encryption, signing] = await Promise.all([
-    crypto.subtle.generateKey({ ...rsa, modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]) }, false, ["encrypt", "decrypt"]),
-    crypto.subtle.generateKey(curve, false, ["sign", "verify"]),
+    crypto.subtle.generateKey({ ...rsa, modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]) }, extractable, ["encrypt", "decrypt"]),
+    crypto.subtle.generateKey(curve, extractable, ["sign", "verify"]),
   ]);
   const [encryptionKey, signingKey] = await Promise.all([
     crypto.subtle.exportKey("spki", encryption.publicKey),
@@ -86,6 +86,71 @@ export async function generateDevice(userId: string): Promise<LocalDevice> {
     decryptionKey: encryption.privateKey,
     privateSigningKey: signing.privateKey,
   };
+}
+
+export const recoveryFormat = "ysocial-chat-recovery";
+
+export type RecoveryFile = {
+  format: typeof recoveryFormat;
+  version: 1;
+  userId: string;
+  deviceId: string;
+  encryptionKey: string;
+  signingKey: string;
+  proof: string;
+  encryptionPrivateKey: string;
+  signingPrivateKey: string;
+};
+
+export async function exportRecovery(device: LocalDevice): Promise<string> {
+  const [encryptionPrivateKey, signingPrivateKey] = await Promise.all([
+    crypto.subtle.exportKey("pkcs8", device.decryptionKey),
+    crypto.subtle.exportKey("pkcs8", device.privateSigningKey),
+  ]);
+  const file: RecoveryFile = {
+    format: recoveryFormat, version: 1, userId: device.userId, deviceId: device.id,
+    encryptionKey: device.encryptionKey, signingKey: device.signingKey, proof: device.proof,
+    encryptionPrivateKey: encode(encryptionPrivateKey), signingPrivateKey: encode(signingPrivateKey),
+  };
+  return JSON.stringify(file, null, 2);
+}
+
+export class RecoveryFileError extends Error {}
+
+const recoveryFields = [
+  "format", "version", "userId", "deviceId", "encryptionKey", "signingKey", "proof", "encryptionPrivateKey", "signingPrivateKey",
+] as const;
+
+export async function importRecovery(text: string): Promise<LocalDevice> {
+  let file: Record<string, unknown>;
+  try {
+    file = JSON.parse(text);
+  } catch {
+    throw new RecoveryFileError("This is not a recovery key file.");
+  }
+  const keys = file && typeof file === "object" ? Object.keys(file) : [];
+  if (file?.format !== recoveryFormat || file.version !== 1 || keys.length !== recoveryFields.length
+      || recoveryFields.some((field) => field !== "version" && typeof file[field] !== "string")) {
+    throw new RecoveryFileError("This is not a recovery key file.");
+  }
+  const { userId, deviceId: id, encryptionKey, signingKey, proof } = file as unknown as RecoveryFile;
+  try {
+    const [decryptionKey, privateSigningKey, publicEncryption] = await Promise.all([
+      crypto.subtle.importKey("pkcs8", decode(file.encryptionPrivateKey as string), rsa, false, ["decrypt"]),
+      crypto.subtle.importKey("pkcs8", decode(file.signingPrivateKey as string), curve, false, ["sign"]),
+      crypto.subtle.importKey("spki", decode(encryptionKey), rsa, false, ["encrypt"]),
+    ]);
+    const device = { userId, id, encryptionKey, signingKey, proof };
+    if (!await verify(device, deviceProof(device), proof)) throw new RecoveryFileError("This recovery key file is damaged.");
+    const probe = crypto.getRandomValues(new Uint8Array(32));
+    const echoed = await crypto.subtle.decrypt(rsa, decryptionKey, await crypto.subtle.encrypt(rsa, publicEncryption, probe));
+    const matches = echoed.byteLength === probe.length && new Uint8Array(echoed).every((value, index) => value === probe[index]);
+    if (!matches || !await verify(device, probe, await sign(privateSigningKey, probe)))
+      throw new RecoveryFileError("This recovery key file is damaged.");
+    return { ...device, decryptionKey, privateSigningKey };
+  } catch (error) {
+    throw error instanceof RecoveryFileError ? error : new RecoveryFileError("This recovery key file is damaged.");
+  }
 }
 
 export function matchDevice(first: DeviceKeys, second: DeviceKeys) {
@@ -210,6 +275,34 @@ export async function encryptMessage(conversationId: string, id: string, sender:
   } finally {
     rawKey.fill(0);
   }
+}
+
+export type StoredEnvelope = Pick<ReceivedMessage, "id" | "senderId" | "senderDeviceId" | "version" | "envelope"> & {
+  conversationId: string;
+};
+
+export async function rewrapEnvelope(actor: LocalDevice, target: DeviceKeys, message: StoredEnvelope) {
+  if (message.version !== version || target.userId !== actor.userId || target.id === actor.id)
+    throw new DeviceTrustError("The message could not be shared with this device.");
+  const context = messageContext(message.conversationId, message.senderId, message);
+  const rawKey = await crypto.subtle.decrypt(
+    { name: rsa.name, label: transcript("ysocial.dm.envelope", ...context, actor.id) },
+    actor.decryptionKey, decode(message.envelope),
+  );
+  try {
+    const encryptionKey = await crypto.subtle.importKey("spki", decode(target.encryptionKey), rsa, false, ["encrypt"]);
+    return encode(await crypto.subtle.encrypt(
+      { name: rsa.name, label: transcript("ysocial.dm.envelope", ...context, target.id) },
+      encryptionKey, rawKey,
+    ));
+  } finally {
+    new Uint8Array(rawKey).fill(0);
+  }
+}
+
+export async function envelopeBinding(items: { messageId: string; envelope: string }[]) {
+  const digest = await crypto.subtle.digest("SHA-256", encoder.encode(items.map(({ messageId, envelope }) => `${messageId}:${envelope}`).join("\n")));
+  return Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, "0")).join("");
 }
 
 export async function decryptMessage(conversationId: string, recipient: LocalDevice, sender: DeviceKeys, message: ReceivedMessage) {
