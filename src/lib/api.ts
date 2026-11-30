@@ -245,6 +245,7 @@ const sessionSchema = z.union([
     authenticated: z.literal(true),
     needsOnboarding: z.literal(false),
     pendingApproval: z._default(z.boolean(), false),
+    translation: z._default(z.boolean(), false),
     ban: z._default(z.nullable(z.object({
       at: z.iso.datetime(),
       reason: z.nullable(z.string()),
@@ -353,6 +354,13 @@ const domainSchema = z.object({
   record: z.nullable(z.object({ type: z.literal("TXT"), host: z.string(), name: z.string(), value: z.string() })),
 });
 export type OwnedDomain = z.infer<typeof domainSchema>;
+const translationSchema = z.object({
+  text: z.string(),
+  source: z.nullable(z.string()),
+  target: z.string(),
+  translated: z.boolean(),
+});
+export type Translation = z.infer<typeof translationSchema>;
 const inviteSchema = z.object({
   id: z.uuid(),
   code: z.string(),
@@ -699,6 +707,11 @@ const traceCodes: Record<string, number> = {
   invite_invalid: 9202,
   invite_not_found: 9203,
   already_approved: 9204,
+  translate_unavailable: 9301,
+  translate_limit: 9302,
+  translate_unsupported: 9303,
+  translate_busy: 9304,
+  invalid_translation: 9305,
 };
 
 export class ApiError extends Error {
@@ -900,6 +913,10 @@ function friendlyMessage(error: unknown) {
       return "Another account has already verified this domain.";
     if (error.message === "domain_exists") return "You already added this domain.";
     if (error.message === "domain_limit") return "You can connect up to 10 domains.";
+    if (error.message === "translate_unavailable") return "Translation isn't available right now.";
+    if (error.message === "translate_limit") return "You've translated a lot recently. Try again in a few minutes.";
+    if (error.message === "translate_busy") return "Translation is busy. Try again in a moment.";
+    if (error.message === "translate_unsupported") return "This language isn't supported for translation.";
     if (error.message === "invite_limit_reached") return "You have no invites left.";
     if (error.message === "invite_invalid") return "This invite link is invalid, expired or already used.";
     if (error.message === "invite_not_found") return "This invite no longer exists.";
@@ -1129,6 +1146,8 @@ export const api = {
     request(`/api/connections/${provider}/link`, z.object({
       connection: linkedAccountSchema,
     }), "POST", { url }),
+  translatePost: (id: string, target: string, signal?: AbortSignal) =>
+    request(`/api/posts/${encodeURIComponent(id)}/translate`, translationSchema, "POST", { target }, signal),
   invites: (signal?: AbortSignal) =>
     request("/api/invites", invitesSchema, "GET", undefined, signal),
   createInvite: () => request("/api/invites", inviteSchema, "POST"),

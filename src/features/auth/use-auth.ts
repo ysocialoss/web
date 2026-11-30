@@ -10,6 +10,7 @@ import {
   type NamePaintPreference,
 } from "@/lib/api";
 import type { NavigationItem } from "@/lib/navigation-items";
+import { setTranslationAvailable } from "@/lib/translation";
 import { showRetryToast } from "@/lib/retry-toast";
 import { toast } from "@/components/ui/toast-manager";
 import { subscribeToLive } from "@/lib/live-events";
@@ -42,6 +43,11 @@ export function useAuth() {
   const [busy, setBusy] = useState(false);
   const [savingNamePaintsFor, setSavingNamePaintsFor] = useState<string>();
   const [welcomeUserId, setWelcomeUserId] = useState<string>();
+  useEffect(() => {
+    setTranslationAvailable(
+      !!session?.authenticated && !session.needsOnboarding && !session.pendingApproval && session.translation,
+    );
+  }, [session]);
   const sessionRevision = useRef(0);
   const reload = useCallback(async (signal?: AbortSignal, current?: {
     id: string;

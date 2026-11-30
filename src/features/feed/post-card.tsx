@@ -3,7 +3,7 @@ import { PostImages } from "./post-images";
 import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { timeAgo } from "@/lib/time-ago";
-import { Bookmark, BookmarkOff, Check, Ellipsis, Info, LoaderCircle, Pencil, Pin, PinOff, Trash2, X } from "lucide-react";
+import { Bookmark, BookmarkOff, Check, Ellipsis, Info, Languages, LoaderCircle, Pencil, Pin, PinOff, Trash2, X } from "lucide-react";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { IconButton } from "@/components/ui/icon-button";
@@ -15,6 +15,7 @@ import { MentionLink } from "./mention-text";
 import { MentionTextarea } from "./mention-textarea";
 import { PostActions } from "./post-actions";
 import { PostText } from "./post-text";
+import { languageName, usePostTranslation, useTranslationAvailable } from "@/lib/translation";
 import { hasTooManyBlankLines, limitBlankLines } from "./post-content";
 import { PostPoll } from "./post-poll";
 import { QuotedPostCard } from "./quoted-post";
@@ -81,6 +82,15 @@ export function PostCard({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [explaining, setExplaining] = useState(false);
   const now = useNow();
+  const translationAvailable = useTranslationAvailable();
+  const translation = usePostTranslation(post.id, post.content);
+  const translatable = translationAvailable && feed.canPost && Boolean(post.content) && !editing;
+  const translateAction = {
+    kind: "action" as const,
+    icon: Languages,
+    label: translation.shown ? "Show original" : translation.status === "loading" ? "Translating..." : "Translate",
+    onClick: translation.toggle,
+  };
   const articleRef = useRef<HTMLElement>(null);
   useEffect(() => {
     const element = articleRef.current;
@@ -340,6 +350,7 @@ export function PostCard({
                       </IconButton>
                     }
                     items={[
+                      ...(translatable ? [translateAction] : []),
                       ...(now < Date.parse(post.editExpiresAt)
                         ? [{ kind: "action" as const, icon: Pencil, label: "Edit post", onClick: startEditing }]
                         : []),
@@ -376,6 +387,14 @@ export function PostCard({
                 className="-my-1.5 shrink-0"
                 label="Post options"
                 actions={[
+                  ...(translatable
+                    ? [{
+                        label: translateAction.label,
+                        icon: Languages,
+                        immediate: true,
+                        onSelect: translation.toggle,
+                      }]
+                    : []),
                   {
                     label: post.saved ? "Unsave post" : "Save post",
                     icon: post.saved ? BookmarkOff : Bookmark,
@@ -458,10 +477,11 @@ export function PostCard({
             </div>
           ) : (
             post.content && (
+              <>
               <PostText
-                key={`${post.id}:${post.editedAt ?? ""}:${post.content}`}
-                post={post}
-                previewExternalLinks={!optimistic}
+                key={`${post.id}:${post.editedAt ?? ""}:${translation.shown ? translation.result?.text : post.content}`}
+                post={translation.shown && translation.result ? { ...post, content: translation.result.text } : post}
+                previewExternalLinks={!optimistic && !translation.shown}
                 collapsible={!focused}
                 className={cn(
                   "mt-2 whitespace-pre-wrap break-words",
@@ -472,6 +492,26 @@ export function PostCard({
                     : cn("leading-relaxed", focused ? "text-base" : "text-sm"),
                 )}
               />
+              {(translation.shown || translation.status === "loading" || translation.status === "error") && (
+                <p role="status" className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+                  <Languages aria-hidden="true" className="size-3.5" />
+                  {translation.status === "loading" ? "Translating..." : translation.status === "error" ? translation.error : (
+                    <>
+                      {translation.result?.translated
+                        ? `Translated${translation.result.source ? ` from ${languageName(translation.result.source)}` : ""}.`
+                        : "Already in your language."}
+                      <button
+                        type="button"
+                        className="font-medium underline underline-offset-2 hover:text-foreground"
+                        onClick={translation.hide}
+                      >
+                        Show original
+                      </button>
+                    </>
+                  )}
+                </p>
+              )}
+              </>
             )
           )}
           {post.voice && (
