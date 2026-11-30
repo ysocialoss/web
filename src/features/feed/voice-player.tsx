@@ -1,11 +1,21 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Slider } from "@base-ui/react/slider";
 import { AudioVisualizer, LiveAudioVisualizer } from "react-audio-visualize";
 import { LoaderCircle, Pause, Play, Square } from "lucide-react";
 import { ApiError, retryRequest } from "@/lib/api";
+import { trackFeedEvent } from "./tracking/tracker";
 import { IconButton } from "@/components/ui/icon-button";
 import { VoiceVolumeControl } from "@/components/voice-volume-control";
-import { useVoiceVolume } from "@/lib/voice-volume";
+import {
+  activeVoiceBlob,
+  currentVoiceTime,
+  pauseVoice,
+  playVoice,
+  seekVoice,
+  stopVoiceFor,
+  useVoiceTrack,
+  type VoiceTrack,
+} from "@/lib/voice-playback";
 
 function formatTime(seconds: number) {
   return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
@@ -28,36 +38,43 @@ export function VoiceTake({
   onStop,
   onRequestSource,
   publishedLabel,
+  track,
   pending = false,
   downloadFailed = false,
 }: {
   state: Take;
   onStop?: () => void;
-  onRequestSource?: () => void;
+  onRequestSource?: () => Promise<Blob | null>;
   publishedLabel?: string;
+  track?: VoiceTrack;
   pending?: boolean;
   downloadFailed?: boolean;
 }) {
-  const audio = useRef<HTMLAudioElement>(null);
-  const pendingSeek = useRef<number | null>(null);
-  const [playing, setPlaying] = useState(false);
   const [waitingToPlay, setWaitingToPlay] = useState(false);
-  const [position, setPosition] = useState(0);
-  const [localDuration, setLocalDuration] = useState<number>();
-  const [error, setError] = useState("");
+  const [restingPosition, setRestingPosition] = useState(0);
+  const [playingPosition, setPlayingPosition] = useState(0);
   const ready = state.kind === "ready";
-  const duration = ready ? (localDuration ?? state.duration) : 0;
-
   const source = ready ? state.url : null;
-  const volume = useVoiceVolume();
-  useEffect(() => {
-    const player = audio.current;
-    if (!player) return;
-    player.volume = volume.level;
-    player.muted = volume.muted;
-  }, [volume, source]);
-  const loadingPlayback = waitingToPlay && !downloadFailed;
   const blob = ready ? state.blob : null;
+  const trackId = track?.id ?? `preview:${source}`;
+  const playback = useVoiceTrack(trackId);
+  const active = playback.id === trackId;
+  const playing = active && playback.playing;
+  const loaded = ready && (track ? blob !== null : source !== null);
+  const duration = ready
+    ? active && playback.duration > 0
+      ? playback.duration
+      : state.duration
+    : 0;
+  const position = active
+    ? playing
+      ? playingPosition
+      : playback.position
+    : restingPosition;
+  const loadingPlayback =
+    !playing &&
+    ((waitingToPlay && !downloadFailed) || (active && playback.starting));
+  const error = active ? playback.error : "";
   const peaks = ready ? state.waveform : undefined;
   const waveformSource = peaks ?? blob;
   const [waveformResult, setWaveformResult] = useState<{
@@ -76,34 +93,30 @@ export function VoiceTake({
   const showWaveform = ready && painted === true;
   const hideLiveWaveform = ready && painted !== null;
 
-  function playAudio(player: HTMLAudioElement) {
-    void player.play().catch((failure: unknown) => {
-      if (failure instanceof DOMException && failure.name === "AbortError")
-        return;
-      setWaitingToPlay(false);
-      setError("Couldn't start playback. Press play to try again.");
-    });
+  const previewing = !track;
+  useEffect(() => {
+    if (!previewing) return;
+    return () => stopVoiceFor(trackId);
+  }, [previewing, trackId]);
+
+  function startPlayback(loadedBlob: Blob | null = blob) {
+    const meta: VoiceTrack = track ?? { id: trackId, preview: true, label: "" };
+    if (track) {
+      if (!loadedBlob) return;
+      playVoice({ track: meta, blob: loadedBlob, startAt: restingPosition });
+    } else if (source) {
+      playVoice({ track: meta, src: source, startAt: restingPosition });
+    }
   }
 
   useEffect(() => {
-    const player = audio.current;
-    if (loadingPlayback && source && player?.paused) playAudio(player);
-  }, [loadingPlayback, source]);
-
-  useEffect(() => {
-    const player = audio.current;
-    if (!playing || !player) return;
+    if (!playing) return;
     let frame: number;
     let lastUpdate = -Infinity;
 
     function trackPlayback(now: number) {
-      if (
-        player &&
-        !player.paused &&
-        pendingSeek.current === null &&
-        now - lastUpdate >= 33
-      ) {
-        setPosition(player.currentTime);
+      if (now - lastUpdate >= 33) {
+        setPlayingPosition(currentVoiceTime());
         lastUpdate = now;
       }
       frame = requestAnimationFrame(trackPlayback);
@@ -121,42 +134,6 @@ export function VoiceTake({
       }
       className="min-w-0 flex-1"
     >
-      {ready && (
-        <audio
-          ref={audio}
-          src={source ?? undefined}
-          preload={publishedLabel ? "none" : "auto"}
-          onDurationChange={(event) => {
-            const value = event.currentTarget.duration;
-            if (Number.isFinite(value) && value > 0) setLocalDuration(value);
-          }}
-          onLoadedMetadata={(event) => {
-            if (pendingSeek.current === null) return;
-            const player = event.currentTarget;
-            const requested = pendingSeek.current;
-            pendingSeek.current = null;
-            player.currentTime = Number.isFinite(player.duration)
-              ? Math.min(requested, player.duration)
-              : requested;
-            setPosition(player.currentTime);
-          }}
-          onTimeUpdate={(event) => {
-            if (pendingSeek.current === null)
-              setPosition(event.currentTarget.currentTime);
-          }}
-          onPlaying={() => {
-            setPlaying(true);
-            setWaitingToPlay(false);
-          }}
-          onPause={() => setPlaying(false)}
-          onEnded={() => setPlaying(false)}
-          onError={() => {
-            if (!source) return;
-            setWaitingToPlay(false);
-            setError("Couldn't play this audio file.");
-          }}
-        />
-      )}
       <div className="flex items-center gap-2 sm:gap-3">
         <div className="flex shrink-0 items-center">
           {state.kind === "recording" ? (
@@ -191,19 +168,21 @@ export function VoiceTake({
               disabled={pending || downloadFailed}
               className="rounded-full bg-foreground/10 text-foreground hover:bg-foreground/15"
               onClick={() => {
-                const player = audio.current;
-                if (!player) return;
-                if (loadingPlayback || !player.paused) {
-                  player.pause();
+                if (loadingPlayback || playing) {
+                  pauseVoice(trackId);
                   setWaitingToPlay(false);
                   return;
                 }
-                setError("");
-                if (source) playAudio(player);
-                else {
-                  setWaitingToPlay(true);
-                  onRequestSource?.();
+                if (loaded) {
+                  startPlayback();
+                  return;
                 }
+                if (!onRequestSource) return;
+                setWaitingToPlay(true);
+                void onRequestSource().then((loadedBlob) => {
+                  setWaitingToPlay(false);
+                  if (loadedBlob) startPlayback(loadedBlob);
+                });
               }}
             >
               {loadingPlayback ? (
@@ -293,17 +272,11 @@ export function VoiceTake({
               disabled={pending || downloadFailed || !duration}
               thumbAlignment="center"
               onValueChange={(value) => {
-                const player = audio.current;
-                if (
-                  player &&
-                  player.readyState >= HTMLMediaElement.HAVE_METADATA
-                ) {
-                  player.currentTime = value;
-                } else {
-                  pendingSeek.current = value;
-                  onRequestSource?.();
+                if (active) seekVoice(trackId, value);
+                else {
+                  setRestingPosition(value);
+                  if (!loaded) void onRequestSource?.();
                 }
-                setPosition(value);
               }}
             >
               <Slider.Control className="relative flex h-full w-full cursor-pointer touch-none items-center rounded-sm focus-within:ring-2 focus-within:ring-ring/50">
@@ -366,28 +339,46 @@ export function PublishedVoicePlayer({
   durationMs,
   peaks,
   pending,
+  postId,
+  authorName,
 }: {
   url: string;
   durationMs: number;
   peaks?: number[];
   pending: boolean;
+  postId: string;
+  authorName: string;
 }) {
   const surface = useRef<HTMLDivElement>(null);
-  const requestSource = useRef<(() => void) | null>(null);
+  const requestSource = useRef<(() => Promise<Blob | null>) | null>(null);
   const [waveform, setWaveform] = useState<{
     url: string;
     blob: Blob;
-    objectUrl: string;
   } | null>(null);
+  const track = useMemo<VoiceTrack>(
+    () => ({
+      id: url,
+      label: `Voice message from ${authorName}`,
+      href: `/posts/${postId}`,
+      onListened: (milliseconds) =>
+        trackFeedEvent("voice_play", postId, { value: milliseconds }),
+    }),
+    [url, postId, authorName],
+  );
 
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   useEffect(() => {
     const element = surface.current;
     if (!element || pending) return;
     const controller = new AbortController();
-    let objectUrl: string | undefined;
 
     async function loadWaveform() {
+      const playing = activeVoiceBlob(url);
+      if (playing) {
+        setFailedUrl(null);
+        setWaveform({ url, blob: playing });
+        return playing;
+      }
       try {
         const blob = await retryRequest(
           async () => {
@@ -412,21 +403,22 @@ export function PublishedVoicePlayer({
             maxDelayMs: 3000,
           },
         );
-        if (controller.signal.aborted) return;
-        objectUrl = URL.createObjectURL(blob);
+        if (controller.signal.aborted) return null;
         setFailedUrl(null);
-        setWaveform({ url, blob, objectUrl });
+        setWaveform({ url, blob });
+        return blob;
       } catch {
         if (!controller.signal.aborted) setFailedUrl(url);
+        return null;
       }
     }
 
-    let started = false;
+    let loading: Promise<Blob | null> | null = null;
     function start() {
-      if (started || controller.signal.aborted) return;
-      started = true;
       observer?.disconnect();
-      void loadWaveform();
+      if (controller.signal.aborted) return Promise.resolve(null);
+      loading ??= loadWaveform();
+      return loading;
     }
 
     const observer =
@@ -434,18 +426,17 @@ export function PublishedVoicePlayer({
         ? null
         : new IntersectionObserver(
             ([entry]) => {
-              if (entry?.isIntersecting) start();
+              if (entry?.isIntersecting) void start();
             },
             { rootMargin: "120px" },
           );
     requestSource.current = start;
     if (observer) observer.observe(element);
-    else start();
+    else void start();
     return () => {
       requestSource.current = null;
       observer?.disconnect();
       controller.abort();
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [url, pending]);
 
@@ -457,13 +448,16 @@ export function PublishedVoicePlayer({
     >
       <VoiceTake
         key={url}
+        track={track}
         pending={pending}
         downloadFailed={failedUrl === url}
-        onRequestSource={() => requestSource.current?.()}
+        onRequestSource={() =>
+          requestSource.current?.() ?? Promise.resolve(null)
+        }
         publishedLabel={`Voice message, ${Math.ceil(durationMs / 1000)} seconds`}
         state={{
           kind: "ready",
-          url: waveform?.url === url ? waveform.objectUrl : null,
+          url: waveform?.url === url ? url : null,
           duration: durationMs / 1000,
           waveform: peaks,
           blob: waveform?.url === url ? waveform.blob : null,

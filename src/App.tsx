@@ -33,6 +33,8 @@ import {
   MobileHeader,
   MobileNavigation,
 } from "@/components/layout/mobile-navigation";
+import { VoiceMiniPlayer } from "@/components/voice-mini-player";
+import { stopVoice } from "@/lib/voice-playback";
 import { Toaster } from "@/components/ui/toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { IconLink } from "@/components/ui/icon-button";
@@ -114,6 +116,7 @@ function AppShell() {
     [namePaintsDisabled, namePaintAnimationsDisabled],
   );
   useSearchShortcut();
+  useEffect(() => stopVoice, [viewerId]);
   const tracking = Boolean(
     viewer && auth.session?.authenticated && !auth.session.needsOnboarding &&
       !auth.session.pendingApproval && !auth.session.ban && viewer.feedPersonalize &&
@@ -410,6 +413,7 @@ function AppShell() {
           </section>
           {!hideAccountSidebar && <AccountSidebar auth={auth} />}
         </main>
+        <VoiceMiniPlayer />
         {!threadView && <MobileNavigation auth={auth} />}
       </div>
       </AccountSettingsContext.Provider>

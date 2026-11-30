@@ -109,16 +109,6 @@ export function PostCard({
     return observePost(element, post.id, () =>
       trackContext.current ?? { surface: surfaceForPath(window.location.pathname) });
   }, [post.id, tracked]);
-  const listeningSince = useRef<number | null>(null);
-  function voiceStarted() {
-    listeningSince.current ??= performance.now();
-  }
-  function voiceStopped() {
-    if (listeningSince.current === null) return;
-    const listened = performance.now() - listeningSince.current;
-    listeningSince.current = null;
-    trackFeedEvent("voice_play", post.id, { value: listened });
-  }
   function trackClick(event: MouseEvent<HTMLElement>) {
     const target = event.target as HTMLElement;
     if (!event.currentTarget.contains(target)) return;
@@ -212,9 +202,6 @@ export function PostCard({
       id={`post-${post.id}`}
       onClick={openPost}
       onClickCapture={trackClick}
-      onPlayingCapture={voiceStarted}
-      onPauseCapture={voiceStopped}
-      onEndedCapture={voiceStopped}
       className={cn(
         "relative animate-in fade-in-0 duration-300",
         compact ? "py-3" : "py-5",
@@ -493,6 +480,8 @@ export function PostCard({
               durationMs={post.voice.durationMs}
               peaks={post.voice.waveform}
               pending={optimistic}
+              postId={post.id}
+              authorName={post.author.displayName}
             />
           )}
           {post.gif && (
