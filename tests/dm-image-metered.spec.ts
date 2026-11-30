@@ -167,7 +167,7 @@ test("a metered connection shows the blurhash with a download button instead of 
   }
 });
 
-test("a picked chat image is cropped before it is encrypted and shows a thumbnail", async ({ page }) => {
+test("an attached chat image can be edited and shows a thumbnail", async ({ page }) => {
   const { otherPage } = await openConversation(page, false);
   try {
     const uploads: Buffer[] = [];
@@ -193,15 +193,16 @@ test("a picked chat image is cropped before it is encrypted and shows a thumbnai
     const chooser = page.waitForEvent("filechooser");
     await page.getByRole("menuitem", { name: "Upload a file" }).click();
     await (await chooser).setFiles({ name: "crop-me.png", mimeType: "image/png", buffer: source });
+    await expect.poll(() => uploads.length).toBe(1);
+    await page.getByRole("button", { name: "Edit image" }).click();
     const dialog = page.getByRole("dialog", { name: "Crop image" });
     await expect(dialog).toBeVisible();
-    expect(uploads).toHaveLength(0);
     await dialog.getByRole("button", { name: "1:1" }).click();
-    const crop = dialog.getByRole("button", { name: "Crop and add" });
+    const crop = dialog.getByRole("button", { name: "Save" });
     await expect(crop).toBeEnabled();
     await crop.click();
     await expect(dialog).toHaveCount(0);
-    await expect.poll(() => uploads.length).toBe(1);
+    await expect.poll(() => uploads.length).toBe(2);
     const chip = page.getByText("crop-me.webp").locator("xpath=ancestor::*[.//img[starts-with(@src, 'blob:')]][1]");
     await expect(chip.locator("img[src^='blob:']")).toBeVisible();
   } finally {

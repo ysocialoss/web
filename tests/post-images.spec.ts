@@ -80,9 +80,6 @@ test("removes image drafts and publishes a screened image without a caption", as
     { name: "second.png", mimeType: "image/png", buffer: png },
     { name: "rejected.png", mimeType: "image/png", buffer: png },
   ]);
-  for (let index = 0; index < 3; index++) {
-    await page.getByRole("button", { name: "Use original" }).click();
-  }
   const composer = page.getByRole("form", { name: "Post composer" });
   const firstPreview = composer.getByRole("img", { name: "Attached image 1" });
   const firstSpinner = composer.getByRole("status", { name: "Checking image 1" });
@@ -142,7 +139,6 @@ test("pasting an image into the composer attaches it", async ({ page }) => {
     data.items.add(new File([new Uint8Array(bytes)], "pasted.png", { type: "image/png" }));
     element.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
   }, [...png]);
-  await page.getByRole("button", { name: "Use original" }).click();
   await expect(composer.getByRole("img", { name: "Attached image 1" })).toBeVisible();
   await expect(composer.getByRole("button", { name: "Remove image 1" })).toBeVisible();
   expect(names).toEqual(["pasted.png"]);
