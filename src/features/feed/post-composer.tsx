@@ -38,6 +38,7 @@ import { QuotedPostCard } from "./quoted-post";
 import { QuoteText, pickQuote, type ComposerQuote } from "./composer-quote";
 import { quoteOf } from "./quote";
 import { VoiceRecorder } from "./voice-recorder";
+import { ImageCropDialog } from "@/components/image-crop-dialog";
 import { postImageAccept, usePostImageDrafts } from "./post-image-drafts";
 import { renderShortcodes } from "@/lib/emoji";
 import { useEmojiIndex } from "@/lib/use-emoji-index";
@@ -505,6 +506,7 @@ function AuthenticatedPostComposer({
               ))}
             </div>
           )}
+          <ImageCropDialog file={images.reviewing} onCancel={images.skipReview} onConfirm={images.confirmReview} />
           {images.error && <p role="alert" className="w-full break-words text-sm text-destructive">{images.error}</p>}
           <div
             className="relative min-h-9 min-w-0 flex-1 basis-[calc(100%-0.5rem)] transition-[height] duration-200 ease-out"
