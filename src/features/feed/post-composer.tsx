@@ -336,7 +336,6 @@ function AuthenticatedPostComposer({
         draftId ?? undefined,
       );
       resetComposer(false);
-      toast.add({ type: "info", title: "Draft saved" });
       onDraftSaved?.();
       return true;
     } catch (cause) {
