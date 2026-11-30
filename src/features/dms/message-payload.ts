@@ -5,7 +5,10 @@ export type MessageGif = { url: string; previewUrl?: string; title: string; widt
 export type MessagePoll = { title: string; options: string[] };
 export type MessageVoice = { id: string; key: string; iv: string; mime: string; seconds: number; wave?: number[] };
 /** An end-to-end encrypted file; its ciphertext is bound to the conversation and id (see `fileBinding`). */
-export type MessageFile = { id: string; key: string; iv: string; mime: string; name: string; size: number };
+export type MessageFile = {
+  id: string; key: string; iv: string; mime: string; name: string; size: number;
+  width?: number; height?: number; blurhash?: string;
+};
 export type MessagePayload = { text: string; reply?: string; gif?: MessageGif; poll?: MessagePoll; voice?: MessageVoice; file?: MessageFile };
 
 export const fileLimits = { name: 200, size: 25 * 1024 * 1024 };
@@ -58,10 +61,15 @@ function readFile(value: unknown): MessageFile | undefined {
   if (!object(value) || !identifier.test(String(value.id)) || !text(value.key, 64) || !text(value.iv, 32)) return;
   if (!text(value.mime, 80) || !mimeType.test(value.mime as string) || !text(value.name, fileLimits.name)) return;
   if (!Number.isSafeInteger(value.size) || (value.size as number) < 0 || (value.size as number) > fileLimits.size) return;
-  return {
+  const dimension = (part: unknown) => Number.isSafeInteger(part) && (part as number) > 0 && (part as number) <= 20_000;
+  const sized = dimension(value.width) && dimension(value.height);
+  const blurhash = sized && text(value.blurhash, 40) && /^[0-9A-Za-z#$%*+,\-.:;=?@[\]^_{|}~]{6,40}$/.test(value.blurhash as string)
+    ? value.blurhash as string : undefined;
+  return compact({
     id: value.id as string, key: value.key as string, iv: value.iv as string, mime: (value.mime as string).toLowerCase(),
     name: cleanFileName(value.name as string), size: value.size as number,
-  };
+    width: sized ? value.width as number : undefined, height: sized ? value.height as number : undefined, blurhash,
+  });
 }
 
 export function decodePayload(raw: string): MessagePayload {

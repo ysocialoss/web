@@ -663,7 +663,6 @@ test("files are encrypted before upload and the recipient decrypts, previews and
     const { readFile } = await import("node:fs/promises");
     expect((await readFile((await download.path())!)).equals(pdf)).toBe(true);
 
-    await recipientPage.getByRole("button", { name: "Show dot.webp" }).click();
     await recipientPage.getByRole("button", { name: "Open dot.webp" }).click();
     await expect(recipientPage.getByRole("dialog").getByRole("img", { name: "dot.webp" }).first()).toBeVisible();
   } finally {

@@ -45,3 +45,15 @@ test("files survive the round trip with a cleaned name and hostile shapes are dr
     { ...file, key: 5 }, "file",
   ]) assert.equal(decode(hostile), undefined, JSON.stringify(hostile));
 });
+
+test("image files keep valid dimensions and blurhash and drop malformed ones", () => {
+  const file = { id: reply, key: "a", iv: "b", mime: "image/webp", name: "photo.webp", size: 1234 };
+  const sized = { ...file, width: 900, height: 600, blurhash: "LKO2?U%2Tw=w]~RBVZRi};RPxuwH" };
+  assert.deepEqual(decodePayload(encodePayload({ text: "", file: sized })).file, sized);
+  const decode = (f) => decodePayload("\u0001" + JSON.stringify({ t: "x", f })).file;
+  assert.deepEqual(decode({ ...file, width: 900 }), file);
+  assert.deepEqual(decode({ ...file, width: 0, height: 5 }), file);
+  assert.deepEqual(decode({ ...file, width: 900, height: 600, blurhash: "short" }), { ...file, width: 900, height: 600 });
+  assert.deepEqual(decode({ ...file, width: 900, height: 600, blurhash: "<script>alert(1)</script>" }), { ...file, width: 900, height: 600 });
+  assert.deepEqual(decode({ ...file, width: 90_000, height: 600 }), file);
+});
