@@ -713,6 +713,20 @@ export function waitForRetry(delay: number, signal?: AbortSignal) {
 
 // Only transport and temporary capacity failures are retried. Validation and authorization errors
 // still reach the caller so the user can act on them.
+export function raceAbort<T>(promise: Promise<T>, signal?: AbortSignal) {
+  if (!signal) return promise;
+  return new Promise<T>((resolve, reject) => {
+    if (signal.aborted) {
+      reject(signal.reason);
+      return;
+    }
+    const onAbort = () => reject(signal.reason);
+    signal.addEventListener("abort", onAbort, { once: true });
+    promise
+      .then(resolve, reject)
+      .finally(() => signal.removeEventListener("abort", onAbort));
+  });
+}
 export async function retryRequest<T>(
   operation: () => Promise<T>,
   {
@@ -733,7 +747,7 @@ export async function retryRequest<T>(
     while (true) {
       signal?.throwIfAborted();
       try {
-        if (attempt > 0) await beforeRetry?.();
+        if (attempt > 0 && beforeRetry) await raceAbort(beforeRetry(), signal);
         return await operation();
       } catch (error) {
         signal?.throwIfAborted();
@@ -902,6 +916,8 @@ function friendlyMessage(error: unknown) {
         : "That handle is taken. Choose another.";
     if (error.status === 0)
       return "You seem to be offline. Check your connection and try again.";
+    if (error.status === 408)
+      return "The server took too long to answer. Check your connection and try again.";
     if (error.status === 403) return "You don't have permission to do that.";
     if (error.status === 404)
       return "We couldn't find what you were looking for.";
@@ -1000,8 +1016,16 @@ function request<T>(
     ? retryRequest(send, { context: `${method} ${path}`, signal })
     : send();
 }
+export function timeoutSignal(ms: number) {
+  const controller = new AbortController();
+  setTimeout(
+    () => controller.abort(new DOMException("Timed out", "TimeoutError")),
+    ms,
+  );
+  return controller.signal;
+}
 function attemptSignal(ms: number, signal?: AbortSignal) {
-  const timeout = AbortSignal.timeout(ms);
+  const timeout = timeoutSignal(ms);
   return signal ? AbortSignal.any([signal, timeout]) : timeout;
 }
 const postPath = (id: string) => `/api/posts/${encodeURIComponent(id)}`;
@@ -1479,6 +1503,7 @@ export const api = {
     quotedPostId?: string,
     voiceToken?: string,
     attachmentIds?: string[],
+    signal?: AbortSignal,
   ) =>
     request("/api/posts", postResponseSchema, "POST", {
       content,
@@ -1488,7 +1513,7 @@ export const api = {
       attachmentIds,
       poll,
       quotedPostId,
-    }, voiceToken ? AbortSignal.timeout(15_000) : undefined, quotedPostId ? feedContextHeader(quotedPostId) : undefined),
+    }, attemptSignal(voiceToken ? 15_000 : 20_000, signal), quotedPostId ? feedContextHeader(quotedPostId) : undefined),
   replies: (id: string, cursor?: string, signal?: AbortSignal) =>
     request(
       `${postPath(id)}/replies${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
@@ -1505,6 +1530,7 @@ export const api = {
     poll?: PollDraft,
     voiceToken?: string,
     attachmentIds?: string[],
+    signal?: AbortSignal,
   ) =>
     request(`${postPath(id)}/replies`, postResponseSchema, "POST", {
       content,
@@ -1513,7 +1539,7 @@ export const api = {
       voiceToken,
       attachmentIds,
       poll,
-    }, voiceToken ? AbortSignal.timeout(15_000) : undefined, feedContextHeader(id)),
+    }, attemptSignal(voiceToken ? 15_000 : 20_000, signal), feedContextHeader(id)),
   vote: (id: string, optionIndex: number) =>
     request(
       `${postPath(id)}/poll/vote`,
