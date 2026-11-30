@@ -353,6 +353,26 @@ const domainSchema = z.object({
   record: z.nullable(z.object({ type: z.literal("TXT"), host: z.string(), name: z.string(), value: z.string() })),
 });
 export type OwnedDomain = z.infer<typeof domainSchema>;
+const inviteSchema = z.object({
+  id: z.uuid(),
+  code: z.string(),
+  createdAt: z.string(),
+  expiresAt: z.string(),
+  redeemedAt: z.nullable(z.string()),
+  redeemedBy: z.nullable(z.object({ handle: z.string(), displayName: z.string() })),
+});
+const invitesSchema = z.object({
+  allowance: z.number(),
+  used: z.number(),
+  remaining: z.number(),
+  invites: z.array(inviteSchema),
+});
+const inviteCheckSchema = z.object({
+  valid: z.boolean(),
+  inviter: z.nullable(z.object({ handle: z.string(), displayName: z.string() })),
+});
+export type Invite = z.infer<typeof inviteSchema>;
+export type InviteList = z.infer<typeof invitesSchema>;
 const profileCardSchema = z.object({
   profile: z.extend(userSchema, {
     cosmetics: adventCosmeticsSchema,
@@ -675,6 +695,10 @@ const traceCodes: Record<string, number> = {
   domain_connect_unsupported: 9110,
   domain_connect_unavailable: 9111,
   domain_already_verified: 9112,
+  invite_limit_reached: 9201,
+  invite_invalid: 9202,
+  invite_not_found: 9203,
+  already_approved: 9204,
 };
 
 export class ApiError extends Error {
@@ -876,6 +900,10 @@ function friendlyMessage(error: unknown) {
       return "Another account has already verified this domain.";
     if (error.message === "domain_exists") return "You already added this domain.";
     if (error.message === "domain_limit") return "You can connect up to 10 domains.";
+    if (error.message === "invite_limit_reached") return "You have no invites left.";
+    if (error.message === "invite_invalid") return "This invite link is invalid, expired or already used.";
+    if (error.message === "invite_not_found") return "This invite no longer exists.";
+    if (error.message === "already_approved") return "Your account is already approved.";
     if (error.message === "domain_not_found") return "This domain is no longer in your list.";
     if (error.message === "domain_record_missing")
       return "We couldn't find the TXT record yet. DNS changes can take a few minutes to appear.";
@@ -1101,6 +1129,15 @@ export const api = {
     request(`/api/connections/${provider}/link`, z.object({
       connection: linkedAccountSchema,
     }), "POST", { url }),
+  invites: (signal?: AbortSignal) =>
+    request("/api/invites", invitesSchema, "GET", undefined, signal),
+  createInvite: () => request("/api/invites", inviteSchema, "POST"),
+  revokeInvite: (id: string) =>
+    request(`/api/invites/${encodeURIComponent(id)}`, z.undefined(), "DELETE"),
+  checkInvite: (code: string, signal?: AbortSignal) =>
+    request(`/api/invites/${encodeURIComponent(code)}`, inviteCheckSchema, "GET", undefined, signal),
+  redeemInvite: (code: string) =>
+    request("/api/invites/redeem", z.undefined(), "POST", { code }),
   domains: (signal?: AbortSignal) =>
     request("/api/domains", z.object({ domains: z.array(domainSchema), max: z.number() }), "GET", undefined, signal),
   addDomain: (domain: string) =>
