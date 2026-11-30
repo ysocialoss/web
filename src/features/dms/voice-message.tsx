@@ -185,7 +185,7 @@ export function VoiceMessage({ voice, conversationId, onActiveChange }: {
         </p>
         {playError && <p role="alert" className="text-xs text-destructive">Couldn’t start playback. Press Play to try again.</p>}
       </div>
-      <VoiceVolumeControl className="-mr-1 size-8 pointer-coarse:size-9" />
+      <VoiceVolumeControl className="-mr-1" />
       {url && (
         <audio
           ref={audio}
