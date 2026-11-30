@@ -48,7 +48,7 @@ export function VoiceVolumeControl({ className }: { className?: string }) {
             <VolumeIcon level={shown} />
           </IconButton>
           <Slider
-            aria-label="Voice volume"
+            thumbLabel="Voice volume"
             min={0}
             max={100}
             step={1}
