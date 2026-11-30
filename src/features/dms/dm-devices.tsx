@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, Check, Copy, KeyRound, Monitor, ShieldAlert, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -7,6 +7,7 @@ import { IconButton, IconLink } from "@/components/ui/icon-button";
 import { MessagingToggle } from "./messaging-preference";
 import { ApiError } from "@/lib/api";
 import { useDmUpdates } from "./dm-live";
+import { backfillDevice } from "./dm-backfill";
 import { dmApi, dmError, type OwnDevice } from "./dm-api";
 import {
   DeviceTrustError, fingerprint, formatCode, matchDevice, pairingCode,
@@ -73,6 +74,41 @@ async function deviceState(userId: string, signal: AbortSignal): Promise<State> 
   return { kind: "ready", device, root, devices, requests };
 }
 
+type Backfill = { running: boolean; shared: number };
+
+function useDeviceBackfill(state: State): Backfill {
+  const [progress, setProgress] = useState<Backfill>({ running: false, shared: 0 });
+  const ready = state.kind === "ready" ? state : null;
+  const device = ready?.device;
+  const others = ready
+    ? ready.devices.filter((entry) => entry.id !== ready.device.id && (entry.root || entry.approval) && !entry.revokedAt)
+    : [];
+  const key = others.map(({ id }) => id).sort().join(",");
+  const targets = useRef(others);
+  useEffect(() => {
+    targets.current = others;
+  });
+  useEffect(() => {
+    if (!device || !key) return;
+    const controller = new AbortController();
+    let total = 0;
+    void (async () => {
+      setProgress({ running: true, shared: 0 });
+      for (const target of targets.current) {
+        if (controller.signal.aborted) return;
+        try {
+          total += await backfillDevice(device, target, { signal: controller.signal });
+        } catch {
+          if (controller.signal.aborted) return;
+        }
+      }
+      if (!controller.signal.aborted) setProgress({ running: false, shared: total });
+    })();
+    return () => controller.abort();
+  }, [device, key]);
+  return progress;
+}
+
 export function DmDeviceGate({
   userId, managingDevices, loading, children,
 }: {
@@ -103,6 +139,7 @@ export function DmDeviceGate({
     }
   }, [userId]);
   const refreshNow = useDmUpdates(userId, refresh, deviceChange);
+  const backfill = useDeviceBackfill(state);
 
   async function act(operation: () => Promise<void>) {
     setBusy(true);
@@ -119,7 +156,7 @@ export function DmDeviceGate({
 
   if (state.kind === "ready") {
     return managingDevices
-      ? <DeviceSettings state={state} refresh={refreshNow} />
+      ? <DeviceSettings state={state} refresh={refreshNow} backfill={backfill} />
       : children(state.device, state.requests.length);
   }
   if (state.kind === "loading" && !refreshError) return loading;
@@ -211,9 +248,10 @@ function CodeBlock({ code }: { code: string }) {
   );
 }
 
-function DeviceSettings({ state, refresh }: {
+function DeviceSettings({ state, refresh, backfill }: {
   state: Extract<State, { kind: "ready" }>;
   refresh: () => void;
+  backfill: Backfill;
 }) {
   const [approved, setApproved] = useState<{ label: string; code: string }>();
   const [busy, setBusy] = useState(false);
@@ -263,7 +301,9 @@ function DeviceSettings({ state, refresh }: {
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div className="mx-auto w-full max-w-2xl space-y-6 px-4 py-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6">
-          <p className="text-sm text-muted-foreground">A new device receives messages sent after verification. If you lose access to every verified device, you can’t add another one.</p>
+          <p className="text-sm text-muted-foreground">A new device gets your older messages from a device that can already read them. If you lose access to every verified device, you can’t add another one.</p>
+          {backfill.running && <p role="status" className="text-sm text-muted-foreground">Syncing older messages between your devices…</p>}
+          {!backfill.running && backfill.shared > 0 && <p role="status" className="text-sm text-muted-foreground">Shared {backfill.shared} older {backfill.shared === 1 ? "message" : "messages"} with your other devices.</p>}
           {error && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">{error}</p>}
           {approved && (
             <div role="status" className="space-y-2 rounded-xl border border-border bg-muted/40 p-4">
