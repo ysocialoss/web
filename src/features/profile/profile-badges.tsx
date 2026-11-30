@@ -131,7 +131,7 @@ function BadgeTile({ badge }: { badge: DisplayBadge }) {
         aria-label={badge.label}
         closeOnClick={false}
         onClick={() => setOpen((current) => !current)}
-        className="relative shrink-0 cursor-default rounded-lg outline-none transition-transform after:absolute after:-inset-1 after:content-[''] focus-visible:ring-2 focus-visible:ring-ring motion-safe:hover:scale-110"
+        className="relative inline-flex shrink-0 cursor-default rounded-lg outline-none transition-transform after:absolute after:-inset-1 after:content-[''] focus-visible:ring-2 focus-visible:ring-ring motion-safe:hover:scale-110"
       >
         <BadgeFace badge={badge} />
       </TooltipTrigger>

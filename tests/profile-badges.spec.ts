@@ -99,6 +99,12 @@ test("profiles show badges next to the pronouns with tooltips", async ({ page })
   const ogBadge = tray.getByRole("button", { name: "OG", exact: true });
   const tooltip = page.getByRole("tooltip");
   await expect(page.getByText("they/them")).toBeVisible();
+  const trayHeight = (await tray.boundingBox())?.height;
+  const tileBox = await ogBadge.boundingBox();
+  const artBox = await ogBadge.locator("img").boundingBox();
+  expect(trayHeight).toBe(30);
+  expect(tileBox!.height).toBe(24);
+  expect(artBox!.y - tileBox!.y).toBe(tileBox!.y + tileBox!.height - (artBox!.y + artBox!.height));
   const pronounsBox = await page.getByText("they/them").boundingBox();
   const trayBox = await tray.boundingBox();
   expect(Math.abs(pronounsBox!.y + pronounsBox!.height / 2 - (trayBox!.y + trayBox!.height / 2))).toBeLessThan(16);
