@@ -588,6 +588,7 @@ const traceCodes: Record<string, number> = {
   invalid_post_image_selection: 5024,
   post_image_not_found: 5025,
   post_image_upload_forbidden: 5026,
+  feed_anchor_not_found: 5031,
   // gif
   invalid_gif_selection: 6001,
   invalid_search: 6002,
@@ -1245,14 +1246,18 @@ export const api = {
       signal,
     );
   },
-  following: (cursor?: string, signal?: AbortSignal) =>
-    request(
-      `/api/feed/following${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
+  following: (cursor?: string, signal?: AbortSignal, anchor?: string) => {
+    const query = new URLSearchParams();
+    if (anchor) query.set("anchor", anchor);
+    if (cursor) query.set("cursor", cursor);
+    return request(
+      `/api/feed/following${query.size ? `?${query}` : ""}`,
       pageSchema,
       "GET",
       undefined,
       signal,
-    ),
+    );
+  },
   feedPreferences: (signal?: AbortSignal) =>
     request("/api/feed/preferences", feedPreferencesSchema, "GET", undefined, signal),
   setFeedPreferences: (personalize: boolean) =>

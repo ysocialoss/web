@@ -57,10 +57,12 @@ export function useOutOfView(
 
 export function NewPostsNudge({
   count,
+  more = false,
   anchor,
   onShow,
 }: {
   count: number;
+  more?: boolean;
   anchor: RefObject<Element | null>;
   onShow: () => void;
 }) {
@@ -80,7 +82,7 @@ export function NewPostsNudge({
           className="pointer-events-auto h-9 rounded-full px-3.5 text-sm shadow-lg ring-1 ring-foreground/10 animate-in fade-in-0 slide-in-from-top-2 duration-200 motion-reduce:animate-none"
         >
           <ArrowUp aria-hidden="true" />
-          {count === 1 ? "1 new post" : `${count} new posts`}
+          {count === 1 && !more ? "1 new post" : `${count}${more ? "+" : ""} new posts`}
         </Button>
       )}
     </div>

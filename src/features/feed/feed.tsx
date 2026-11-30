@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Ellipsis, RotateCcw } from "lucide-react";
 import {
@@ -19,7 +19,9 @@ import {
   NewPostsNudge,
   useAtTop,
   useOutOfView,
+  scrollerOf,
 } from "./feed-floaters";
+import { scrollToFeedPost, useFollowingPositionSaver } from "./following-position";
 
 // Start fetching the next page while the reader is still this far (in px)
 // above the end of the list, so new posts are usually there before they scroll.
@@ -46,7 +48,14 @@ export function Feed({
   const sentinel = useRef<HTMLDivElement>(null);
   const composerBox = useRef<HTMLDivElement>(null);
   const anchor = useRef<HTMLDivElement>(null);
-  const { loadMore, loading, error, feedPosts, unread, revealNew } = feed;
+  const { loadMore, loading, error, feedPosts, unread, revealNew, restoreTarget, finishRestore } = feed;
+  useFollowingPositionSaver(anchor, feed.viewerId, surface === "following" && !feed.restoring, feed.seenHead);
+  useLayoutEffect(() => {
+    if (!restoreTarget) return;
+    const scroller = scrollerOf(anchor.current);
+    if (scroller) scrollToFeedPost(scroller, restoreTarget.id, restoreTarget.offset);
+    finishRestore();
+  }, [restoreTarget, finishRestore]);
   useAtTop(anchor, () => {
     if (unread) revealNew();
   });
@@ -81,7 +90,7 @@ export function Feed({
       refreshKey={refreshKey}
     >
       <div ref={anchor} />
-      <NewPostsNudge count={unread} anchor={anchor} onShow={revealNew} />
+      <NewPostsNudge count={unread} more={feed.unreadMore} anchor={anchor} onShow={revealNew} />
       {header}
       {showComposer && !feed.readOnly && (
         <div ref={composerBox} className="min-h-24">
@@ -106,6 +115,7 @@ export function Feed({
           .map((post, position) => (
             <div
               key={post.id}
+              data-feed-post={post.id}
               className={
                 feed.enteringIds.has(post.id) ? "live-enter" : undefined
               }

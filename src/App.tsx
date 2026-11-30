@@ -4,6 +4,7 @@ import { ViewerIdContext } from "@/lib/viewer";
 import {
   Suspense,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -50,6 +51,7 @@ import { DynamicFavicon } from "@/components/dynamic-favicon";
 import { StagingNotice } from "@/components/staging-notice";
 import { cn } from "@/lib/utils";
 import { recallScroll, rememberScroll } from "@/lib/scroll-memory";
+import { readFollowingPosition } from "@/features/feed/following-position";
 import { useGoBack } from "@/hooks/use-go-back";
 import { NotificationsProvider } from "@/features/notifications/notifications-context";
 import { NamePaintPreferencesContext } from "@/features/profile/paint-visibility";
@@ -187,6 +189,8 @@ function AppShell() {
   }
   const navigationType = useNavigationType();
   const activeKey = useRef(navigationKey);
+  const previousPath = useRef<string | null>(null);
+  const holdsFollowingPosition = useEffectEvent(() => readFollowingPosition(viewerId) !== null);
   useEffect(() => {
     if (!scroller) return;
     const onScroll = () =>
@@ -197,6 +201,9 @@ function AppShell() {
   useLayoutEffect(() => {
     if (!scroller) return;
     activeKey.current = navigationKey;
+    const arriving = previousPath.current !== pathname;
+    previousPath.current = pathname;
+    if (pathname === "/following" && arriving && holdsFollowingPosition()) return;
     const target =
       navigationType === "POP" ? recallScroll(navigationKey) : undefined;
     if (target === undefined) {
