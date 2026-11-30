@@ -9,6 +9,7 @@ export function quoteOf(post: Post): PostQuote {
       content: post.content,
       gif: post.gif,
       imageIds: post.imageIds,
+      images: post.images,
       createdAt: post.createdAt,
       editedAt: post.editedAt,
       parentId: post.parentId,

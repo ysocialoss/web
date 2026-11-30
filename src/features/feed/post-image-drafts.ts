@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api, errorMessage, postImageUrl } from "@/lib/api";
+import { rememberImageMeta } from "@/lib/post-image-meta";
 
 const maxImages = 4;
 const maxBytes = 8 * 1024 * 1024;
@@ -59,7 +60,9 @@ export function usePostImageDrafts(viewerId: string | null) {
     try {
       for (const draft of pending) {
         try {
-          const { id } = await api.uploadPostImage(draft.file, controller.signal);
+          const meta = await api.uploadPostImage(draft.file, controller.signal);
+          const { id } = meta;
+          rememberImageMeta([meta]);
           if (controller.signal.aborted) {
             discard(id);
             return;

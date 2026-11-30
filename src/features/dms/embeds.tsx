@@ -146,7 +146,7 @@ export function PostCard({ postId, href }: { postId: string; href: string }) {
         </span>
       )}
       {post.gif && <img src={gifMediaUrl(post.gif.url)} alt={post.gif.title || "GIF"} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="max-h-52 max-w-full rounded-lg object-contain" />}
-      <PostImages ids={post.imageIds} compact />
+      <PostImages ids={post.imageIds} images={post.images} compact />
       <span className="flex items-center gap-4 pt-0.5 text-xs text-muted-foreground">
         <Count icon={Heart} value={post.likes} label="likes" active={post.liked} activeLabel="you liked this" className="text-red-500" fill />
         <Count icon={MessageCircle} value={post.replies} label="replies" />

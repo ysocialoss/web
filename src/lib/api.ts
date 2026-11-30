@@ -59,11 +59,26 @@ const activityUserSchema = z.extend(userSchema, {
 export const repostAudienceSchema = z.enum(["public", "friends"]);
 export type RepostAudience = z.infer<typeof repostAudienceSchema>;
 const postImageIdsSchema = z._default(z.array(z.uuid()), []);
+const postImageMetaSchema = z.object({
+  id: z.uuid(),
+  width: z.nullable(z.int().check(z.positive())),
+  height: z.nullable(z.int().check(z.positive())),
+  blurhash: z.nullable(z.string()),
+});
+export type PostImageMeta = z.infer<typeof postImageMetaSchema>;
+const uploadedImageSchema = z.object({
+  id: z.uuid(),
+  width: z._default(z.nullable(z.int().check(z.positive())), null),
+  height: z._default(z.nullable(z.int().check(z.positive())), null),
+  blurhash: z._default(z.nullable(z.string()), null),
+});
+const postImagesSchema = z._default(z.array(postImageMetaSchema), []);
 /** The post embedded in a quote, one level deep. */
 const quotedPostSchema = z.object({
   id: z.string(),
   content: z.string(),
   imageIds: postImageIdsSchema,
+  images: postImagesSchema,
   gif: z._default(z.nullable(z
     .object({ url: z.string(), title: z.string() })), null),
   createdAt: z.string(),
@@ -125,6 +140,7 @@ const basePostSchema = z.object({
   content: z.string(),
   gif: z._default(z.nullable(postGifSchema), null),
   imageIds: postImageIdsSchema,
+  images: postImagesSchema,
   voice: z._default(z.nullable(voiceSchema), null),
   poll: z._default(z.nullable(pollSchema), null),
   createdAt: z.string(),
@@ -1043,7 +1059,7 @@ export const api = {
   setNamePaintPreference: (userId: string, preference: NamePaintPreference, disabled: boolean) =>
     request(namePaintPreferencePaths[preference], z.undefined(), "PUT", { userId, disabled }, AbortSignal.timeout(10_000)),
   uploadPostImage: (file: File, signal: AbortSignal) =>
-    sendRequest("/api/post-images", z.object({ id: z.uuid() }), "POST",
+    sendRequest("/api/post-images", uploadedImageSchema, "POST",
       file.slice(0, file.size, "application/octet-stream"), attemptSignal(45_000, signal), {
         "X-Post-Image-Name": encodeURIComponent(Array.from(file.name).slice(0, 255).join("")),
       }),

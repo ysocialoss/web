@@ -493,7 +493,7 @@ export function PostCard({
               className="mt-2 max-h-96 w-auto max-w-full rounded-xl object-contain"
             />
           )}
-          <PostImages ids={post.imageIds} />
+          <PostImages ids={post.imageIds} images={post.images} />
           {post.quote && <QuotedPostCard quote={post.quote} />}
           {post.poll && (
             <PostPoll

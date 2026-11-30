@@ -74,7 +74,7 @@ export function PostEmbed({
             className="max-h-40 max-w-full rounded-lg object-contain"
           />
         )}
-        <PostImages ids={post.imageIds} compact />
+        <PostImages ids={post.imageIds} images={post.images} compact />
       </span>
     </span>
   ) : (

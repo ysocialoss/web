@@ -108,7 +108,7 @@ export function QuotedPostCard({
           className="mt-2 max-h-48 w-auto max-w-full rounded-lg object-contain"
         />
       )}
-      <PostImages ids={post.imageIds} compact />
+      <PostImages ids={post.imageIds} images={post.images} compact />
       {post.pollTitle && (
         <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
           <ChartNoAxesColumn className="size-3.5 shrink-0" aria-hidden="true" />

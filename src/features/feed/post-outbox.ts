@@ -13,6 +13,7 @@ import {
 import { beginReply, rememberPosts } from "./optimistic-actions";
 import { toast } from "@/components/ui/toast-manager";
 import { extractTopics } from "@/lib/topics";
+import { imageMetaFor } from "@/lib/post-image-meta";
 import { quoteOf } from "./quote";
 
 const SEND_DEADLINE_MS = 120_000;
@@ -78,6 +79,9 @@ export function publishOptimistically({
     gif: gif ? { url: gif.url, title: gif.title } : null,
     voice: voice ?? null,
     imageIds,
+    images: imageIds.map(
+      (id) => imageMetaFor(id) ?? { id, width: null, height: null, blurhash: null },
+    ),
     poll: poll
       ? {
           ...poll,
