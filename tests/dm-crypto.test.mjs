@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
 import {
-  decryptMessage, encryptMessage, fingerprint, formatCode, generateDevice, pairingCode,
-  signApproval, signRevocation, verifyDirectory,
+  decryptMessage, encryptMessage, envelopeBinding, fingerprint, formatCode, generateDevice, pairingCode,
+  rewrapEnvelope, signApproval, signRevocation, verifyDirectory,
 } from "../src/features/dms/dm-crypto.ts";
 
 function registration(device) {
@@ -75,4 +75,32 @@ test("device directories verify approval chains and signed removals", async () =
   assert.notEqual(code, await pairingCode(thirdDevice, pending));
   assert.match(formatCode(code), /^[A-F0-9]{4}( [A-F0-9]{4}){3}$/);
   assert.notEqual(await fingerprint(root), await fingerprint(thirdDevice));
+});
+
+test("an existing device can share a message with a new device of the same account only", async () => {
+  const [alice, bob] = await Promise.all([generateDevice(randomUUID()), generateDevice(randomUUID())]);
+  const [aliceNew, other] = await Promise.all([generateDevice(alice.userId), generateDevice(randomUUID())]);
+  const conversationId = randomUUID();
+  const encrypted = await encryptMessage(conversationId, randomUUID(), bob, [alice, bob], "From before the new device");
+  const stored = {
+    id: encrypted.id, conversationId, senderId: bob.userId, senderDeviceId: bob.id,
+    version: encrypted.version, envelope: encrypted.envelopes[alice.id],
+  };
+  const wrapped = await rewrapEnvelope(alice, aliceNew, stored);
+  const message = { ...encrypted, senderId: bob.userId, envelope: wrapped };
+  assert.equal(await decryptMessage(conversationId, aliceNew, bob, message), "From before the new device");
+  await assert.rejects(decryptMessage(conversationId, alice, bob, message));
+  await assert.rejects(decryptMessage(conversationId, other, bob, message));
+  await assert.rejects(rewrapEnvelope(alice, other, stored));
+  await assert.rejects(rewrapEnvelope(alice, alice, stored));
+  await assert.rejects(rewrapEnvelope(aliceNew, alice, stored));
+  await assert.rejects(rewrapEnvelope(alice, aliceNew, { ...stored, conversationId: randomUUID() }));
+  await assert.rejects(rewrapEnvelope(alice, aliceNew, { ...stored, version: 2 }));
+});
+
+test("the envelope upload binding is a stable hex digest of the items", async () => {
+  const items = [{ messageId: "a", envelope: "x" }, { messageId: "b", envelope: "y" }];
+  assert.match(await envelopeBinding(items), /^[0-9a-f]{64}$/);
+  assert.equal(await envelopeBinding(items), await envelopeBinding([...items]));
+  assert.notEqual(await envelopeBinding(items), await envelopeBinding([...items].reverse()));
 });

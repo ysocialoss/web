@@ -212,6 +212,34 @@ export async function encryptMessage(conversationId: string, id: string, sender:
   }
 }
 
+export type StoredEnvelope = Pick<ReceivedMessage, "id" | "senderId" | "senderDeviceId" | "version" | "envelope"> & {
+  conversationId: string;
+};
+
+export async function rewrapEnvelope(actor: LocalDevice, target: DeviceKeys, message: StoredEnvelope) {
+  if (message.version !== version || target.userId !== actor.userId || target.id === actor.id)
+    throw new DeviceTrustError("The message could not be shared with this device.");
+  const context = messageContext(message.conversationId, message.senderId, message);
+  const rawKey = await crypto.subtle.decrypt(
+    { name: rsa.name, label: transcript("ysocial.dm.envelope", ...context, actor.id) },
+    actor.decryptionKey, decode(message.envelope),
+  );
+  try {
+    const encryptionKey = await crypto.subtle.importKey("spki", decode(target.encryptionKey), rsa, false, ["encrypt"]);
+    return encode(await crypto.subtle.encrypt(
+      { name: rsa.name, label: transcript("ysocial.dm.envelope", ...context, target.id) },
+      encryptionKey, rawKey,
+    ));
+  } finally {
+    new Uint8Array(rawKey).fill(0);
+  }
+}
+
+export async function envelopeBinding(items: { messageId: string; envelope: string }[]) {
+  const digest = await crypto.subtle.digest("SHA-256", encoder.encode(items.map(({ messageId, envelope }) => `${messageId}:${envelope}`).join("\n")));
+  return Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, "0")).join("");
+}
+
 export async function decryptMessage(conversationId: string, recipient: LocalDevice, sender: DeviceKeys, message: ReceivedMessage) {
   if (message.version !== version || message.senderId !== sender.userId || message.senderDeviceId !== sender.id)
     throw new DeviceTrustError("The message sender could not be verified.");
