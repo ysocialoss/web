@@ -19,7 +19,9 @@ const directoryDevice = z.object({
   revocation: z.nullable(z.string()),
 });
 const deviceKind = z._default(z.nullable(z.enum(["phone", "tablet", "desktop"])), null);
-const ownDevice = z.extend(directoryDevice, { label: z.string(), kind: deviceKind, createdAt: z.iso.datetime() });
+const ownDevice = z.extend(directoryDevice, {
+  label: z.string(), kind: deviceKind, recovery: z._default(z.boolean(), false), createdAt: z.iso.datetime(),
+});
 const invite = z.object({ invitedBy: z.nullable(z.uuid()), inviteStatus: z.enum(["pending", "accepted", "declined"]) });
 const role = z._default(z.enum(["owner", "admin", "member"]), "member");
 const memberStatus = z._default(z.enum(["pending", "accepted"]), "accepted");
@@ -133,6 +135,11 @@ export const dmApi = {
   devices: (signal?: AbortSignal) => request("/devices", z.object({ devices: z.array(ownDevice) }), { signal }),
   register: (device: Registration, signal: AbortSignal) =>
     request("/devices", z.undefined(), { method: "POST", body: registration(device), signal }),
+  registerRecovery: (device: Registration, signal?: AbortSignal) =>
+    request("/devices", z.undefined(), {
+      method: "POST", signal,
+      body: { id: device.id, signingKey: device.signingKey, encryptionKey: device.encryptionKey, proof: device.proof, label: "Recovery key", recovery: true },
+    }),
   reset: (device: Registration, previousRootId: string) =>
     request("/devices/reset", z.undefined(), {
       method: "POST", body: { ...registration(device), previousRootId },

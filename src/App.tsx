@@ -62,6 +62,7 @@ import { DmUnreadProvider } from "@/features/dms/dm-unread";
 import { ActivityPage, NotificationsPage } from "@/features/notifications/notifications";
 import { ChangelogDialog } from "@/features/changelog/changelog-dialog";
 import { UpdateBanner } from "@/features/changelog/update-banner";
+import { RecoveryBanner } from "@/features/dms/recovery-key";
 import { AdventCalendar } from "@/features/advent/advent-calendar";
 import { AdventGift } from "@/features/advent/advent-gift";
 import {
@@ -299,6 +300,7 @@ function AppShell() {
         >
           <ConnectionBanner />
           <UpdateBanner signedIn={Boolean(viewer)} />
+          <RecoveryBanner signedIn={Boolean(viewer) && !awaitingApproval && !threadView} />
         </div>
         <ChangelogDialog />
         <AdventCalendar

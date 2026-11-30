@@ -10,6 +10,7 @@ import { ApiError } from "@/lib/api";
 import { useDmUpdates } from "./dm-live";
 import { backfillDevice } from "./dm-backfill";
 import { detectDevice, isDefaultLabel } from "./device-info";
+import { RecoveryCard, RecoveryRequiredScreen, RecoveryRestore, activeRecovery, recoveryRequired, requireRecovery } from "./recovery-key";
 import { dmApi, dmError, type OwnDevice } from "./dm-api";
 import {
   DeviceTrustError, fingerprint, formatCode, matchDevice, pairingCode,
@@ -26,6 +27,7 @@ type State =
   | { kind: "pending"; device: LocalDevice; root: DirectoryDevice; requestCode: string; label: string }
   | { kind: "recovery"; device: LocalDevice; root: DirectoryDevice }
   | { kind: "confirm"; device: LocalDevice; root: DirectoryDevice; requestCode: string; label: string; expected?: string; localRoot: boolean }
+  | { kind: "recovery-setup"; device: LocalDevice; root: DirectoryDevice }
   | { kind: "ready"; device: LocalDevice; root: DirectoryDevice; devices: OwnDevice[]; requests: VerificationRequest[] };
 
 const described = new Set<string>();
@@ -51,6 +53,7 @@ async function deviceState(userId: string, signal: AbortSignal): Promise<State> 
   signal.throwIfAborted();
   const device = local ?? await createLocalDevice(userId);
   let { devices } = roster;
+  if (!devices.length) requireRecovery(userId);
   if (!devices.some(({ id }) => id === device.id)) {
     signal.throwIfAborted();
     try {
@@ -89,8 +92,9 @@ async function deviceState(userId: string, signal: AbortSignal): Promise<State> 
       requestCode: current.root ? code : await pairingCode(root, device), label: current.label,
     };
   }
+  if (recoveryRequired(userId) && !activeRecovery(devices)) return { kind: "recovery-setup", device, root };
   const requests = await Promise.all(devices
-    .filter((entry) => !entry.root && !entry.approval && !entry.revokedAt)
+    .filter((entry) => !entry.root && !entry.approval && !entry.revokedAt && !entry.recovery)
     .map(async (entry) => ({ device: entry, code: await pairingCode(root, entry) })));
   return { kind: "ready", device, root, devices, requests };
 }
@@ -181,6 +185,7 @@ export function DmDeviceGate({
       : children(state.device, state.requests.length);
   }
   if (state.kind === "loading" && !refreshError) return loading;
+  if (state.kind === "recovery-setup") return <RecoveryRequiredScreen actor={state.device} onDone={refreshNow} />;
 
   const waiting = state.kind === "pending" || state.kind === "confirm";
   return (
@@ -221,6 +226,7 @@ export function DmDeviceGate({
             )}
           </>
         )}
+        {state.kind === "pending" && <RecoveryRestore userId={userId} device={state.device} onRestored={refreshNow} />}
         {state.kind === "recovery" && <p className="text-center text-sm text-muted-foreground">This account already has the maximum number of verified devices. Remove one from a device that is still verified.</p>}
         {(state.kind === "pending" || state.kind === "recovery") && (
           <div className="rounded-xl border border-border p-3 text-sm">
@@ -365,7 +371,7 @@ function DeviceSettings({ state, refresh, backfill }: {
     setApproved({ label: target.label, code });
   }
 
-  const verified = devices.filter((entry) => (entry.root || entry.approval) && !entry.revokedAt);
+  const verified = devices.filter((entry) => (entry.root || entry.approval) && !entry.revokedAt && !entry.recovery);
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
       <header className="flex shrink-0 items-center gap-2 border-b border-border px-2 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-4 md:pt-2">
@@ -439,6 +445,15 @@ function DeviceSettings({ state, refresh, backfill }: {
               })}
             </ul>
           </section>
+          <RecoveryCard
+            actor={device}
+            devices={devices}
+            busy={busy}
+            onChanged={refresh}
+            onRemove={(entry) => act(async () => {
+              await dmApi.deviceAction(entry.id, "revoke", device.id, await signRevocation(device, entry.id));
+            })}
+          />
           <section aria-labelledby="code-heading" className="space-y-2">
             <h2 id="code-heading" className="text-sm font-semibold">Your security code</h2>
             <p className="text-sm text-muted-foreground">Share this with a contact outside this app so they can check your identity.</p>
