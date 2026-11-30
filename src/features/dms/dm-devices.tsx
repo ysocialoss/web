@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, Check, Copy, KeyRound, Monitor, ShieldAlert, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Check, Copy, KeyRound, Monitor, MonitorSmartphone, Pencil, ShieldAlert, ShieldCheck, Smartphone, Tablet, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { IconButton, IconLink } from "@/components/ui/icon-button";
 import { MessagingToggle } from "./messaging-preference";
 import { ApiError } from "@/lib/api";
 import { useDmUpdates } from "./dm-live";
 import { backfillDevice } from "./dm-backfill";
+import { detectDevice, isDefaultLabel } from "./device-info";
 import { dmApi, dmError, type OwnDevice } from "./dm-api";
 import {
   DeviceTrustError, fingerprint, formatCode, matchDevice, pairingCode,
@@ -25,6 +27,24 @@ type State =
   | { kind: "recovery"; device: LocalDevice; root: DirectoryDevice }
   | { kind: "confirm"; device: LocalDevice; root: DirectoryDevice; requestCode: string; label: string; expected?: string; localRoot: boolean }
   | { kind: "ready"; device: LocalDevice; root: DirectoryDevice; devices: OwnDevice[]; requests: VerificationRequest[] };
+
+const described = new Set<string>();
+
+async function describeCurrent(device: LocalDevice, current: OwnDevice) {
+  const unnamed = isDefaultLabel(current.label);
+  if (current.kind && !unnamed) return;
+  if (described.has(device.id)) return;
+  described.add(device.id);
+  const detected = detectDevice();
+  try {
+    await dmApi.updateDevice(device, device.id, {
+      ...(current.kind ? {} : { kind: detected.kind }),
+      ...(unnamed ? { label: detected.label } : {}),
+    });
+  } catch {
+    described.delete(device.id);
+  }
+}
 
 async function deviceState(userId: string, signal: AbortSignal): Promise<State> {
   const [local, roster] = await Promise.all([readLocalDevice(userId), dmApi.devices(signal)]);
@@ -61,6 +81,7 @@ async function deviceState(userId: string, signal: AbortSignal): Promise<State> 
   const isTrusted = await trustedRoot(userId, directory.root, current.root);
   if (isTrusted) await rememberRemovals(userId, directory);
   if (current.revokedAt) return { kind: "revoked", device };
+  if (isTrusted) await describeCurrent(device, current);
   if (!isTrusted) {
     const { known, code } = await rootStatus(userId, root);
     return {
@@ -227,6 +248,60 @@ export function DmDeviceGate({
   );
 }
 
+function DeviceIcon({ kind, className = "size-4.5" }: { kind: OwnDevice["kind"]; className?: string }) {
+  const Icon = kind === "phone" ? Smartphone : kind === "tablet" ? Tablet : kind === "desktop" ? Monitor : MonitorSmartphone;
+  return <Icon aria-hidden="true" className={className} />;
+}
+
+function DeviceName({ device, disabled, onRename }: {
+  device: OwnDevice;
+  disabled: boolean;
+  onRename: (label: string) => Promise<void>;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(device.label);
+  const label = value.trim();
+  if (!editing) {
+    return (
+      <span className="flex min-w-0 items-center gap-0.5">
+        <span className="truncate text-sm font-medium">{device.label}</span>
+        <IconButton
+          label={`Rename ${device.label}`}
+          size="icon-sm"
+          className="size-6 shrink-0 text-muted-foreground"
+          disabled={disabled}
+          onClick={() => { setValue(device.label); setEditing(true); }}
+        >
+          <Pencil aria-hidden="true" className="size-3.5" />
+        </IconButton>
+      </span>
+    );
+  }
+  return (
+    <form
+      className="flex min-w-0 items-center gap-1"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!label) return;
+        setEditing(false);
+        if (label !== device.label) void onRename(label);
+      }}
+    >
+      <Input
+        autoFocus
+        value={value}
+        maxLength={60}
+        aria-label="Device name"
+        className="h-8 min-w-0 flex-1"
+        onChange={(event) => setValue(event.target.value)}
+        onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); setEditing(false); } }}
+      />
+      <IconButton label="Save name" size="icon-sm" type="submit" disabled={!label}><Check aria-hidden="true" /></IconButton>
+      <IconButton label="Cancel rename" size="icon-sm" onClick={() => setEditing(false)}><X aria-hidden="true" /></IconButton>
+    </form>
+  );
+}
+
 function CodeBlock({ code }: { code: string }) {
   const [copied, setCopied] = useState(false);
   return (
@@ -281,6 +356,9 @@ function DeviceSettings({ state, refresh, backfill }: {
     }
   }
 
+  const rename = (target: OwnDevice, label: string) =>
+    act(() => dmApi.updateDevice(device, target.id, { label }));
+
   async function approve({ device: target, code }: VerificationRequest) {
     const signature = await signApproval(device, target);
     await dmApi.deviceAction(target.id, "approve", device.id, signature);
@@ -317,8 +395,8 @@ function DeviceSettings({ state, refresh, backfill }: {
               {requests.map((request) => (
                 <div key={request.device.id} className="space-y-3 rounded-xl border border-border p-4">
                   <div className="flex items-center gap-2.5">
-                    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"><Monitor aria-hidden="true" className="size-4.5" /></span>
-                    <p className="min-w-0 flex-1 truncate text-sm font-medium">{request.device.label}</p>
+                    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"><DeviceIcon kind={request.device.kind} /></span>
+                    <div className="min-w-0 flex-1"><DeviceName key={request.device.label} device={request.device} disabled={busy} onRename={(label) => rename(request.device, label)} /></div>
                   </div>
                   <CodeBlock code={formatCode(request.code)} />
                   <p className="text-xs text-muted-foreground">Approve only if this code matches the one on the new browser.</p>
@@ -334,10 +412,10 @@ function DeviceSettings({ state, refresh, backfill }: {
                 const current = entry.id === device.id;
                 return (
                   <li key={entry.id} className="flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-muted/40">
-                    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"><Monitor aria-hidden="true" className="size-4.5" /></span>
+                    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"><DeviceIcon kind={entry.kind} /></span>
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                        <span className="truncate text-sm font-medium">{entry.label}</span>
+                        <DeviceName key={entry.label} device={entry} disabled={busy} onRename={(label) => rename(entry, label)} />
                         {current && <Badge variant="secondary">This browser</Badge>}
                       </span>
                       <span className="flex items-center gap-1 text-xs text-muted-foreground">

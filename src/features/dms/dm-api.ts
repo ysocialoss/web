@@ -1,5 +1,6 @@
 import { z } from "zod/mini";
 import { ApiError, errorMessage, sendRequest, userSchema } from "@/lib/api";
+import { detectDevice } from "./device-info";
 import { deviceAccess, DeviceTrustError, envelopeBinding, type EncryptedMessage, type LocalDevice, type Registration } from "./dm-crypto";
 
 const user = z.extend(userSchema, { id: z.uuid() });
@@ -17,7 +18,8 @@ const directoryDevice = z.object({
   revokedBy: z.nullable(z.uuid()),
   revocation: z.nullable(z.string()),
 });
-const ownDevice = z.extend(directoryDevice, { label: z.string(), createdAt: z.iso.datetime() });
+const deviceKind = z._default(z.nullable(z.enum(["phone", "tablet", "desktop"])), null);
+const ownDevice = z.extend(directoryDevice, { label: z.string(), kind: deviceKind, createdAt: z.iso.datetime() });
 const invite = z.object({ invitedBy: z.nullable(z.uuid()), inviteStatus: z.enum(["pending", "accepted", "declined"]) });
 const role = z._default(z.enum(["owner", "admin", "member"]), "member");
 const memberStatus = z._default(z.enum(["pending", "accepted"]), "accepted");
@@ -123,7 +125,8 @@ function conversationPath(id: string) {
 }
 
 function registration({ id, signingKey, encryptionKey, proof }: Registration) {
-  return { id, signingKey, encryptionKey, proof, label: `Browser ${id.slice(-6).toUpperCase()}` };
+  const { kind, label } = detectDevice();
+  return { id, signingKey, encryptionKey, proof, label, kind };
 }
 
 export const dmApi = {
@@ -134,6 +137,8 @@ export const dmApi = {
     request("/devices/reset", z.undefined(), {
       method: "POST", body: { ...registration(device), previousRootId },
     }),
+  updateDevice: (actor: LocalDevice, id: string, fields: { label?: string; kind?: OwnDevice["kind"] & string }) =>
+    signed(`/devices/${encodeURIComponent(id)}`, z.undefined(), "PATCH", actor, fields),
   deviceAction: (id: string, action: "approve" | "revoke", actorId: string, signature: string) =>
     request(`/devices/${encodeURIComponent(id)}/${action}`, z.undefined(), { method: "POST", body: { actorId, signature } }),
   backfill: (actor: LocalDevice, targetId: string, after: string | undefined, signal?: AbortSignal) =>
