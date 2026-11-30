@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { api, errorMessage } from "@/lib/api";
+import { api, errorMessage, postImageUrl } from "@/lib/api";
 
 const maxImages = 4;
 const maxBytes = 8 * 1024 * 1024;
@@ -87,6 +87,15 @@ export function usePostImageDrafts(viewerId: string | null) {
     discard(draft.id);
   }
 
+  function replace(ids: string[]) {
+    for (const draft of drafts.current) {
+      URL.revokeObjectURL(draft.previewUrl);
+      if (draft.status === "ready" && !ids.includes(draft.id)) discard(draft.id);
+    }
+    update(ids.map((id) => ({ status: "ready", id, previewUrl: postImageUrl(id) })));
+    setError("");
+  }
+
   function handOff() {
     drafts.current.forEach((draft) => URL.revokeObjectURL(draft.previewUrl));
     update([]);
@@ -95,5 +104,5 @@ export function usePostImageDrafts(viewerId: string | null) {
 
   const ids = cards.filter((card) => card.status === "ready").map((card) => card.id);
   const busy = cards.some((card) => card.status === "checking");
-  return { cards, ids, busy, error, add, remove, handOff, full: cards.length >= maxImages };
+  return { cards, ids, busy, error, add, remove, replace, handOff, full: cards.length >= maxImages };
 }

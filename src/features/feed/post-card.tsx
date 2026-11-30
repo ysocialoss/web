@@ -259,7 +259,7 @@ export function PostCard({
             className={`pointer-events-none absolute inset-0 flex items-center justify-center text-muted-foreground transition-opacity duration-300 ease-in-out starting:opacity-0 motion-reduce:transition-none ${optimistic ? "opacity-100" : "opacity-0"}`}
           >
             <LoaderCircle
-              className="size-5 animate-spin motion-reduce:animate-none"
+              className={`size-5 motion-reduce:animate-none ${optimistic ? "animate-spin" : ""}`}
               aria-hidden="true"
             />
             <span className="sr-only">{optimistic ? "Sending post…" : ""}</span>

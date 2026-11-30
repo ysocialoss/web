@@ -50,7 +50,7 @@ export function FloatingNavigation({
     <nav
       aria-label={label}
       className={cn(
-        "isolate flex items-center rounded-full border border-white/15 bg-zinc-950/32 p-1 text-white shadow-[0_4px_16px_-6px_rgb(0_0_0/0.2),inset_0_1px_1px_rgb(255_255_255/0.2)] backdrop-blur-2xl backdrop-brightness-90 backdrop-saturate-200",
+        "isolate flex items-center rounded-full border border-white/15 bg-zinc-950/32 p-1 text-white shadow-[0_4px_16px_-6px_rgb(0_0_0/0.2),inset_0_1px_1px_rgb(255_255_255/0.2)] backdrop-blur-xl backdrop-brightness-90 backdrop-saturate-200",
         className,
       )}
     >

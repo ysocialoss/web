@@ -10,16 +10,37 @@ import {
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { errorMessage, sendRequest } from "@/lib/api";
+import { cn } from "@/lib/utils";
 import { closeChangelog, useChangelogState } from "./changelog-store";
 
 const categories = ["new", "improved", "fixed", "removed", "technical"] as const;
 type Category = (typeof categories)[number];
-const categoryLabels: Record<Category, string> = {
-  new: "New",
-  improved: "Improved",
-  fixed: "Fixed",
-  removed: "Removed",
-  technical: "Technical",
+const categoryStyles: Record<Category, { label: string; pill: string; rule: string }> = {
+  new: {
+    label: "New",
+    pill: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
+    rule: "border-emerald-500/50",
+  },
+  improved: {
+    label: "Improved",
+    pill: "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300",
+    rule: "border-sky-500/50",
+  },
+  fixed: {
+    label: "Fixed",
+    pill: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
+    rule: "border-amber-500/50",
+  },
+  removed: {
+    label: "Removed",
+    pill: "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300",
+    rule: "border-rose-500/50",
+  },
+  technical: {
+    label: "Technical",
+    pill: "bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300",
+    rule: "border-violet-500/50",
+  },
 };
 
 const entrySchema = z.object({
@@ -58,12 +79,12 @@ export function ChangelogDialog() {
   const { open } = useChangelogState();
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next) closeChangelog(); }}>
-      <DialogContent className="flex max-h-[85dvh] flex-col overflow-hidden sm:max-w-lg">
+      <DialogContent className="flex max-h-[88dvh] flex-col overflow-hidden sm:max-w-3xl sm:p-6">
         <DialogHeader>
-          <DialogTitle className="text-xl font-semibold">
+          <DialogTitle className="text-2xl font-semibold">
             What's new
           </DialogTitle>
-          <DialogDescription>The latest changes to ysocial.</DialogDescription>
+          <DialogDescription className="text-base">The latest changes to ysocial.</DialogDescription>
         </DialogHeader>
         {open && <ChangelogContent />}
       </DialogContent>
@@ -107,15 +128,15 @@ function ChangelogContent() {
   }
 
   return (
-    <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-1">
+    <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-1 pb-1">
       {upcoming.length > 0 && (
-        <ReleaseGroup title="Coming soon" note="On staging, not live yet" entries={upcoming} />
+        <ReleaseGroup label="Coming soon" note="On staging, not live yet" entries={upcoming} />
       )}
       {releases?.map((release, index) => (
         <ReleaseGroup
           key={release.id}
-          title={releaseDate(release.createdAt)}
-          note={index === 0 && upcoming.length === 0 ? "Latest" : undefined}
+          label={index === 0 && upcoming.length === 0 ? "Latest" : undefined}
+          date={release.createdAt}
           entries={release.entries}
         />
       ))}
@@ -138,33 +159,47 @@ function ChangelogContent() {
   );
 }
 
-function ReleaseGroup({ title, note, entries }: { title: string; note?: string; entries: Entry[] }) {
+function ReleaseGroup({ label, note, date, entries }: { label?: string; note?: string; date?: string; entries: Entry[] }) {
   const groups = categories
     .map((category) => ({ category, items: entries.filter((entry) => entry.category === category) }))
     .filter((group) => group.items.length > 0);
   return (
-    <section className="flex flex-col gap-3 border-t border-border pt-4 first:border-t-0 first:pt-0">
-      <h3 className="flex items-baseline justify-between gap-2 font-semibold">
-        {title}
-        {note && <span className="text-xs font-normal text-muted-foreground">{note}</span>}
-      </h3>
-      {groups.map(({ category, items }) => (
-        <div key={category} className="flex flex-col gap-1.5">
-          <h4 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            {categoryLabels[category]}
-          </h4>
-          <ul className="flex list-disc flex-col gap-1.5 pl-5 marker:text-muted-foreground">
-            {items.map((entry) => (
-              <li key={entry.id}>
-                <span className="font-medium">{entry.title}</span>
-                {entry.body && (
-                  <p className="whitespace-pre-wrap text-sm text-muted-foreground">{entry.body}</p>
-                )}
-              </li>
-            ))}
-          </ul>
+    <section className="flex flex-col gap-6 rounded-2xl border border-border bg-card p-5 sm:p-6">
+      {(label || note || date) && (
+        <div className="-mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <p className="text-base font-medium">
+            {label}
+            {note && <span className="ml-2 text-sm font-normal text-muted-foreground">{note}</span>}
+          </p>
+          {date && (
+            <time dateTime={date} className="text-sm text-muted-foreground">
+              {releaseDate(date)}
+            </time>
+          )}
         </div>
-      ))}
+      )}
+      {groups.map(({ category, items }) => {
+        const style = categoryStyles[category];
+        return (
+          <div key={category} className="flex flex-col gap-3">
+            <h4>
+              <span className={cn("inline-flex rounded-full px-3 py-1 text-sm font-semibold", style.pill)}>
+                {style.label}
+              </span>
+            </h4>
+            <ul className={cn("flex flex-col gap-4 border-l-2 pl-4", style.rule)}>
+              {items.map((entry) => (
+                <li key={entry.id} className="flex flex-col gap-1">
+                  <span className="text-base leading-snug font-medium">{entry.title}</span>
+                  {entry.body && (
+                    <p className="text-[0.9375rem] leading-relaxed whitespace-pre-wrap text-foreground/80">{entry.body}</p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
     </section>
   );
 }

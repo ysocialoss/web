@@ -4,6 +4,8 @@ import { AudioVisualizer, LiveAudioVisualizer } from "react-audio-visualize";
 import { LoaderCircle, Pause, Play, Square } from "lucide-react";
 import { ApiError, retryRequest } from "@/lib/api";
 import { IconButton } from "@/components/ui/icon-button";
+import { VoiceVolumeControl } from "@/components/voice-volume-control";
+import { useVoiceVolume } from "@/lib/voice-volume";
 
 function formatTime(seconds: number) {
   return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
@@ -47,6 +49,13 @@ export function VoiceTake({
   const duration = ready ? (localDuration ?? state.duration) : 0;
 
   const source = ready ? state.url : null;
+  const volume = useVoiceVolume();
+  useEffect(() => {
+    const player = audio.current;
+    if (!player) return;
+    player.volume = volume.level;
+    player.muted = volume.muted;
+  }, [volume, source]);
   const loadingPlayback = waitingToPlay && !downloadFailed;
   const blob = ready ? state.blob : null;
   const peaks = ready ? state.waveform : undefined;
@@ -330,6 +339,7 @@ export function VoiceTake({
             <span role="timer">{formatTime(state.seconds)}</span>
           )}
         </div>
+        {ready && !downloadFailed && <VoiceVolumeControl />}
       </div>
       {(error || downloadFailed) && (
         <p role="alert" className="mt-2 text-xs text-destructive">

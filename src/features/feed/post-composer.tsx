@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { ArrowUp, ChartNoAxesColumn, Plus, X } from "lucide-react";
+import { ArrowUp, ChartNoAxesColumn, Plus, Save, X } from "lucide-react";
 import { IconButton } from "@/components/ui/icon-button";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -17,11 +17,23 @@ import type { FeedState } from "./use-feed";
 import { GifPicker } from "@/features/gifs/gif-picker";
 import { EASTER_EGG_GIF, useEasterEggChord } from "@/features/gifs/easter-egg";
 import {
+  errorMessage,
   pollDraftSchema,
   type GifSearchItem,
   type PollDraft,
   type Post,
+  type PostDraft,
   type VoiceDraft, gifMediaUrl } from "@/lib/api";
+import { toast } from "@/components/ui/toast-manager";
+import { DraftLeaveGuard } from "./draft-leave-guard";
+import { DraftsMenu } from "./drafts-menu";
+import {
+  deletePostDraft,
+  forgetPostDraft,
+  refreshPostDrafts,
+  savePostDraft,
+  usePostDrafts,
+} from "./post-drafts";
 import { QuotedPostCard } from "./quoted-post";
 import { QuoteText, pickQuote, type ComposerQuote } from "./composer-quote";
 import { quoteOf } from "./quote";
@@ -43,6 +55,7 @@ export type QuoteOptions = {
   onSubmitted?: () => void;
   /** Called once the server has saved the quote. */
   onConfirmed?: (post: Post) => void;
+  onDraftSaved?: () => void;
 };
 
 export function PostComposer({
@@ -51,11 +64,13 @@ export function PostComposer({
   topics = true,
   dropUp = false,
   inspire = false,
+  drafts = false,
   ...quoting
 }: {
   feed: FeedState;
   placeholder?: string;
   inspire?: boolean;
+  drafts?: boolean;
   /** Offer #topic completion. */
   topics?: boolean;
   /** Open suggestion lists above the field (for composers pinned to the bottom). */
@@ -91,6 +106,7 @@ export function PostComposer({
       topics={topics}
       dropUp={dropUp}
       inspire={inspire}
+      drafts={drafts}
       initialQuote={quote}
       {...quoting}
     />
@@ -155,23 +171,37 @@ function LimitRing({ length }: { length: number }) {
   );
 }
 
+function snapshotOf(
+  text: string,
+  gif: { url: string } | null,
+  poll: PollDraft | null,
+  imageIds: string[],
+  voiceToken: string | null,
+) {
+  return JSON.stringify([text, gif?.url ?? null, poll, imageIds, voiceToken]);
+}
+const EMPTY_SNAPSHOT = snapshotOf("", null, null, [], null);
+
 function AuthenticatedPostComposer({
   feed,
   placeholder,
   topics,
   dropUp,
   inspire,
+  drafts,
   initialQuote,
   quote,
   autoFocus,
   onSubmitted,
   onConfirmed,
+  onDraftSaved,
 }: {
   feed: FeedState;
   placeholder: string;
   topics: boolean;
   dropUp: boolean;
   inspire: boolean;
+  drafts: boolean;
   initialQuote: ComposerQuote | null;
 } & QuoteOptions) {
   const [inspiration, setInspiration] = useState(initialQuote);
@@ -204,6 +234,19 @@ function AuthenticatedPostComposer({
   const finalDraft = emojiIndex ? renderShortcodes(draft, emojiIndex) : draft;
   const length = Array.from(finalDraft.trim()).length;
   const parsedPoll = poll ? pollDraftSchema.safeParse(poll) : null;
+  const draftsEnabled = drafts && !quote && feed.canPost;
+  const savedDrafts = usePostDrafts(draftsEnabled ? feed.viewerId : null);
+  const [draftId, setDraftId] = useState<string | null>(null);
+  const [savingDraft, setSavingDraft] = useState(false);
+  const [baseline, setBaseline] = useState(EMPTY_SNAPSHOT);
+  const hasContent =
+    draft.trim() !== "" || gif !== null || poll !== null || images.cards.length > 0 || voice !== undefined;
+  const dirty =
+    draftsEnabled &&
+    hasContent &&
+    snapshotOf(draft, gif, poll, images.ids, voice?.token ?? null) !== baseline;
+  const canSaveDraft =
+    draftsEnabled && hasContent && voice === undefined && !voiceBusy && !images.busy && length <= LIMIT;
   const valid =
     feed.canPost &&
     !voiceBusy &&
@@ -263,12 +306,117 @@ function AuthenticatedPostComposer({
     setGif(EASTER_EGG_GIF);
   }
 
+  function resetComposer(discardImages: boolean) {
+    if (discardImages) images.replace([]);
+    else images.handOff();
+    setDraft("");
+    setGif(null);
+    setPoll(null);
+    setVoice(undefined);
+    setVoiceKey((key) => key + 1);
+    setDraftId(null);
+    setBaseline(EMPTY_SNAPSHOT);
+  }
+
+  async function saveDraft() {
+    if (!feed.viewerId || !canSaveDraft || savingDraft) return false;
+    setSavingDraft(true);
+    try {
+      await savePostDraft(
+        feed.viewerId,
+        {
+          content: draft,
+          gif: gif
+            ? { url: gif.url, previewUrl: gif.previewUrl, title: gif.title, width: gif.width, height: gif.height }
+            : null,
+          poll,
+          imageIds: images.ids,
+        },
+        draftId ?? undefined,
+      );
+      resetComposer(false);
+      toast.add({ type: "info", title: "Draft saved" });
+      onDraftSaved?.();
+      return true;
+    } catch (cause) {
+      toast.add({ type: "error", title: "Draft wasn't saved", description: errorMessage(cause) });
+      return false;
+    } finally {
+      setSavingDraft(false);
+    }
+  }
+
+  async function discardPost() {
+    if (draftId) await deletePostDraft(draftId).catch(() => {});
+    resetComposer(true);
+  }
+
+  async function openDraft(picked: PostDraft) {
+    if (!feed.viewerId) return;
+    if (dirty && (!canSaveDraft || !(await saveDraft()))) {
+      toast.add({
+        type: "error",
+        title: "Your current post is still open",
+        description: "Save it as a draft or discard it before opening another draft.",
+      });
+      return;
+    }
+    let chosen: PostDraft;
+    try {
+      const fresh = (await refreshPostDrafts(feed.viewerId)).find((item) => item.id === picked.id);
+      if (!fresh) {
+        toast.add({ type: "error", title: "This draft no longer exists" });
+        return;
+      }
+      chosen = fresh;
+    } catch {
+      chosen = picked;
+    }
+    const loadedGif = chosen.gif ? { id: chosen.id, ...chosen.gif } : null;
+    images.replace(chosen.imageIds);
+    pendingCaret.current = chosen.content.length;
+    setCaret(chosen.content.length);
+    setDraft(chosen.content);
+    setGif(loadedGif);
+    setPoll(chosen.poll);
+    setVoice(undefined);
+    setVoiceKey((key) => key + 1);
+    setDraftId(chosen.id);
+    setBaseline(snapshotOf(chosen.content, loadedGif, chosen.poll, chosen.imageIds, null));
+    textarea.current?.focus();
+  }
+
+  async function removeDraft(removed: PostDraft) {
+    try {
+      await deletePostDraft(removed.id);
+      if (removed.id === draftId) {
+        setDraftId(null);
+        setBaseline(EMPTY_SNAPSHOT);
+      }
+    } catch (cause) {
+      toast.add({ type: "error", title: "Draft wasn't deleted", description: errorMessage(cause) });
+    }
+  }
+
   function publish() {
     if (!valid) return;
+    const publishedDraft = draftId;
     const started = quote
       ? feed.publishQuote(quote, finalDraft, gif, parsedPoll?.data, onConfirmed, voice, images.ids)
-      : feed.publishPost(finalDraft, gif, parsedPoll?.data, voice, images.ids);
+      : feed.publishPost(
+          finalDraft,
+          gif,
+          parsedPoll?.data,
+          voice,
+          images.ids,
+          publishedDraft ? () => void deletePostDraft(publishedDraft).catch(() => {}) : undefined,
+        );
     if (!started) return;
+    if (publishedDraft) {
+      forgetPostDraft(publishedDraft);
+      setDraftId(null);
+    }
+    setBaseline(EMPTY_SNAPSHOT);
     images.handOff();
     onSubmitted?.();
     setVoice(undefined);
@@ -284,6 +432,15 @@ function AuthenticatedPostComposer({
   const textClass = "py-1.5 text-base leading-6 md:text-base";
   return (
     <>
+    {draftsEnabled && (
+      <DraftLeaveGuard
+        dirty={dirty}
+        canSave={canSaveDraft}
+        saving={savingDraft}
+        onSave={saveDraft}
+        onDiscard={discardPost}
+      />
+    )}
     <Dialog open={gifPickerOpen} onOpenChange={setGifPickerOpen}>
       {/* Equal 8px padding above, below and right of the buttons (36px). */}
       <div className="relative mx-auto w-full max-w-xl">
@@ -506,8 +663,27 @@ function AuthenticatedPostComposer({
                 >
                   <span className="text-[10px] font-semibold">GIF</span>
                 </DialogTrigger>
+                {draftsEnabled && (
+                  <DraftsMenu
+                    drafts={savedDrafts}
+                    disabled={savingDraft}
+                    onPick={(picked) => void openDraft(picked)}
+                    onDelete={(removed) => void removeDraft(removed)}
+                  />
+                )}
                 <div className="ml-auto flex items-center gap-1">
                   <LimitRing length={length} />
+                  {draftsEnabled && (
+                    <IconButton
+                      label={voice ? "Voice messages can't be saved in drafts" : "Save draft"}
+                      type="button"
+                      className="rounded-full text-muted-foreground"
+                      disabled={!canSaveDraft || savingDraft}
+                      onClick={() => void saveDraft()}
+                    >
+                      <Save aria-hidden="true" />
+                    </IconButton>
+                  )}
                   <IconButton
                     label={quote ? "Publish quote" : "Publish post"}
                     type="submit"

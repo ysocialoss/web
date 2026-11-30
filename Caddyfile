@@ -30,7 +30,7 @@
 		-Server
 	}
 
-	@backend path /api /api/* /auth /auth/*
+	@backend path /api /api/* /auth /auth/* /webhooks /webhooks/*
 	handle @backend {
 		reverse_proxy {$API_UPSTREAM:127.0.0.1:3100} {
 			# ride out the API's rolling updates instead of returning 502

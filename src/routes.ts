@@ -60,6 +60,8 @@ export function preloadRoute(path: string) {
   }
 }
 
+const heavyPages = new Set<unknown>([MessagesPage, AccountSettingsModal, SettingsPage]);
+
 let warmed = false;
 
 export function preloadRoutesWhenIdle() {
@@ -67,8 +69,10 @@ export function preloadRoutesWhenIdle() {
   warmed = true;
   const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
   if (connection?.saveData) return;
+  const coarse = window.matchMedia("(pointer: coarse)").matches;
   const run = () => {
-    for (const { page } of pages) void page.preload();
+    for (const { page } of pages)
+      if (!coarse || !heavyPages.has(page)) void page.preload();
   };
   const idle = (window as Window & { requestIdleCallback?: (cb: () => void, options?: { timeout: number }) => number }).requestIdleCallback;
   if (idle) idle.call(window, run, { timeout: 6000 });

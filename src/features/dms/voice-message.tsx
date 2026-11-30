@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Slider } from "@base-ui/react/slider";
 import { Mic, Pause, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { VoiceVolumeControl } from "@/components/voice-volume-control";
+import { useVoiceVolume } from "@/lib/voice-volume";
 import { dmApi } from "./dm-api";
 import { decryptFile } from "./dm-files";
 import type { MessageVoice } from "./message-payload";
@@ -63,6 +65,13 @@ export function VoiceMessage({ voice, conversationId, onActiveChange }: {
   const scrubbing = useRef(false);
   const loading = useRef<AbortController | null>(null);
 
+  const volume = useVoiceVolume();
+  useEffect(() => {
+    const player = audio.current;
+    if (!player) return;
+    player.volume = volume.level;
+    player.muted = volume.muted;
+  }, [volume, url]);
   useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
   useEffect(() => () => loading.current?.abort(), []);
   const active = playing || starting || state === "loading";
@@ -176,6 +185,7 @@ export function VoiceMessage({ voice, conversationId, onActiveChange }: {
         </p>
         {playError && <p role="alert" className="text-xs text-destructive">Couldn’t start playback. Press Play to try again.</p>}
       </div>
+      <VoiceVolumeControl className="-mr-1 size-8 pointer-coarse:size-9" />
       {url && (
         <audio
           ref={audio}
