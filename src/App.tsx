@@ -75,6 +75,7 @@ import {
   TopicPage,
   preloadRoutesWhenIdle,
   ImprintPage,
+  InvitePage,
   PrivacyPage,
   TermsPage,
   FeedExplainerPage,
@@ -375,6 +376,10 @@ function AppShell() {
                 path="/login"
                 element={<LoginRoute session={auth.session} />}
               />
+              <Route
+                path="/invite/:code"
+                element={<InviteRoute session={auth.session} />}
+              />
               <Route path="/messages/:conversationId?" element={<MessagesPage session={auth.session} sessionError={auth.error} />} />
               <Route path="/messages/devices" element={<MessagesPage session={auth.session} sessionError={auth.error} managingDevices />} />
               <Route
@@ -490,6 +495,10 @@ function LoginRoute({ session }: { session: Session | null }) {
   return session?.authenticated && !session.needsOnboarding ? (
     <Navigate to="/" replace />
   ) : null;
+}
+function InviteRoute({ session }: { session: Session | null }) {
+  const { code = "" } = useParams();
+  return <InvitePage key={code} code={code} session={session} />;
 }
 function TopicRoute({ session }: { session: Session | null }) {
   const { topic = "" } = useParams();

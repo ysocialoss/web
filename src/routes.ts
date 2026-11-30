@@ -80,6 +80,9 @@ export function preloadRoutesWhenIdle() {
 }
 
 export const ImprintPage = lazyRoute<Record<string, never>>(() => import("@/features/legal/imprint-page").then((m) => ({ default: m.ImprintPage })));
+export const InvitePage = lazyRoute<
+  ComponentProps<typeof import("@/features/invites/invite-page").InvitePage>
+>(() => import("@/features/invites/invite-page").then((m) => ({ default: m.InvitePage })));
 export const PrivacyPage = lazyRoute<Record<string, never>>(() => import("@/features/legal/privacy-page").then((m) => ({ default: m.PrivacyPage })));
 export const TermsPage = lazyRoute<Record<string, never>>(() => import("@/features/legal/terms-page").then((m) => ({ default: m.TermsPage })));
 export const FeedExplainerPage = lazyRoute<Record<string, never>>(() => import("@/features/legal/feed-page").then((m) => ({ default: m.FeedExplainerPage })));
