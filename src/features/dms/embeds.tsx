@@ -237,7 +237,7 @@ export function LinkCard({ href }: { href: string }) {
   if (preview === undefined) {
     return (
       <div ref={ref} className="w-full max-w-md overflow-hidden rounded-xl border bg-card" aria-busy="true">
-        <Skeleton className="h-40 w-full rounded-none" />
+        <Skeleton className="aspect-[1200/630] w-full rounded-none" />
         <div className="space-y-2 px-3.5 py-3"><Skeleton className="h-3 w-24" /><Skeleton className="h-4 w-4/5" /></div>
       </div>
     );
@@ -259,7 +259,7 @@ export function LinkCard({ href }: { href: string }) {
         href={preview.href}
         className="block overflow-hidden rounded-xl border bg-card text-sm text-card-foreground outline-none transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
       >
-        {image && <img src={image} alt="" loading="lazy" decoding="async" onError={() => setImageFailed(true)} className="aspect-[1.91/1] w-full bg-muted object-cover" />}
+        {image && <img src={image} alt="" loading="lazy" decoding="async" onError={() => setImageFailed(true)} className="aspect-[1200/630] w-full bg-muted object-cover" />}
         <span className="block space-y-1 px-3.5 py-3">
           <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
             {icon ? <img src={icon} alt="" width={14} height={14} className="size-3.5 rounded-sm" /> : <Globe aria-hidden="true" className="size-3.5" />}
