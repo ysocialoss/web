@@ -352,6 +352,38 @@ const profileCardSchema = z.object({
 });
 export type ProfileCard = z.infer<typeof profileCardSchema>;
 export type Post = z.infer<typeof postSchema>;
+const postDraftSchema = z.object({
+  id: z.uuid(),
+  content: z.string(),
+  gif: z.nullable(
+    z.object({
+      url: z.string(),
+      previewUrl: z.string(),
+      title: z.string(),
+      width: z.optional(z.number()),
+      height: z.optional(z.number()),
+      token: z.string(),
+    }),
+  ),
+  poll: z.nullable(
+    z.object({
+      title: z.string(),
+      options: z.array(z.string()),
+      anonymous: z.boolean(),
+    }),
+  ),
+  imageIds: z.array(z.uuid()),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  expiresAt: z.string(),
+});
+export type PostDraft = z.infer<typeof postDraftSchema>;
+export type PostDraftInput = {
+  content: string;
+  gif: Omit<NonNullable<PostDraft["gif"]>, "token"> | null;
+  poll: NonNullable<PostDraft["poll"]> | null;
+  imageIds: string[];
+};
 export type GifSearchItem = Awaited<
   ReturnType<typeof api.searchGifs>
 >["items"][number];
@@ -588,6 +620,10 @@ const traceCodes: Record<string, number> = {
   invalid_post_image_selection: 5024,
   post_image_not_found: 5025,
   post_image_upload_forbidden: 5026,
+  post_draft_limit: 5027,
+  invalid_draft: 5028,
+  invalid_draft_attachment: 5029,
+  draft_not_found: 5030,
   feed_anchor_not_found: 5031,
   // gif
   invalid_gif_selection: 6001,
@@ -741,6 +777,12 @@ function friendlyMessage(error: unknown) {
       return "You have too many unsent images. Remove some or publish your draft.";
     if (error.message === "invalid_post_image_selection")
       return "An image attachment expired or was removed. Choose the images again.";
+    if (error.message === "post_draft_limit")
+      return "You have too many drafts. Delete some to save another.";
+    if (error.message === "invalid_draft_attachment")
+      return "An image in this draft expired or was removed. Choose the images again.";
+    if (error.message === "draft_not_found")
+      return "This draft no longer exists.";
     if (error.status === 413 && error.endpoint?.includes("/api/post-images"))
       return "Images can be up to 8 MB each.";
     if (error.message === "voice_too_long") return "Voice messages can be at most 2 minutes long.";
@@ -1258,6 +1300,18 @@ export const api = {
       signal,
     );
   },
+  postDrafts: (signal?: AbortSignal) =>
+    request("/api/drafts", z.object({ drafts: z.array(postDraftSchema) }), "GET", undefined, signal),
+  savePostDraft: (input: PostDraftInput, id?: string) =>
+    request(
+      id ? `/api/drafts/${encodeURIComponent(id)}` : "/api/drafts",
+      postDraftSchema,
+      id ? "PUT" : "POST",
+      input,
+      AbortSignal.timeout(15_000),
+    ),
+  deletePostDraft: (id: string) =>
+    request(`/api/drafts/${encodeURIComponent(id)}`, z.undefined(), "DELETE", undefined, AbortSignal.timeout(10_000)),
   feedPreferences: (signal?: AbortSignal) =>
     request("/api/feed/preferences", feedPreferencesSchema, "GET", undefined, signal),
   setFeedPreferences: (personalize: boolean) =>
