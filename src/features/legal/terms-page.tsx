@@ -96,7 +96,7 @@ export function TermsPage() {
           <h2>3. Registration</h2>
           <p><strong>3.1 Minimum age.</strong> You must be at least 16 years old. You confirm this when you sign up.</p>
           <p><strong>3.2 Pseudonyms.</strong> You do not have to use your real name. You may choose your handle and display name freely as long as they do not break section 5.</p>
-          <p><strong>3.3 Approval.</strong> New accounts are approved manually from a waitlist. The waitlist exists to prevent abuse and to support healthy growth of ysocial during its beta phase. There is no entitlement to approval.</p>
+          <p><strong>3.3 Approval.</strong> New accounts are approved manually from a waitlist. The waitlist exists to prevent abuse and to support healthy growth of ysocial during its beta phase. There is no entitlement to approval. Members can invite others with a personal invite link; an account that signs up through such a link is approved right away. Invites are limited in number, expire after 30 days and may be revoked.</p>
           <p><strong>3.4 Security.</strong> Keep your login safe. One account per person; additional accounts for clearly recognisable purposes (for example a project) are fine.</p>
 
           <h2>4. Your content</h2>
