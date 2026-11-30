@@ -14,6 +14,7 @@ export type VoicePlayback = {
   track: VoiceTrack | null;
   playing: boolean;
   starting: boolean;
+  finished: boolean;
   position: number;
   duration: number;
   error: string;
@@ -24,6 +25,7 @@ const idle: VoicePlayback = {
   track: null,
   playing: false,
   starting: false,
+  finished: false,
   position: 0,
   duration: 0,
   error: "",
@@ -72,7 +74,7 @@ function audio() {
   subscribeVoiceVolume(() => applyVolume(player));
   player.addEventListener("playing", () => {
     listeningSince ??= performance.now();
-    commit({ playing: true, starting: false, error: "" });
+    commit({ playing: true, starting: false, finished: false, error: "" });
   });
   player.addEventListener("pause", () => {
     endListening();
@@ -84,7 +86,7 @@ function audio() {
   });
   player.addEventListener("ended", () => {
     endListening();
-    commit({ playing: false, starting: false, position: 0 });
+    commit({ playing: false, starting: false, finished: true, position: 0 });
   });
   player.addEventListener("seeked", () =>
     commit({ position: player.currentTime }),
