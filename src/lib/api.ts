@@ -374,6 +374,7 @@ const notificationSchema = z.object({
   conversationId: z.nullish(z.uuid()),
   preview: z.nullable(z.string()),
   chatPreview: z.optional(z.boolean()),
+  onReply: z.optional(z.boolean()),
   imageIds: z._default(z.array(z.string()), []),
   createdAt: z.string(),
   readAt: z.nullable(z.string()),

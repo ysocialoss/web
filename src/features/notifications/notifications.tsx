@@ -32,21 +32,27 @@ import { postImageUrl, type SocialNotification } from "@/lib/api";
 import { usePageTitle } from "@/hooks/use-page-title";
 import { useLoadMore } from "@/hooks/use-load-more";
 
-const kinds = {
+const kinds: Record<
+  SocialNotification["kind"],
+  { icon: typeof Heart; text: string; replyText?: string; color: string }
+> = {
   like: {
     icon: Heart,
     text: "liked your post",
+    replyText: "liked your reply",
     color: "bg-rose-100 text-rose-600 dark:bg-rose-950 dark:text-rose-400",
   },
   repost: {
     icon: Repeat2,
     text: "reposted your post",
+    replyText: "reposted your reply",
     color:
       "bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400",
   },
   friends_repost: {
     icon: Repeat2,
     text: "reposted your post to friends",
+    replyText: "reposted your reply to friends",
     color:
       "bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400",
   },
@@ -275,7 +281,7 @@ function NotificationsContent({
                       className="outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
                     >
                       <span className="sr-only">{actorName} </span>
-                      {kind.text}
+                      {item.onReply && kind.replyText ? kind.replyText : kind.text}
                       {!item.readAt && <span className="sr-only"> Unread</span>}
                     </Link>
                   </p>
