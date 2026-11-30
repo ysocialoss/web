@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -155,10 +154,6 @@ export function DraftsMenu({
       <DialogContent className="sm:h-[calc(100dvh-4rem)] sm:max-h-[56rem] sm:max-w-3xl sm:grid-rows-[auto_auto_minmax(0,1fr)] max-sm:min-h-[75dvh]">
         <DialogHeader className="pr-10">
           <DialogTitle className="text-lg">Drafts</DialogTitle>
-          <DialogDescription>
-            {drafts.length === 1 ? "1 saved draft" : `${drafts.length} saved drafts`}. Pick one to
-            continue editing. Drafts are kept for a year after you last save them.
-          </DialogDescription>
         </DialogHeader>
         {drafts.length > 4 ? (
           <label className="relative block">
