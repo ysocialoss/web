@@ -13,7 +13,8 @@ import {
   type ReactNode,
 } from "react";
 import {
-  BrowserRouter,
+  createBrowserRouter,
+  RouterProvider,
   Link,
   matchPath,
   Navigate,
@@ -82,18 +83,22 @@ import {
 } from "@/routes";
 import { AppUpdatePrompt } from "@/features/updates/app-update";
 
-export function App() {
+function AppRoot() {
   return (
-    <BrowserRouter>
-      <TooltipProvider delay={250}>
-        <Toaster>
-          <StagingNotice />
-          <AppUpdatePrompt />
-          <AppShell />
-        </Toaster>
-      </TooltipProvider>
-    </BrowserRouter>
+    <TooltipProvider delay={250}>
+      <Toaster>
+        <StagingNotice />
+        <AppUpdatePrompt />
+        <AppShell />
+      </Toaster>
+    </TooltipProvider>
   );
+}
+
+const router = createBrowserRouter([{ path: "*", element: <AppRoot /> }]);
+
+export function App() {
+  return <RouterProvider router={router} />;
 }
 
 function AppShell() {
