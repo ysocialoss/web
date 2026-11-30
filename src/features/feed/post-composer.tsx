@@ -488,8 +488,17 @@ function AuthenticatedPostComposer({
             <div className="flex w-full flex-wrap gap-2 pt-2">
               {images.cards.map((image, index) => (
                 <div key={image.previewUrl} className="relative size-20 overflow-hidden rounded-xl bg-background">
-                  <img src={image.previewUrl} alt={`Attached image ${index + 1}`}
-                    className="size-full object-cover" />
+                  {image.status === "ready" ? (
+                    <button type="button" aria-label={`Edit image ${index + 1}`}
+                      className="size-full cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      onClick={() => void images.edit(image)}>
+                      <img src={image.previewUrl} alt={`Attached image ${index + 1}`}
+                        className="size-full object-cover" />
+                    </button>
+                  ) : (
+                    <img src={image.previewUrl} alt={`Attached image ${index + 1}`}
+                      className="size-full object-cover" />
+                  )}
                   {image.status === "checking" ? (
                     <div className="absolute inset-0 grid place-items-center bg-black/40 text-white">
                       <Spinner className="size-5 motion-reduce:animate-none" aria-label={`Checking image ${index + 1}`} />
@@ -505,7 +514,7 @@ function AuthenticatedPostComposer({
               ))}
             </div>
           )}
-          <ImageCropDialog file={images.reviewing} onCancel={images.skipReview} onConfirm={images.confirmReview} />
+          <ImageCropDialog file={images.editing} allowOriginal={false} confirmLabel="Save" onCancel={images.cancelEdit} onConfirm={(file) => void images.confirmEdit(file)} />
           {images.error && <p role="alert" className="w-full break-words text-sm text-destructive">{images.error}</p>}
           <div
             className="relative min-h-9 min-w-0 flex-1 basis-[calc(100%-0.5rem)] transition-[height] duration-200 ease-out"
