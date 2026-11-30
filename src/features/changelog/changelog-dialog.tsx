@@ -166,7 +166,7 @@ function ReleaseGroup({ label, note, date, entries }: { label?: string; note?: s
   return (
     <section className="flex flex-col gap-6 rounded-2xl border border-border bg-card p-5 sm:p-6">
       {(label || note || date) && (
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <div className="-mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <p className="text-base font-medium">
             {label}
             {note && <span className="ml-2 text-sm font-normal text-muted-foreground">{note}</span>}
