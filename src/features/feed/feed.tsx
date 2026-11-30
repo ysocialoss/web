@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { Link } from "react-router";
+import { cn } from "@/lib/utils";
 import { Ellipsis, RotateCcw } from "lucide-react";
 import {
   ComposerSkeleton,
@@ -116,9 +117,10 @@ export function Feed({
             <div
               key={post.id}
               data-feed-post={post.id}
-              className={
-                feed.enteringIds.has(post.id) ? "live-enter" : undefined
-              }
+              className={cn(
+                "max-md:[contain-intrinsic-size:auto_9rem] max-md:[content-visibility:auto]",
+                feed.enteringIds.has(post.id) && "live-enter",
+              )}
             >
               <FeedTrackingContext.Provider value={{ surface, position }}>
                 <FeedItem post={post} feed={feed} />

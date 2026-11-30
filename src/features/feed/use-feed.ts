@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  startTransition,
   useEffectEvent,
   useRef,
   useState,
@@ -134,39 +135,45 @@ export function useFeed(
         // The page is authoritative for the posts it holds, including their order:
         // a repost can lift an older post back to the top.
         const pageIds = new Set(page.posts.map((post) => post.id));
-        setRepostedBy((current) =>
-          revalidate || cursor
-            ? {
-                ...Object.fromEntries(
-                  Object.entries(current).filter(([id]) => !pageIds.has(id)),
-                ),
-                ...page.repostedBy,
-              }
-            : page.repostedBy,
-        );
-        setFeedPosts((current) =>
-          revalidate
-            ? [
-                ...page.posts,
-                ...current.filter((existing) => !pageIds.has(existing.id)),
-              ]
-            : cursor
-              ? [
-                  ...current,
-                  ...page.posts.filter(
-                    (post) =>
-                      !current.some((existing) => existing.id === post.id),
+        const defer = cursor && !revalidate ? startTransition : (update: () => void) => update();
+        defer(() => {
+          setRepostedBy((current) =>
+            revalidate || cursor
+              ? {
+                  ...Object.fromEntries(
+                    Object.entries(current).filter(([id]) => !pageIds.has(id)),
                   ),
+                  ...page.repostedBy,
+                }
+              : page.repostedBy,
+          );
+          setFeedPosts((current) =>
+            revalidate
+              ? [
+                  ...page.posts,
+                  ...current.filter((existing) => !pageIds.has(existing.id)),
                 ]
-              : page.posts,
-        );
+              : cursor
+                ? [
+                    ...current,
+                    ...page.posts.filter(
+                      (post) =>
+                        !current.some((existing) => existing.id === post.id),
+                    ),
+                  ]
+                : page.posts,
+          );
+          if (!revalidate) setNextCursor(page.nextCursor);
+          setError("");
+        });
         acknowledgePosts(page.posts);
-        if (!revalidate) setNextCursor(page.nextCursor);
-        setError("");
       } catch (error) {
         if (!signal?.aborted) setError(errorMessage(error));
       } finally {
-        if (!signal?.aborted) setLoading(false);
+        if (!signal?.aborted)
+          (cursor && !revalidate ? startTransition : (update: () => void) => update())(
+            () => setLoading(false),
+          );
       }
     },
     [parentId, viewerId, topic, search, following],

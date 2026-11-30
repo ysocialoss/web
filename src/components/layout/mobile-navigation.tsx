@@ -20,6 +20,7 @@ import { HiddenNavigation } from "./hidden-navigation";
 import { useShowHiddenNavigation } from "@/lib/show-hidden-navigation";
 
 const COMPACT_AFTER = 64;
+const MOBILE_BLUR_LEVELS = [1, 4, 12, 28];
 const DIRECTION_STEP = 10;
 const NAV_COLLAPSE_TRANSITION = "duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none";
 
@@ -77,7 +78,7 @@ export function MobileHeader({
   const headerHeight = "calc(env(safe-area-inset-top) + 4rem)";
   return (
     <>
-      <ProgressiveBlur height={headerHeight} className="z-20 md:hidden" />
+      <ProgressiveBlur height={headerHeight} blurLevels={MOBILE_BLUR_LEVELS} className="z-20 md:hidden" />
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 z-20 bg-linear-to-b from-background/60 to-transparent md:hidden"
@@ -163,6 +164,7 @@ export function MobileNavigation({ auth }: { auth: AuthState }) {
         <ProgressiveBlur
           edge="bottom"
           height="calc(4rem + max(1rem, env(safe-area-inset-bottom)))"
+          blurLevels={MOBILE_BLUR_LEVELS}
           enabled={!compact}
           className={cn("z-20 transition-[backdrop-filter,-webkit-backdrop-filter] md:hidden", NAV_COLLAPSE_TRANSITION)}
         />
@@ -202,7 +204,7 @@ export function MobileNavigation({ auth }: { auth: AuthState }) {
                 shownKind === "reply" ? "Write a reply" : "Write a new post"
               }
               onClick={newPost?.open}
-              className="relative flex size-14 items-center justify-center rounded-full bg-primary/88 text-primary-foreground shadow-[0_4px_16px_-6px_rgb(0_0_0/0.3)] ring-1 ring-white/15 backdrop-blur-2xl backdrop-saturate-200 outline-none transition-transform duration-200 active:scale-95 focus-visible:ring-2 focus-visible:ring-white/90"
+              className="relative flex size-14 items-center justify-center rounded-full bg-primary/88 text-primary-foreground shadow-[0_4px_16px_-6px_rgb(0_0_0/0.3)] ring-1 ring-white/15 backdrop-blur-xl backdrop-saturate-200 outline-none transition-transform duration-200 active:scale-95 focus-visible:ring-2 focus-visible:ring-white/90"
             >
               {(["post", "reply"] as const).map((icon) => {
                 const Icon = icon === "reply" ? MessageCircle : Plus;

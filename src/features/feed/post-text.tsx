@@ -6,6 +6,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { flushSync } from "react-dom";
 import { Link2 } from "lucide-react";
 import { Link } from "react-router";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -75,13 +76,13 @@ export function PostText({
   useLayoutEffect(() => {
     const caption = captionRef.current;
     if (!collapsible || !caption) return;
-    const measure = () => {
+    const observer = new ResizeObserver(() => {
       const lineHeight = Number.parseFloat(getComputedStyle(caption).lineHeight);
       const height = Math.ceil(caption.getBoundingClientRect().height);
-      setOverflowHeight(height > lineHeight * previewLines + 1 ? height : 0);
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
+      flushSync(() =>
+        setOverflowHeight(height > lineHeight * previewLines + 1 ? height : 0),
+      );
+    });
     observer.observe(caption);
     return () => observer.disconnect();
   }, [captionRef, collapsible]);

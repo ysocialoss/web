@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, type RefObject } from "react";
 
 const STORAGE_PREFIX = "ysocial:following-position:";
 const TOP_TOLERANCE = 8;
-const SAVE_DELAY_MS = 120;
+const SAVE_DELAY_MS = 200;
 const ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export type FollowingPosition = { id: string; offset: number; head: string | null };
@@ -67,20 +67,28 @@ export function useFollowingPositionSaver(
         return;
       }
       const top = scroller.getBoundingClientRect().top;
-      for (const element of scroller.querySelectorAll<HTMLElement>("[data-feed-post]")) {
-        const rect = element.getBoundingClientRect();
-        if (rect.bottom > top + 1 && element.dataset.feedPost) {
-          writeFollowingPosition(viewerId, {
-            id: element.dataset.feedPost,
-            offset: Math.round(rect.top - top),
-            head: head.current(),
-          });
-          return;
-        }
+      const posts = scroller.querySelectorAll<HTMLElement>("[data-feed-post]");
+      let low = 0;
+      let high = posts.length - 1;
+      let found = -1;
+      while (low <= high) {
+        const middle = (low + high) >> 1;
+        if (posts[middle].getBoundingClientRect().bottom > top + 1) {
+          found = middle;
+          high = middle - 1;
+        } else low = middle + 1;
       }
+      const element = posts[found];
+      if (element?.dataset.feedPost)
+        writeFollowingPosition(viewerId, {
+          id: element.dataset.feedPost,
+          offset: Math.round(element.getBoundingClientRect().top - top),
+          head: head.current(),
+        });
     };
     const onScroll = () => {
-      timer ??= window.setTimeout(save, SAVE_DELAY_MS);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(save, SAVE_DELAY_MS);
     };
     scroller.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("pagehide", save);
