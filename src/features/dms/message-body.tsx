@@ -1,8 +1,10 @@
-import { Fragment, memo, useState, type ReactNode } from "react";
+import { memo, useState, type ReactNode } from "react";
 import { Globe } from "lucide-react";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
 import { ExternalLink } from "@/components/ui/external-link";
+import { renderMarkdown, type MarkdownLeaf } from "@/components/markdown-content";
+import { OBJECT, parseMarkdown } from "@/lib/markdown";
 import { messageLinks, type MessageEmbed } from "./message-links";
 import { LinkCard, PostCard, ProfileCard } from "./embeds";
 
@@ -20,16 +22,29 @@ export const MessageBody = memo(function MessageBody({ text }: { text: string })
   const onlyCard =
     (embeds[0]?.kind === "post" || embeds[0]?.kind === "profile") &&
     parts.filter((part) => part.kind !== "text" || part.text.trim()).length === 1;
+  const content = (() => {
+    const links = parts.filter((part) => part.kind !== "text");
+    const blocks = parseMarkdown(parts.map((part) => (part.kind === "text" ? part.text : OBJECT)).join(""));
+    let used = 0;
+    let keys = 0;
+    const leaf: MarkdownLeaf = (value, plain) =>
+      value.split(OBJECT).flatMap((piece, position) => {
+        const out: ReactNode[] = [];
+        const link = position > 0 ? links[used++] : undefined;
+        if (link) {
+          const url = new URL(link.href);
+          out.push(plain || url.username || url.password
+            ? link.text
+            : <MessageLink key={`l${keys++}`} href={link.href} className={visibleLink}><bdi>{link.text}</bdi></MessageLink>);
+        }
+        if (piece) out.push(piece);
+        return out;
+      });
+    return renderMarkdown(blocks, leaf);
+  })();
   return (
     <div className="min-w-0">
-      {!onlyCard && <p dir="auto" className="text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap">
-        {parts.map((part, index) => {
-          if (part.kind === "text") return <Fragment key={index}>{part.text}</Fragment>;
-          const url = new URL(part.href);
-          if (url.username || url.password) return <Fragment key={index}>{part.text}</Fragment>;
-          return <MessageLink key={index} href={part.href} className={visibleLink}><bdi>{part.text}</bdi></MessageLink>;
-        })}
-      </p>}
+      {!onlyCard && <p dir="auto" className="text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap">{content}</p>}
       {embeds.length > 0 && (
         <div className="mt-2 max-w-md space-y-2">
           {embeds.map((embed) => embed.kind === "post" ? <PostCard key={embed.href} postId={embed.link.postId} href={embed.href} />
