@@ -122,6 +122,8 @@ export function NewPostDialog({
           autoFocus
           placeholder={kind === "reply" ? "Write a reply…" : undefined}
           inspire={kind !== "reply"}
+          drafts={kind !== "reply"}
+          onDraftSaved={() => setOpen(false)}
           onSubmitted={() => {
             setOpen(false);
             if (kind === "post") scrollFeedToTop(anchor.current);

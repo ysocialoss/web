@@ -97,7 +97,7 @@ export function Feed({
           {feed.sessionLoading ? (
             <ComposerSkeleton />
           ) : (
-            <PostComposer feed={feed} inspire />
+            <PostComposer feed={feed} inspire drafts />
           )}
         </div>
       )}

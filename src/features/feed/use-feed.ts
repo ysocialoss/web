@@ -353,6 +353,7 @@ export function useFeed(
     poll?: PollDraft,
     voice?: VoiceDraft,
     imageIds: string[] = [],
+    onSaved?: () => void,
   ) {
     const content = text.trim();
     if (
@@ -373,7 +374,10 @@ export function useFeed(
       imageIds,
       author: session.user,
       parentId: parentId ?? null,
-      onConfirmed: onPublished,
+      onConfirmed: () => {
+        onPublished?.();
+        onSaved?.();
+      },
     });
     setDraft("");
     return sending;
