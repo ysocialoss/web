@@ -97,18 +97,18 @@ export function InvitePage({ code, session }: { code: string; session: Session |
               Finish creating your profile. Sign in again with this link to apply the invite.
             </p>
             <a href={`/auth/login?invite=${encodeURIComponent(code)}`} className={buttonVariants()}>
-              Continue with CNS
+              Accept invite
             </a>
           </>
         ) : (
           <>
             <p className="text-sm text-muted-foreground">
-              Create your account and skip the waitlist. By signing up you confirm that you are at least 16 and accept
+              To accept your invite you need to create an account. By signing up you confirm that you are at least 16 and accept
               the <a href="/legal/terms" className="underline underline-offset-4">Terms</a>. See the{" "}
               <a href="/legal/privacy" className="underline underline-offset-4">privacy policy</a>.
             </p>
             <a href={`/auth/login?invite=${encodeURIComponent(code)}`} className={buttonVariants()}>
-              Join with CNS
+              Accept invite
             </a>
           </>
         )}

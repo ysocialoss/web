@@ -367,6 +367,7 @@ const inviteSchema = z.object({
   createdAt: z.string(),
   expiresAt: z.string(),
   redeemedAt: z.nullable(z.string()),
+  status: z._default(z.enum(["open", "redeemed", "expired", "revoked"]), "open"),
   redeemedBy: z.nullable(z.object({ handle: z.string(), displayName: z.string() })),
 });
 const invitesSchema = z.object({

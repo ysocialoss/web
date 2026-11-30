@@ -38,13 +38,14 @@ test("settings list invites, create a link and revoke one", async ({ page }) => 
   await base(page, approved);
   const iso = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
   let invites = [
-    { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", code, createdAt: iso(-1), expiresAt: iso(29), redeemedAt: null, redeemedBy: null },
+    { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", code, createdAt: iso(-1), expiresAt: iso(29), redeemedAt: null, status: "open", redeemedBy: null },
     {
       id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
       code: "ZyXwVuTsRqPoNmLkJiHgFe",
       createdAt: iso(-5),
       expiresAt: iso(25),
       redeemedAt: iso(-2),
+      status: "redeemed",
       redeemedBy: { handle: "newfriend", displayName: "New friend" },
     },
   ];
@@ -63,6 +64,7 @@ test("settings list invites, create a link and revoke one", async ({ page }) => 
         createdAt: iso(0),
         expiresAt: iso(30),
         redeemedAt: null,
+        status: "open",
         redeemedBy: null,
       };
       invites = [created, ...invites];
@@ -73,7 +75,7 @@ test("settings list invites, create a link and revoke one", async ({ page }) => 
   let revoked = "";
   await page.route("**/api/invites/*", (route) => {
     revoked = route.request().url().split("/").pop() ?? "";
-    invites = invites.filter((invite) => invite.id !== revoked);
+    invites = invites.map((invite) => invite.id === revoked ? { ...invite, status: "revoked" } : invite);
     return route.fulfill({ status: 204, body: "" });
   });
 
@@ -91,7 +93,10 @@ test("settings list invites, create a link and revoke one", async ({ page }) => 
   await expect(dialog.getByRole("button", { name: "Create link" })).toBeDisabled();
 
   await dialog.getByRole("button", { name: "Revoke invite" }).first().click();
-  await expect(dialog.getByText("1 invite left")).toBeVisible();
+  await expect(dialog.getByText("Revoked")).toBeVisible();
+  await expect(dialog.getByText("0 invites left")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Create link" })).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "Copy invite link" })).toHaveCount(1);
   expect(revoked).toBe("cccccccc-cccc-4ccc-8ccc-cccccccccccc");
 });
 
@@ -102,7 +107,7 @@ test("an invite link leads signed-out visitors to sign up with the code", async 
   );
   await page.goto(`/invite/${code}`);
   await expect(page.getByRole("heading", { name: "Viewer Vic invited you to ysocial" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Join with CNS" })).toHaveAttribute(
+  await expect(page.getByRole("link", { name: "Accept invite" })).toHaveAttribute(
     "href",
     `/auth/login?invite=${code}`,
   );
@@ -116,7 +121,7 @@ test("an expired invite link explains what to do", async ({ page }) => {
   );
   await page.goto(`/invite/${code}`);
   await expect(page.getByRole("heading", { name: "This invite is not valid" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Join with CNS" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Accept invite" })).toHaveCount(0);
   await page.screenshot({ path: "/tmp/ysocial-review/08-invites/landing-invalid.png" });
 });
 
