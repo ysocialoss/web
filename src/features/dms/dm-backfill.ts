@@ -3,7 +3,6 @@ import { rewrapEnvelope, type DeviceKeys, type LocalDevice } from "./dm-crypto";
 
 const chunk = 16;
 
-/** Shares older messages this device can read with another verified device of the same account. */
 export async function backfillDevice(
   actor: LocalDevice,
   target: DeviceKeys,
