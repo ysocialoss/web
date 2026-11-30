@@ -19,6 +19,7 @@ const storageKeys = [
 
 const retention = [
   { de: "Konto, Profil, Beiträge, Medien", en: "Account, profile, posts, media", value: { de: "Bis zur Löschung durch dich; danach sofort, aus Backups nach spätestens 30 Tagen", en: "Until you delete them; then immediately, from backups within 30 days" } },
+  { de: "Entwürfe (Text, GIF, Umfrage, Bilder)", en: "Drafts (text, GIF, poll, images)", value: { de: "12 Monate nach der letzten Speicherung, oder bis du sie löschst", en: "12 months after you last saved them, or until you delete them" } },
   { de: "Feed-Nutzungsdaten (Ansichten, Verweildauer)", en: "Feed usage data (views, dwell time)", value: { de: "180 Tage", en: "180 days" } },
   { de: "Feed-Interaktionsdaten (Likes, Follows usw. als Signal)", en: "Feed interaction signals (likes, follows etc.)", value: { de: "12 Monate", en: "12 months" } },
   { de: "Meldungen und ihre Momentaufnahmen", en: "Reports and their snapshots", value: { de: "6 Monate nach Abschluss, bei Weitergabe an Behörden 12 Monate", en: "6 months after closing, 12 months if passed to authorities" } },
