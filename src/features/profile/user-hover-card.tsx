@@ -11,6 +11,7 @@ import { TwitchLive } from "./twitch-live";
 import { BannerImage } from "./banner-image";
 import { patchProfileCard, useProfileCard } from "./profile-card-cache";
 import { DisplayName } from "@/components/display-name";
+import { BadgeTray, buildDisplayBadges } from "./profile-badges";
 
 const counts = new Intl.NumberFormat("en", countFormat);
 
@@ -52,6 +53,7 @@ function UserCardSkeleton() {
 function UserCardBody({ card }: { card: ProfileCard }) {
   const { profile } = card;
   const cosmetics = useCosmetics(profile.id, profile.cosmetics);
+  const displayBadges = buildDisplayBadges(profile.badges, cosmetics.badgeYears, profile.github?.contributionCount ?? 0);
   const [relation, setRelation] = useState({
     following: card.isFollowing,
     followers: profile.followerCount,
@@ -168,10 +170,15 @@ function UserCardBody({ card }: { card: ProfileCard }) {
             )}
           </div>
         </div>
-        {profile.pronouns && (
-          <p className="mt-1 wrap-anywhere text-sm text-muted-foreground">
-            <bdi>{profile.pronouns}</bdi>
-          </p>
+        {(profile.pronouns || displayBadges.length > 0) && (
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1.5">
+            {profile.pronouns && (
+              <p className="wrap-anywhere text-sm text-muted-foreground">
+                <bdi>{profile.pronouns}</bdi>
+              </p>
+            )}
+            <BadgeTray badges={displayBadges} max={4} overflow="inline" />
+          </div>
         )}
         {bio && (
           <p className="mt-2.5 line-clamp-3 text-sm leading-snug break-words whitespace-pre-line">

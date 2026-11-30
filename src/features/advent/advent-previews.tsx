@@ -1,15 +1,15 @@
 import { useEffect, useState } from "react";
-import { Gem } from "lucide-react";
 import { DisplayName } from "@/components/display-name";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { BannerImage } from "@/features/profile/banner-image";
+import { BadgeFace, buildDisplayBadges, type DisplayBadge } from "@/features/profile/profile-badges";
 import { api, type Session } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { BADGE_DAY, BannerFrame, ChristmasBadgeArt, FRAME_DAY, FRAME_SPACE, ProfileSnow } from "./cosmetics";
 
 export type Viewer = Extract<Session, { authenticated: true; needsOnboarding: false }>["user"];
 
-type OtherBadges = { badges: { id: string; icon: string; tooltip: string }[]; isOg: boolean };
+type OtherBadges = { badges: DisplayBadge[] };
 
 export function PreviewBanner({
   viewer,
@@ -36,7 +36,7 @@ function BadgePreview({ viewer }: { viewer: Viewer }) {
     const controller = new AbortController();
     api
       .profile(viewer.handle, controller.signal)
-      .then((result) => setOthers({ badges: result.profile.badges, isOg: result.profile.isOg }))
+      .then((result) => setOthers({ badges: buildDisplayBadges(result.profile.badges) }))
       .catch(() => {});
     return () => controller.abort();
   }, [viewer.handle]);
@@ -51,14 +51,8 @@ function BadgePreview({ viewer }: { viewer: Viewer }) {
               <span className="min-w-0 truncate text-base font-semibold">
                 <DisplayName user={viewer} />
               </span>
-              {others?.isOg && <Gem className="size-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />}
               {others?.badges.map((badge) => (
-                <span
-                  key={badge.id}
-                  aria-hidden="true"
-                  className="block size-4 shrink-0 bg-current mask-contain mask-center mask-no-repeat"
-                  style={{ maskImage: `url("/api/profiles/badge-icons/${badge.icon}")` }}
-                />
+                <BadgeFace key={badge.id} badge={badge} />
               ))}
             </div>
             <div className="relative grid size-9 shrink-0 place-items-center">

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   api,
   errorMessage,
@@ -15,8 +15,6 @@ import {
   SendHorizontal,
   ShieldCheck,
   Camera,
-  Gem,
-  GitPullRequest,
   Pen,
   UserCheck,
   UserPlus,
@@ -24,11 +22,6 @@ import {
   RotateCcw,
   ShieldAlert,
 } from "lucide-react";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 import { IconButton, IconLink } from "@/components/ui/icon-button";
 import { GithubMark } from "@/components/ui/github-mark";
 import { providerById } from "@/features/settings/connection-providers";
@@ -42,7 +35,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { TwitchLive } from "./twitch-live";
 import { BannerImage } from "./banner-image";
-import { BannerFrame, ChristmasBadgeArt, ProfileSnow, useCosmetics } from "@/features/advent/cosmetics";
+import { BannerFrame, ProfileSnow, useCosmetics } from "@/features/advent/cosmetics";
 import { BannerEditor } from "./banner-editor";
 import { EditProfileDialog, type ProfileEditTab } from "./profile-edit-dialog";
 import { ProfilePictureDialog, verifyAccount } from "./profile-picture-dialog";
@@ -50,6 +43,7 @@ import { peekProfile, profileCacheKey, storeProfile } from "./profile-cache";
 import { useSessionHint } from "@/features/auth/session-hint";
 import { DisplayName } from "@/components/display-name";
 import { PaintPicker } from "./paint-picker";
+import { BadgeTray, buildDisplayBadges } from "./profile-badges";
 import { PostCard } from "@/features/feed/post-card";
 import { useFeed } from "@/features/feed/use-feed";
 import { ShareButton } from "@/features/sharing/share-button";
@@ -68,29 +62,6 @@ import {
   projectRelationship,
   rememberProfile,
 } from "@/features/feed/optimistic-actions";
-
-function ProfileBadge({ label, tooltip, children }: {
-  label: string;
-  tooltip: string;
-  children: ReactNode;
-}) {
-  const [open, setOpen] = useState(false);
-
-  return (
-    <Tooltip open={open} onOpenChange={setOpen}>
-      <TooltipTrigger
-        type="button"
-        aria-label={label}
-        className="shrink-0 rounded p-1"
-        closeOnClick={false}
-        onClick={() => setOpen((current) => !current)}
-      >
-        {children}
-      </TooltipTrigger>
-      <TooltipContent role="tooltip">{tooltip}</TooltipContent>
-    </Tooltip>
-  );
-}
 
 function orderPinned(posts: Post[]) {
   return [
@@ -206,7 +177,7 @@ export function ProfilePage({
       : null;
   const github = profile?.profile.github;
   const contributionCount = github?.contributionCount ?? 0;
-  const formattedContributionCount = contributionCount.toLocaleString();
+  const displayBadges = buildDisplayBadges(loadedProfile?.profile.badges ?? [], cosmetics.badgeYears, contributionCount);
   const postCount =
     loadedProfile?.profile.postCount === undefined || !profile
       ? null
@@ -659,44 +630,19 @@ export function ProfilePage({
                   <DisplayName user={profile.profile} />
                 </h1>
                 <TwitchLive handle={profile.profile.handle} />
-                {profile.profile.isOg && (
-                  <ProfileBadge label="OG member" tooltip="Joined before the big migration">
-                    <Gem className="size-4 text-amber-600 dark:text-amber-400" aria-hidden="true" />
-                  </ProfileBadge>
-                )}
-                {profile.profile.badges.map((badge) => (
-                  <ProfileBadge key={badge.id} label={badge.tooltip} tooltip={badge.tooltip}>
-                    <span
-                      aria-hidden="true"
-                      className="block size-4 bg-current mask-contain mask-center mask-no-repeat"
-                      style={{ maskImage: `url("/api/profiles/badge-icons/${badge.icon}")` }}
-                    />
-                  </ProfileBadge>
-                ))}
-                {cosmetics.badgeYears.map((year) => (
-                  <ProfileBadge key={`christmas-${year}`} label={`Christmas ${year}`} tooltip={`Christmas ${year}`}>
-                    <ChristmasBadgeArt className="size-5" />
-                  </ProfileBadge>
-                ))}
-                {contributionCount > 0 && (
-                  <ProfileBadge
-                    label={`Contributor · ${formattedContributionCount}`}
-                    tooltip={`Contributor · ${formattedContributionCount} public ysocialoss ${contributionCount === 1 ? "contribution" : "contributions"}`}
-                  >
-                    <span className="flex items-center gap-1 text-xs font-medium text-teal-700 dark:text-teal-300">
-                      <GitPullRequest className="size-4" aria-hidden="true" />
-                      {formattedContributionCount}
-                    </span>
-                  </ProfileBadge>
-                )}
               </div>
               <p className="wrap-anywhere text-sm text-muted-foreground">
                 @{profile.profile.handle}
               </p>
-              {profile.profile.pronouns && (
-                <p className="wrap-anywhere text-sm text-muted-foreground">
-                  <bdi>{profile.profile.pronouns}</bdi>
-                </p>
+              {(profile.profile.pronouns || displayBadges.length > 0) && (
+                <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                  {profile.profile.pronouns && (
+                    <p className="wrap-anywhere text-sm text-muted-foreground">
+                      <bdi>{profile.profile.pronouns}</bdi>
+                    </p>
+                  )}
+                  <BadgeTray badges={displayBadges} />
+                </div>
               )}
             </div>
           </div>

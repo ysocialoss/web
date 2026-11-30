@@ -268,10 +268,19 @@ const linkedAccountSchema = z.object({
   displayOnProfile: z._default(z.boolean(), true),
 });
 export type ConnectionProviderName = z.infer<typeof connectionProviderSchema>;
+const profileBadgeSchema = z.object({
+  id: z.uuid(),
+  key: z.enum(["moderator", "developer", "og", "bug-hunter", "community-contributor", "event-winner", "custom"]),
+  label: z.string(),
+  icon: z.string().check(z.regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)),
+  tooltip: z.string(),
+  tone: z.enum(["green", "blue", "amber", "red", "pink", "violet", "teal", "gray"]),
+  rare: z.boolean(),
+});
+export type ProfileBadge = z.infer<typeof profileBadgeSchema>;
 const profileReplySchema = z.object({ post: postSchema, thread: z.array(postSchema) });
 const profileSchema = z.object({
   profile: z.extend(userSchema, {
-    isOg: z._default(z.boolean(), false),
     github: z._default(z.nullable(githubAccountSchema), null),
     connections: z._default(z.array(z.object({
       provider: connectionProviderSchema,
@@ -280,11 +289,7 @@ const profileSchema = z.object({
       profileUrl: z.url(),
     })), []),
     domains: z._default(z.array(z.string()), []),
-    badges: z._default(z.array(z.object({
-      id: z.uuid(),
-      icon: z.string().check(z.regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)),
-      tooltip: z.string(),
-    })), []),
+    badges: z._default(z.array(profileBadgeSchema), []),
     cosmetics: adventCosmeticsSchema,
     bio: z.string(),
     pronouns: z._default(z.string(), ""),
@@ -336,6 +341,8 @@ export type OwnedDomain = z.infer<typeof domainSchema>;
 const profileCardSchema = z.object({
   profile: z.extend(userSchema, {
     cosmetics: adventCosmeticsSchema,
+    badges: z._default(z.array(profileBadgeSchema), []),
+    github: z._default(z.nullable(z.object({ contributionCount: z.nullable(z.int().check(z.nonnegative())) })), null),
     bio: z.string(),
     pronouns: z._default(z.string(), ""),
     bannerUrl: z.nullable(z.string()),
