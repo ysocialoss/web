@@ -1,19 +1,18 @@
 import { expect, test } from "@playwright/test";
 
-const badge = (key: string, label: string, icon: string, tooltip: string, tone: string, rare = false) => ({
+const badge = (key: string, label: string, tooltip: string, rare = false, icon: string | null = null) => ({
   id: crypto.randomUUID(),
   key,
   label,
   icon,
   tooltip,
-  tone,
   rare,
 });
-const og = () => badge("og", "OG", "gem", "Joined before the big migration", "amber");
-const developer = () => badge("developer", "Developer", "terminal", "Developed this", "green", true);
+const og = () => badge("og", "OG", "Joined before the big migration");
+const developer = () => badge("developer", "Developer", "Developed this", true);
 
 test.beforeEach(async ({ page }) => {
-  const [ogMember, newMember, adminMember, manyBadges, developerMember] = [
+  const [ogMember, newMember, adminMember, manyBadges, developerMember, xmasMember] = [
     { id: "11111111-1111-4111-8111-111111111111", handle: "og_member", displayName: "OG Member", avatarUrl: null, pronouns: "they/them", badges: [og()] },
     {
       id: "22222222-2222-4222-8222-222222222222",
@@ -37,11 +36,11 @@ test.beforeEach(async ({ page }) => {
       badges: [
         og(),
         developer(),
-        badge("moderator", "Moderator", "shield-check", "Helps keep ysocial safe", "blue", true),
-        badge("bug-hunter", "Bug Hunter", "bug", "Helped find and report bugs", "red"),
-        badge("community-contributor", "Community Contributor", "heart-handshake", "Contributed to the community", "pink"),
-        badge("event-winner", "Event Winner", "trophy", "Won a community event", "violet"),
-        badge("custom", "Organized a group ride", "bike", "Organized a group ride", "gray"),
+        badge("moderator", "Moderator", "Helps keep ysocial safe", true),
+        badge("bug-hunter", "Bug Hunter", "Helped find and report bugs"),
+        badge("community-contributor", "Community Contributor", "Contributed to the community"),
+        badge("event-winner", "Event Winner", "Won a community event"),
+        badge("custom", "Organized a group ride", "Organized a group ride", false, "bike"),
       ],
     },
     {
@@ -52,8 +51,16 @@ test.beforeEach(async ({ page }) => {
       github: { login: "contributor-login", contributionCount: 23 },
       badges: [og(), developer()],
     },
+    {
+      id: "55555555-5555-4555-8555-555555555555",
+      handle: "xmas_member",
+      displayName: "Xmas Member",
+      avatarUrl: null,
+      badges: [og()],
+      cosmetics: [{ year: 2025, day: 7 }, { year: 2026, day: 7 }],
+    },
   ] as const;
-  const members = [ogMember, newMember, adminMember, manyBadges, developerMember];
+  const members = [ogMember, newMember, adminMember, manyBadges, developerMember, xmasMember];
   const serverNow = new Date().toISOString();
 
   await page.route("**/api/**", (route) => route.fulfill({ json: {} }));
@@ -120,9 +127,8 @@ test("profiles show badges next to the pronouns with tooltips", async ({ page })
   await expect(page.getByRole("heading", { name: "Dev User" })).toBeVisible();
   const developerBadge = tray.getByRole("button", { name: "Developer" });
   const contributorBadge = tray.getByRole("button", { name: "Contributor · 23" });
-  await expect(developerBadge.locator("[data-rare]")).toHaveCount(1);
-  await expect(developerBadge.locator("[data-badge-tone=green]")).toHaveCount(1);
-  await expect(ogBadge.locator("[data-rare]")).toHaveCount(0);
+  await expect(developerBadge.locator("img")).toHaveCount(1);
+  await expect(developerBadge.locator("span").first()).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(tray.getByRole("button")).toHaveText(["", "23", ""]);
   await expect(contributorBadge).toHaveText("23");
   await expect(tray.getByRole("button").nth(0)).toHaveAccessibleName("Developer");
@@ -184,4 +190,12 @@ test.describe("profile badges on touch screens", () => {
     await page.getByText(/^Joined /).tap();
     await expect(tooltip).toBeHidden();
   });
+});
+
+test("several Christmas years share one badge", async ({ page }) => {
+  await page.goto("/@xmas_member");
+  await expect(page.getByRole("heading", { name: "Xmas Member" })).toBeVisible();
+  const tray = page.getByRole("group", { name: "Badges" });
+  await expect(tray.getByRole("button")).toHaveCount(2);
+  await expect(tray.getByRole("button", { name: "Christmas 2025, 2026" })).toHaveCount(1);
 });

@@ -1,15 +1,5 @@
 import { useState, type ReactNode } from "react";
 import {
-  Bug,
-  Gem,
-  GitPullRequest,
-  HeartHandshake,
-  ShieldCheck,
-  Terminal,
-  Trophy,
-  type LucideIcon,
-} from "lucide-react";
-import {
   Popover,
   PopoverContent,
   PopoverHeader,
@@ -24,18 +14,10 @@ import {
 import { ChristmasBadgeArt } from "@/features/advent/cosmetics";
 import type { ProfileBadge } from "@/lib/api";
 import { cn } from "@/lib/utils";
-
-const icons: Partial<Record<ProfileBadge["key"], LucideIcon>> = {
-  moderator: ShieldCheck,
-  developer: Terminal,
-  og: Gem,
-  "bug-hunter": Bug,
-  "community-contributor": HeartHandshake,
-  "event-winner": Trophy,
-};
+import { badgeArt, contributorCountArt } from "./badge-art";
 
 type BadgeArt =
-  | { kind: "icon"; key: ProfileBadge["key"]; icon: string }
+  | { kind: "icon"; key: ProfileBadge["key"]; icon: string | null }
   | { kind: "christmas" }
   | { kind: "count"; count: string };
 
@@ -43,7 +25,6 @@ export type DisplayBadge = {
   id: string;
   label: string;
   description: string;
-  tone: ProfileBadge["tone"];
   rare: boolean;
   art: BadgeArt;
 };
@@ -58,7 +39,6 @@ export function buildDisplayBadges(
       id: badge.id,
       label: badge.label,
       description: badge.tooltip,
-      tone: badge.tone,
       rare: badge.rare,
       art: { kind: "icon", key: badge.key, icon: badge.icon },
     }),
@@ -71,22 +51,24 @@ export function buildDisplayBadges(
             id: "contributor",
             label: `Contributor · ${count}`,
             description: `${count} public ysocialoss ${contributions === 1 ? "contribution" : "contributions"}`,
-            tone: "teal",
             rare: true,
             art: { kind: "count", count },
           },
         ]
       : [];
-  const christmas = christmasYears.map(
-    (year): DisplayBadge => ({
-      id: `christmas-${year}`,
-      label: `Christmas ${year}`,
-      description: "",
-      tone: "green",
-      rare: false,
-      art: { kind: "christmas" },
-    }),
-  );
+  const years = [...christmasYears].sort((a, b) => a - b);
+  const christmas: DisplayBadge[] =
+    years.length > 0
+      ? [
+          {
+            id: "christmas",
+            label: `Christmas ${years.join(", ")}`,
+            description: "",
+            rare: false,
+            art: { kind: "christmas" },
+          },
+        ]
+      : [];
   return [
     ...assigned.filter((badge) => badge.rare),
     ...contributor,
@@ -97,21 +79,22 @@ export function buildDisplayBadges(
 
 function BadgeArtwork({ art, compact }: { art: BadgeArt; compact: boolean }) {
   if (art.kind === "christmas")
-    return <ChristmasBadgeArt className="size-[1.1rem]" />;
+    return <ChristmasBadgeArt className="size-5" />;
   if (art.kind === "count")
     return (
       <>
-        <GitPullRequest className="size-3.5" strokeWidth={2.25} aria-hidden="true" />
+        <img src={contributorCountArt} alt="" decoding="sync" draggable={false} className="size-5" />
         {!compact && art.count}
       </>
     );
-  const Icon = icons[art.key];
-  if (Icon) return <Icon className="size-3.5" strokeWidth={2.25} aria-hidden="true" />;
+  const src = badgeArt[art.key];
+  if (src)
+    return <img src={src} alt="" decoding="sync" draggable={false} className="size-5" />;
   return (
     <span
       aria-hidden="true"
-      className="block size-3.5 bg-current mask-contain mask-center mask-no-repeat"
-      style={{ maskImage: `url("/api/profiles/badge-icons/${art.icon}")` }}
+      className="block size-4 bg-current opacity-70 mask-contain mask-center mask-no-repeat"
+      style={art.icon ? { maskImage: `url("/api/profiles/badge-icons/${art.icon}")` } : undefined}
     />
   );
 }
@@ -128,11 +111,9 @@ export function BadgeFace({
   return (
     <span
       aria-hidden="true"
-      data-badge-tone={badge.tone}
-      data-rare={badge.rare || undefined}
       className={cn(
-        "badge-face inline-flex h-6 min-w-6 shrink-0 items-center justify-center gap-1 rounded-[30%] [corner-shape:squircle]",
-        badge.art.kind === "count" && !compact && "px-1.5 text-xs font-semibold tabular-nums",
+        "inline-flex h-6 min-w-6 shrink-0 items-center justify-center gap-0.5",
+        badge.art.kind === "count" && !compact && "pe-1 text-xs font-semibold tabular-nums text-foreground",
         className,
       )}
     >
@@ -150,7 +131,7 @@ function BadgeTile({ badge }: { badge: DisplayBadge }) {
         aria-label={badge.label}
         closeOnClick={false}
         onClick={() => setOpen((current) => !current)}
-        className="relative shrink-0 cursor-default rounded-[30%] outline-none [corner-shape:squircle] after:absolute after:-inset-1 after:content-[''] focus-visible:ring-2 focus-visible:ring-ring"
+        className="relative shrink-0 cursor-default rounded-lg outline-none transition-transform after:absolute after:-inset-1 after:content-[''] focus-visible:ring-2 focus-visible:ring-ring motion-safe:hover:scale-110"
       >
         <BadgeFace badge={badge} />
       </TooltipTrigger>
@@ -168,7 +149,7 @@ function BadgeTile({ badge }: { badge: DisplayBadge }) {
 }
 
 const moreClassName =
-  "relative inline-flex h-6 min-w-6 shrink-0 cursor-pointer items-center justify-center rounded-[30%] bg-foreground/8 px-1.5 text-xs font-semibold text-muted-foreground tabular-nums outline-none [corner-shape:squircle] after:absolute after:-inset-1 after:content-[''] hover:bg-foreground/14 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring";
+  "relative inline-flex h-6 min-w-6 shrink-0 cursor-pointer items-center justify-center rounded-lg px-1.5 text-xs font-semibold text-muted-foreground tabular-nums outline-none [corner-shape:squircle] after:absolute after:-inset-1 after:content-[''] hover:bg-foreground/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring";
 
 function BadgeList({ badges }: { badges: DisplayBadge[] }): ReactNode {
   return (
@@ -209,7 +190,7 @@ export function BadgeTray({
       role="group"
       aria-label="Badges"
       className={cn(
-        "inline-flex flex-wrap items-center gap-1 rounded-[0.8rem] bg-muted/60 p-[3px] ring-1 ring-inset ring-foreground/10 [corner-shape:squircle]",
+        "inline-flex flex-wrap items-center gap-0.5 rounded-[0.8rem] bg-muted/60 p-[3px] ring-1 ring-inset ring-foreground/10 [corner-shape:squircle]",
         className,
       )}
     >

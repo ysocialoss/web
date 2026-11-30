@@ -272,9 +272,8 @@ const profileBadgeSchema = z.object({
   id: z.uuid(),
   key: z.enum(["moderator", "developer", "og", "bug-hunter", "community-contributor", "event-winner", "custom"]),
   label: z.string(),
-  icon: z.string().check(z.regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)),
+  icon: z.nullable(z.string().check(z.regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/))),
   tooltip: z.string(),
-  tone: z.enum(["green", "blue", "amber", "red", "pink", "violet", "teal", "gray"]),
   rare: z.boolean(),
 });
 export type ProfileBadge = z.infer<typeof profileBadgeSchema>;
