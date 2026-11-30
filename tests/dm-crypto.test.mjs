@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
 import {
-  decryptMessage, encryptMessage, envelopeBinding, fingerprint, formatCode, generateDevice, pairingCode,
+  RecoveryFileError, decryptMessage, encryptMessage, envelopeBinding, exportRecovery, importRecovery, fingerprint, formatCode, generateDevice, pairingCode,
   rewrapEnvelope, signApproval, signRevocation, verifyDirectory,
 } from "../src/features/dms/dm-crypto.ts";
 
@@ -103,4 +103,34 @@ test("the envelope upload binding is a stable hex digest of the items", async ()
   assert.match(await envelopeBinding(items), /^[0-9a-f]{64}$/);
   assert.equal(await envelopeBinding(items), await envelopeBinding([...items]));
   assert.notEqual(await envelopeBinding(items), await envelopeBinding([...items].reverse()));
+});
+
+test("a recovery key file restores a device that can read messages and approve a new one", async () => {
+  const userId = randomUUID();
+  const [first, fresh] = await Promise.all([generateDevice(userId), generateDevice(userId)]);
+  const recovery = await generateDevice(userId, true);
+  const sender = await generateDevice(randomUUID());
+  const conversationId = randomUUID();
+  const encrypted = await encryptMessage(conversationId, randomUUID(), sender, [first, recovery], "Saved by the recovery key");
+
+  const file = await exportRecovery(recovery);
+  const restored = await importRecovery(file);
+  assert.equal(restored.decryptionKey.extractable, false);
+  assert.equal(restored.privateSigningKey.extractable, false);
+  const message = { ...encrypted, senderId: sender.userId, envelope: encrypted.envelopes[recovery.id] };
+  assert.equal(await decryptMessage(conversationId, restored, sender, message), "Saved by the recovery key");
+
+  const root = { ...registration(first), root: true };
+  const approved = { ...registration(restored), approvedBy: root.id, approval: await signApproval(first, restored) };
+  const replacement = { ...registration(fresh), approvedBy: restored.id, approval: await signApproval(restored, fresh) };
+  const directory = await verifyDirectory(userId, [root, approved, replacement]);
+  assert.deepEqual(directory.active.map(({ id }) => id).sort(), [root.id, approved.id, replacement.id].sort());
+
+  await assert.rejects(importRecovery("not json"), RecoveryFileError);
+  await assert.rejects(importRecovery(JSON.stringify({ ...JSON.parse(file), extra: true })), RecoveryFileError);
+  await assert.rejects(importRecovery(JSON.stringify({ ...JSON.parse(file), proof: JSON.parse(file).proof.replace(/^./, (c) => c === "A" ? "B" : "A") })), RecoveryFileError);
+  const other = JSON.parse(await exportRecovery(await generateDevice(userId, true)));
+  await assert.rejects(importRecovery(JSON.stringify({ ...JSON.parse(file), encryptionPrivateKey: other.encryptionPrivateKey })), RecoveryFileError);
+  await assert.rejects(importRecovery(JSON.stringify({ ...JSON.parse(file), signingPrivateKey: other.signingPrivateKey })), RecoveryFileError);
+  await assert.rejects(exportRecovery(first));
 });
