@@ -166,3 +166,45 @@ test("a metered connection shows the blurhash with a download button instead of 
     await otherPage.close();
   }
 });
+
+test("a picked chat image is cropped before it is encrypted and shows a thumbnail", async ({ page }) => {
+  const { otherPage } = await openConversation(page, false);
+  try {
+    const uploads: Buffer[] = [];
+    await page.route(`**${threadPath}/attachments?*`, (route) => {
+      const body = route.request().postDataBuffer();
+      if (body) uploads.push(body);
+      return route.fulfill({ status: 204 });
+    });
+    const source = Buffer.from(
+      await page.evaluate(async () => {
+        const canvas = new OffscreenCanvas(600, 300);
+        const context = canvas.getContext("2d")!;
+        const gradient = context.createLinearGradient(0, 0, 600, 300);
+        gradient.addColorStop(0, "#f97316");
+        gradient.addColorStop(1, "#4f46e5");
+        context.fillStyle = gradient;
+        context.fillRect(0, 0, 600, 300);
+        const blob = await canvas.convertToBlob({ type: "image/png" });
+        return [...new Uint8Array(await blob.arrayBuffer())];
+      }),
+    );
+    await page.getByRole("button", { name: "Add to message" }).click();
+    const chooser = page.waitForEvent("filechooser");
+    await page.getByRole("menuitem", { name: "Upload a file" }).click();
+    await (await chooser).setFiles({ name: "crop-me.png", mimeType: "image/png", buffer: source });
+    const dialog = page.getByRole("dialog", { name: "Crop image" });
+    await expect(dialog).toBeVisible();
+    expect(uploads).toHaveLength(0);
+    await dialog.getByRole("button", { name: "1:1" }).click();
+    const crop = dialog.getByRole("button", { name: "Crop and add" });
+    await expect(crop).toBeEnabled();
+    await crop.click();
+    await expect(dialog).toHaveCount(0);
+    await expect.poll(() => uploads.length).toBe(1);
+    const chip = page.getByText("crop-me.webp").locator("xpath=ancestor::*[.//img[starts-with(@src, 'blob:')]][1]");
+    await expect(chip.locator("img[src^='blob:']")).toBeVisible();
+  } finally {
+    await otherPage.close();
+  }
+});

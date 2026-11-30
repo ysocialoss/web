@@ -12,7 +12,7 @@ import { dmApi, dmError } from "./dm-api";
 import type { LocalDevice } from "./dm-crypto";
 import { decryptFile, encryptFile, fileBinding, fileByteLimit } from "./dm-files";
 import { describeImage } from "./dm-image-meta";
-import { prepareImage } from "./dm-images";
+import { isAnimated, prepareImage } from "./dm-images";
 import { cleanFileName, type MessageFile } from "./message-payload";
 
 /** Images shown inline after decryption; every other type is only offered as a download. */
@@ -32,15 +32,29 @@ export type FileDraft = {
   progress: number;
   error?: string;
   file?: MessageFile;
+  previewUrl?: string;
 };
+
+const croppable = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 /** Encrypts and uploads one picked file while the person writes an optional caption. */
 export function useFileDraft(conversationId: string, device: LocalDevice) {
   const [draft, setDraft] = useState<FileDraft | null>(null);
+  const [review, setReview] = useState<File | null>(null);
   const picked = useRef<File | null>(null);
   const upload = useRef<AbortController | null>(null);
+  const preview = useRef<string | undefined>(undefined);
 
-  useEffect(() => () => upload.current?.abort(), []);
+  function replacePreview(file?: File) {
+    if (preview.current) URL.revokeObjectURL(preview.current);
+    preview.current = file?.type.startsWith("image/") ? URL.createObjectURL(file) : undefined;
+    return preview.current;
+  }
+
+  useEffect(() => () => {
+    upload.current?.abort();
+    if (preview.current) URL.revokeObjectURL(preview.current);
+  }, []);
   // Switching conversations drops the abandoned upload; its staged object expires on the server.
   useEffect(() => () => upload.current?.abort(), [conversationId]);
 
@@ -55,7 +69,7 @@ export function useFileDraft(conversationId: string, device: LocalDevice) {
     if (controller.signal.aborted) return;
     file = prepared;
     const name = cleanFileName(file.name);
-    const base = { conversationId, name, size: file.size, progress: 0 };
+    const base = { conversationId, name, size: file.size, progress: 0, previewUrl: replacePreview(file) };
     if (file.size > fileByteLimit) {
       setDraft({ ...base, state: "error", error: "Files can be up to 25 MB." });
       return;
@@ -83,14 +97,37 @@ export function useFileDraft(conversationId: string, device: LocalDevice) {
   const clear = useCallback(() => {
     upload.current?.abort();
     picked.current = null;
+    if (preview.current) URL.revokeObjectURL(preview.current);
+    preview.current = undefined;
     setDraft(null);
   }, []);
+
+  const attach = useCallback(async (file: File) => {
+    if (croppable.has(file.type)) {
+      const head = new Uint8Array(await file.slice(0, 256 * 1024).arrayBuffer());
+      if (!isAnimated(file.type, head)) {
+        setReview(file);
+        return;
+      }
+    }
+    void start(file);
+  }, [start]);
+
+  const confirmReview = useCallback((file: File) => {
+    setReview(null);
+    void start(file);
+  }, [start]);
+
+  const cancelReview = useCallback(() => setReview(null), []);
 
   const retry = useCallback(() => {
     if (picked.current) void start(picked.current);
   }, [start]);
 
-  return { draft: draft?.conversationId === conversationId ? draft : null, attach: start, clear, retry };
+  return {
+    draft: draft?.conversationId === conversationId ? draft : null,
+    attach, clear, retry, review, confirmReview, cancelReview,
+  };
 }
 
 export function FileDraftChip({ draft, onRemove, onRetry }: { draft: FileDraft; onRemove: () => void; onRetry: () => void }) {
@@ -99,7 +136,9 @@ export function FileDraftChip({ draft, onRemove, onRetry }: { draft: FileDraft; 
       <Attachment state={draft.state} size="sm" className="max-w-full">
         <AttachmentMedia>
           {draft.state === "uploading" ? <LoaderCircle aria-hidden="true" className="animate-spin" />
-            : draft.state === "error" ? <TriangleAlert aria-hidden="true" /> : <FileIcon aria-hidden="true" />}
+            : draft.state === "error" ? <TriangleAlert aria-hidden="true" />
+            : draft.previewUrl ? <img src={draft.previewUrl} alt="" className="size-full rounded-[inherit] object-cover" />
+            : <FileIcon aria-hidden="true" />}
         </AttachmentMedia>
         <AttachmentContent>
           <AttachmentTitle>{draft.name}</AttachmentTitle>

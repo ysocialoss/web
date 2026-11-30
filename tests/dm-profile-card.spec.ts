@@ -644,6 +644,7 @@ test("files are encrypted before upload and the recipient decrypts, previews and
       const chooser = page.waitForEvent("filechooser");
       await page.getByRole("menuitem", { name: "Upload a file" }).click();
       await (await chooser).setFiles({ name, mimeType, buffer });
+      if (mimeType === "image/png") await page.getByRole("button", { name: "Use original" }).click();
       await expect(page.getByText(`end-to-end encrypted`)).toBeVisible();
       // Photos are re-encoded to WebP before encryption.
       await expect(page.getByText(name === "dot.png" ? "dot.webp" : name)).toBeVisible();
