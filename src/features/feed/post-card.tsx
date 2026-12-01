@@ -18,6 +18,7 @@ import { PostText } from "./post-text";
 import { languageName, usePostTranslation, useTranslationAvailable } from "@/lib/translation";
 import { hasTooManyBlankLines, limitBlankLines } from "./post-content";
 import { PostPoll } from "./post-poll";
+import { PostVoiceChat } from "./post-voice-chat";
 import { QuotedPostCard } from "./quoted-post";
 import { RepostHeader } from "./repost-header";
 import { AvatarCircles } from "@/components/ui/avatar-circles";
@@ -149,7 +150,7 @@ export function PostCard({
     ? renderShortcodes(content, emojiIndex)
     : content;
   const length = Array.from(finalContent.trim()).length;
-  const hasAttachment = Boolean(post.gif || post.poll || post.voice || post.imageIds.length);
+  const hasAttachment = Boolean(post.gif || post.poll || post.voice || post.voiceChat || post.imageIds.length);
   const validCaption = (length > 0 || hasAttachment) && length <= 2000;
   const changed = finalContent.trim() !== post.content.trim();
   const jumbo = post.gif || post.voice || post.imageIds.length ? 0 : emojiOnlyCount(post.content);
@@ -535,6 +536,14 @@ export function PostCard({
           )}
           <PostImages ids={post.imageIds} images={post.images} />
           {post.quote && <QuotedPostCard quote={post.quote} />}
+          {post.voiceChat && (
+            <PostVoiceChat
+              postId={post.id}
+              title={post.content}
+              chat={post.voiceChat}
+              canJoin={feed.canPost && !optimistic}
+            />
+          )}
           {post.poll && (
             <PostPoll
               postId={post.id}

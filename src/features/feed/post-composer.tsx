@@ -1,5 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { ArrowUp, ChartNoAxesColumn, Plus, Save, X } from "lucide-react";
+import { ArrowUp, AudioLines, ChartNoAxesColumn, Plus, Save, X } from "lucide-react";
+import { useNavigate } from "react-router";
+import { flushSync } from "react-dom";
 import { IconButton } from "@/components/ui/icon-button";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -17,6 +19,7 @@ import type { FeedState } from "./use-feed";
 import { GifPicker } from "@/features/gifs/gif-picker";
 import { EASTER_EGG_GIF, useEasterEggChord } from "@/features/gifs/easter-egg";
 import {
+  api,
   errorMessage,
   pollDraftSchema,
   type GifSearchItem,
@@ -38,6 +41,8 @@ import { QuotedPostCard } from "./quoted-post";
 import { QuoteText, pickQuote, type ComposerQuote } from "./composer-quote";
 import { quoteOf } from "./quote";
 import { VoiceRecorder } from "./voice-recorder";
+import { VoiceChatFields, voiceChatDraftReady, type VoiceChatDraft } from "./voice-chat-fields";
+import { joinVoiceChat } from "@/lib/voice-chat";
 import { ImageCropDialog } from "@/components/image-crop-dialog";
 import { postImageAccept, usePostImageDrafts } from "./post-image-drafts";
 import { renderShortcodes } from "@/lib/emoji";
@@ -215,6 +220,9 @@ function AuthenticatedPostComposer({
   const [voice, setVoice] = useState<VoiceDraft>();
   const [voiceBusy, setVoiceBusy] = useState(false);
   const [voiceKey, setVoiceKey] = useState(0);
+  const [voiceChat, setVoiceChat] = useState<VoiceChatDraft | null>(null);
+  const [startingChat, setStartingChat] = useState(false);
+  const navigate = useNavigate();
   // Kept here, not in the feed state: typing must not re-render every post.
   const [draft, setDraft] = useState("");
   const [height, setHeight] = useState<number>();
@@ -247,8 +255,21 @@ function AuthenticatedPostComposer({
     hasContent &&
     snapshotOf(draft, gif, poll, images.ids, voice?.token ?? null) !== baseline;
   const canSaveDraft =
-    draftsEnabled && hasContent && voice === undefined && !voiceBusy && !images.busy && length <= LIMIT;
-  const valid =
+    draftsEnabled && hasContent && voiceChat === null && voice === undefined && !voiceBusy && !images.busy && length <= LIMIT;
+  // A voice chat post is a title only: no media, poll or quote.
+  const chatValid =
+    voiceChat !== null &&
+    feed.canPost &&
+    !startingChat &&
+    !quote &&
+    length > 0 &&
+    length <= LIMIT &&
+    gif === null &&
+    poll === null &&
+    voice === undefined &&
+    images.ids.length === 0 &&
+    voiceChatDraftReady(voiceChat);
+  const valid = voiceChat !== null ? chatValid :
     feed.canPost &&
     !voiceBusy &&
     !images.busy &&
@@ -398,8 +419,42 @@ function AuthenticatedPostComposer({
     }
   }
 
+  async function startVoiceChat(chat: VoiceChatDraft) {
+    setStartingChat(true);
+    try {
+      const { post } = await api.publish(
+        finalDraft.trim(), crypto.randomUUID(), undefined, undefined, undefined, undefined, [], undefined,
+        { audience: chat.audience, inviteeIds: chat.invitees.map(({ id }) => id) },
+      );
+      // Clear the composer before navigating: the leave guard reads the state of this
+      // render, so an unflushed draft would block the move to the new post.
+      // A saved draft that became this voice chat is used up, like a published post.
+      if (draftId) {
+        forgetPostDraft(draftId);
+        void deletePostDraft(draftId).catch(() => {});
+      }
+      flushSync(() => {
+        setVoiceChat(null);
+        setDraft("");
+        setDraftId(null);
+        setBaseline(EMPTY_SNAPSHOT);
+      });
+      textarea.current?.blur();
+      void joinVoiceChat({ postId: post.id, title: post.content, hostId: post.author.id });
+      void navigate(`/posts/${post.id}`);
+    } catch (cause) {
+      toast.add({ type: "error", title: "Voice chat wasn't started", description: errorMessage(cause) });
+    } finally {
+      setStartingChat(false);
+    }
+  }
+
   function publish() {
     if (!valid) return;
+    if (voiceChat) {
+      void startVoiceChat(voiceChat);
+      return;
+    }
     const publishedDraft = draftId;
     const started = quote
       ? feed.publishQuote(quote, finalDraft, gif, parsedPoll?.data, onConfirmed, voice, images.ids)
@@ -436,6 +491,7 @@ function AuthenticatedPostComposer({
       <DraftLeaveGuard
         dirty={dirty}
         canSave={canSaveDraft}
+        unsavable={voiceChat ? "Voice chats can't be saved in drafts." : "Voice messages can't be saved in drafts."}
         saving={savingDraft}
         onSave={saveDraft}
         onDiscard={discardPost}
@@ -610,6 +666,15 @@ function AuthenticatedPostComposer({
               disabled={!feed.canPost}
             />
           )}
+          {voiceChat && (
+            <VoiceChatFields
+              value={voiceChat}
+              onChange={setVoiceChat}
+              onRemove={() => setVoiceChat(null)}
+              viewerId={feed.viewerId}
+              disabled={!feed.canPost || startingChat}
+            />
+          )}
           <input ref={imageInput} type="file" hidden multiple accept={postImageAccept}
             aria-label="Choose images"
             onChange={(event) => {
@@ -652,6 +717,17 @@ function AuthenticatedPostComposer({
                   </IconButton>
                 )}
                 {recordButton}
+                {!quote && !voiceChat && (
+                  <IconButton
+                    label="Start voice chat"
+                    type="button"
+                    className="rounded-full text-muted-foreground"
+                    disabled={!feed.canPost}
+                    onClick={() => setVoiceChat({ audience: "friends", invitees: [] })}
+                  >
+                    <AudioLines aria-hidden="true" />
+                  </IconButton>
+                )}
                 <DialogTrigger
                   render={
                     <IconButton
@@ -686,7 +762,7 @@ function AuthenticatedPostComposer({
                     </IconButton>
                   )}
                   <IconButton
-                    label={quote ? "Publish quote" : "Publish post"}
+                    label={quote ? "Publish quote" : voiceChat ? "Start voice chat now" : "Publish post"}
                     type="submit"
                     variant="default"
                     className="rounded-full"

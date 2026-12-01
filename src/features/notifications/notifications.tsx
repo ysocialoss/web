@@ -5,6 +5,7 @@ import {
   CheckCheck,
   Heart,
   MessageCircle,
+  Mic,
   Quote,
   Repeat2,
   UserPlus,
@@ -83,6 +84,11 @@ const kinds: Record<
     text: "is now your friend",
     color:
       "bg-violet-100 text-violet-600 dark:bg-violet-950 dark:text-violet-400",
+  },
+  voice_chat_invite: {
+    icon: Mic,
+    text: "invited you to a voice chat",
+    color: "bg-green-100 text-green-600 dark:bg-green-950 dark:text-green-400",
   },
 };
 

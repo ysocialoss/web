@@ -7,6 +7,8 @@ import {
   stopVoice,
   useVoicePlayback,
 } from "@/lib/voice-playback";
+import { useVoiceChat } from "@/lib/voice-chat";
+import { cn } from "@/lib/utils";
 
 function clock(seconds: number) {
   return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
@@ -15,6 +17,8 @@ function clock(seconds: number) {
 export function VoiceMiniPlayer() {
   const playback = useVoicePlayback();
   const { pathname } = useLocation();
+  // The voice chat bar sits in the same spot, so the player moves up above it.
+  const inVoiceChat = useVoiceChat().status !== "idle";
   const { track } = playback;
   if (!track || track.preview || pathname === track.href) return null;
   const progress =
@@ -27,7 +31,10 @@ export function VoiceMiniPlayer() {
       role="region"
       aria-label="Voice message player"
       data-voice-mini-player=""
-      className="fixed inset-x-4 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-40 mx-auto w-auto max-w-sm overflow-hidden rounded-2xl border bg-card text-card-foreground shadow-lg animate-in fade-in-0 slide-in-from-bottom-2 md:bottom-6 md:left-1/2 md:mx-0 md:-translate-x-1/2"
+      className={cn(
+        "fixed inset-x-4 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-40 mx-auto w-auto max-w-sm overflow-hidden rounded-2xl border bg-card text-card-foreground shadow-lg transition-[bottom] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] animate-in fade-in-0 slide-in-from-bottom-2 motion-reduce:transition-none md:bottom-6 md:left-1/2 md:mx-0 md:-translate-x-1/2",
+        inVoiceChat && "bottom-[calc(10rem+env(safe-area-inset-bottom))] md:bottom-[5.25rem]",
+      )}
     >
       <div className="flex items-center gap-2 py-2 pr-2 pl-3">
         <IconButton

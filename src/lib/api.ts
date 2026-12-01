@@ -130,6 +130,28 @@ const pollSchema = z.extend(pollDraftSchema, {
 });
 export type PollDraft = z.infer<typeof pollDraftSchema>;
 export type Poll = z.infer<typeof pollSchema>;
+export const voiceChatAudienceSchema = z.enum(["people", "friends", "public"]);
+export type VoiceChatAudience = z.infer<typeof voiceChatAudienceSchema>;
+const postVoiceChatSchema = z.object({
+  audience: voiceChatAudienceSchema,
+  hostId: z.string(),
+  participantCount: z.number(),
+  startedAt: z.string(),
+  endedAt: z.nullable(z.string()),
+});
+export type PostVoiceChat = z.infer<typeof postVoiceChatSchema>;
+const voiceChatStateSchema = z.object({
+  postId: z.string(),
+  hostId: z.string(),
+  audience: voiceChatAudienceSchema,
+  startedAt: z.string(),
+  endedAt: z.nullable(z.string()),
+  participantCount: z.number(),
+  participants: z.array(userSchema),
+});
+export type VoiceChatState = z.infer<typeof voiceChatStateSchema>;
+const voiceChatTokenSchema = z.object({ url: z.string(), token: z.string(), expiresAt: z.string() });
+export type VoiceChatInput = { audience: VoiceChatAudience; inviteeIds: string[] };
 const basePostSchema = z.object({
   mentions: z._default(z
     .array(
@@ -143,6 +165,7 @@ const basePostSchema = z.object({
   images: postImagesSchema,
   voice: z._default(z.nullable(voiceSchema), null),
   poll: z._default(z.nullable(pollSchema), null),
+  voiceChat: z._default(z.nullable(postVoiceChatSchema), null),
   createdAt: z.string(),
   editedAt: z.nullable(z.string()),
   editExpiresAt: z.string(),
@@ -442,7 +465,7 @@ export type SearchUser = z.infer<typeof searchUserSchema>;
 export type Session = z.infer<typeof sessionSchema>;
 export type Profile = z.infer<typeof profileSchema>;
 const socialNotificationKind = z.enum([
-  "like", "repost", "friends_repost", "reply", "follow", "friend", "mention", "quote",
+  "like", "repost", "friends_repost", "reply", "follow", "friend", "mention", "quote", "voice_chat_invite",
 ]);
 const notificationPreferenceKind = z.enum([...socialNotificationKind.options, "dm_message", "dm_invite"]);
 const notificationPreferences = z.object({ mutedKinds: z.array(notificationPreferenceKind) });
@@ -840,6 +863,16 @@ function friendlyMessage(error: unknown) {
     if (error.message === "account_banned")
       return "Your account is banned.";
     if (error.message === "voice_too_short") return "Record at least 2 seconds.";
+    if (error.message === "voice_chats_unavailable") return "Voice chats are not available right now.";
+    if (error.message === "voice_chat_ended") return "This voice chat has ended.";
+    if (error.message === "voice_chat_full") return "This voice chat is full.";
+    if (error.message === "voice_chat_removed") return "The host removed you from this voice chat.";
+    if (error.message === "voice_chat_not_found") return "This voice chat is not available.";
+    if (error.message === "voice_chat_already_live") return "You already have a live voice chat. End it first.";
+    if (error.message === "invalid_voice_chat_invitees") return "Pick at least one person who can join.";
+    if (error.message === "vote_kick_unavailable") return "A vote needs at least two other people in the chat.";
+    if (error.message === "not_in_voice_chat") return "Join the voice chat first.";
+    if (error.message === "not_voice_chat_host") return "Only the host can do that.";
     if (error.message === "invalid_post_image")
       return "Choose a static JPEG, PNG, or WebP image.";
     if (error.message === "post_image_rejected")
@@ -1189,7 +1222,7 @@ export const api = {
     ),
   notifications: (cursor?: string, unread = false, signal?: AbortSignal) =>
     request(
-      `/api/notifications?unread=${unread}&extendedKinds=true${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
+      `/api/notifications?unread=${unread}&extendedKinds=true&voiceChats=true${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
       notificationsSchema,
       "GET",
       undefined,
@@ -1576,6 +1609,7 @@ export const api = {
     voiceToken?: string,
     attachmentIds?: string[],
     signal?: AbortSignal,
+    voiceChat?: VoiceChatInput,
   ) =>
     request("/api/posts", postResponseSchema, "POST", {
       content,
@@ -1585,7 +1619,28 @@ export const api = {
       attachmentIds,
       poll,
       quotedPostId,
+      voiceChat,
     }, attemptSignal(voiceToken ? 15_000 : 20_000, signal), quotedPostId ? feedContextHeader(quotedPostId) : undefined),
+  voiceChat: (postId: string, signal?: AbortSignal) =>
+    request(`/api/voice-chats/${postId}`, voiceChatStateSchema, "GET", undefined, signal),
+  voiceChatToken: (postId: string, signal?: AbortSignal) =>
+    request(`/api/voice-chats/${postId}/token`, voiceChatTokenSchema, "POST", {}, attemptSignal(15_000, signal)),
+  endVoiceChat: (postId: string) =>
+    request(`/api/voice-chats/${postId}/end`, z.undefined(), "POST", {}, attemptSignal(15_000)),
+  removeFromVoiceChat: (postId: string, userId: string) =>
+    request(`/api/voice-chats/${postId}/remove/${userId}`, z.undefined(), "POST", {}, attemptSignal(15_000)),
+  setVoiceChatDeafened: (postId: string, deafened: boolean) =>
+    request(`/api/voice-chats/${postId}/deafen`, z.undefined(), "POST", { deafened }, attemptSignal(15_000)),
+  hostMuteInVoiceChat: (postId: string, userId: string, muted: boolean) =>
+    request(`/api/voice-chats/${postId}/mute/${userId}`, z.undefined(), "POST", { muted }, attemptSignal(15_000)),
+  voteToKickFromVoiceChat: (postId: string, userId: string, vote: boolean) =>
+    request(
+      `/api/voice-chats/${postId}/kick-vote/${userId}`,
+      z.object({ votes: z.number(), needed: z.number(), kicked: z.boolean() }),
+      "POST",
+      { vote },
+      attemptSignal(15_000),
+    ),
   replies: (id: string, cursor?: string, signal?: AbortSignal) =>
     request(
       `${postPath(id)}/replies${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,

@@ -13,12 +13,15 @@ import {
 export function DraftLeaveGuard({
   dirty,
   canSave,
+  unsavable = "Voice messages can't be saved in drafts.",
   saving,
   onSave,
   onDiscard,
 }: {
   dirty: boolean;
   canSave: boolean;
+  /** Why this post can't become a draft, shown when `canSave` is false. */
+  unsavable?: string;
   saving: boolean;
   onSave: () => Promise<boolean>;
   onDiscard: () => Promise<void> | void;
@@ -47,7 +50,7 @@ export function DraftLeaveGuard({
           <DialogDescription>
             {canSave
               ? "You have a post in progress. Save it as a draft to pick it up later."
-              : "You have a post in progress. Voice messages can't be saved in drafts."}
+              : `You have a post in progress. ${unsavable}`}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
