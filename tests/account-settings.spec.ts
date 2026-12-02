@@ -98,7 +98,7 @@ test("notification switches save independently and survive a reload", async ({ p
   const messages = preferences.getByRole("switch", { name: "Messages" });
   const invites = preferences.getByRole("switch", { name: "Message invites" });
   const quotes = preferences.getByRole("switch", { name: "Quotes" });
-  await expect(preferences.getByRole("switch")).toHaveCount(10);
+  await expect(preferences.getByRole("switch")).toHaveCount(11);
   await expect(likes).toHaveAttribute("data-slot", "switch");
   await expect(likes).toBeChecked();
   await expect(messages).not.toBeChecked();

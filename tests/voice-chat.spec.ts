@@ -1,4 +1,4 @@
-import { createHmac } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
 // Runs against a real LiveKit SFU: `docker compose up livekit` (keys from ../livekit.yaml).
@@ -8,7 +8,7 @@ const LIVEKIT_SECRET = process.env.LIVEKIT_API_SECRET ?? "devsecret-change-me-de
 
 const host = { id: "11111111-1111-4111-8111-111111111111", handle: "vc_host", displayName: "Host", avatarUrl: null };
 const guest = { id: "22222222-2222-4222-8222-222222222222", handle: "vc_guest", displayName: "Guest", avatarUrl: null };
-const postId = "00000000-0000-4000-8000-0000000000c1";
+const postId = `00000000-0000-4000-8000-${randomBytes(6).toString("hex")}`;
 
 function liveKitToken(identity: string, name: string, room: string) {
   const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
@@ -71,7 +71,13 @@ async function openAs(browser: Browser, user: typeof host) {
 }
 
 const bar = (page: Page) => page.locator("[data-voice-chat-bar]");
-const border = (page: Page) => page.locator("[data-voice-chat-border]");
+const live = (page: Page, options?: { timeout: number }) =>
+  expect(bar(page)).toHaveAttribute("data-voice-chat-bar", "live", options);
+async function expand(page: Page) {
+  const bubble = bar(page).getByRole("button", { name: "Show voice chat controls" });
+  await expect(bubble).toBeVisible({ timeout: 10_000 });
+  await bubble.click();
+}
 
 test.beforeAll(async () => {
   const reachable = await fetch(LIVEKIT_URL.replace(/^ws/, "http")).then(() => true, () => false);
@@ -84,20 +90,20 @@ test("voice chats connect, survive navigation and hidden tabs, and show who is i
   const b = await openAs(browser, guest);
   try {
     await a.page.locator("[data-post-voice-chat]").getByRole("button", { name: "Join" }).click();
-    await expect(border(a.page)).toHaveAttribute("data-voice-chat-border", "live", { timeout: 20_000 });
+    await live(a.page, { timeout: 20_000 });
     await expect(bar(a.page)).toHaveAttribute("data-people", "1");
 
     await b.page.locator("[data-post-voice-chat]").getByRole("button", { name: "Join" }).click();
-    await expect(border(b.page)).toHaveAttribute("data-voice-chat-border", "live", { timeout: 20_000 });
+    await live(b.page, { timeout: 20_000 });
     await expect(bar(a.page)).toHaveAttribute("data-people", "2", { timeout: 15_000 });
     await expect(bar(b.page)).toHaveAttribute("data-people", "2");
 
     // Switching pages inside the app keeps the same connection: no second token.
-    await a.page.getByRole("link", { name: /notifications/i }).first().click();
-    await expect(a.page).toHaveURL(/\/notifications/);
-    await a.page.goBack();
     await a.page.locator(`a[href="/posts/${postId}"]`).first().click();
-    await expect(border(a.page)).toHaveAttribute("data-voice-chat-border", "live");
+    await expect(a.page).toHaveURL(new RegExp(`/posts/${postId}$`));
+    await a.page.goBack();
+    await expect(a.page.locator("[data-post-voice-chat]")).toBeVisible();
+    await live(a.page);
     await expect(bar(a.page)).toHaveAttribute("data-people", "2");
     expect(a.tokens).toHaveLength(1);
 
@@ -108,7 +114,7 @@ test("voice chats connect, survive navigation and hidden tabs, and show who is i
       document.dispatchEvent(new Event("visibilitychange"));
     });
     await a.page.waitForTimeout(3000);
-    await expect(border(a.page)).toHaveAttribute("data-voice-chat-border", "live");
+    await live(a.page);
     await expect(bar(b.page)).toHaveAttribute("data-people", "2");
 
     // Audio actually flows: the guest receives the host's track in a playing <audio>.
@@ -118,6 +124,8 @@ test("voice chats connect, survive navigation and hidden tabs, and show who is i
         return Boolean(audio && audio.srcObject && !audio.paused);
       }), { timeout: 15_000 }).toBe(true);
 
+    await expand(a.page);
+    await expand(b.page);
     // Muting shows up for the other side.
     await bar(b.page).getByRole("button", { name: "Show people in the voice chat" }).click();
     await bar(a.page).getByRole("button", { name: "Mute" }).click();
@@ -125,9 +133,7 @@ test("voice chats connect, survive navigation and hidden tabs, and show who is i
     await bar(a.page).getByRole("button", { name: "Unmute" }).click();
     await expect(bar(b.page).getByLabel("Muted")).toHaveCount(0, { timeout: 10_000 });
 
-    // Leaving removes the border and updates the others.
     await bar(b.page).getByRole("button", { name: "Leave voice chat" }).click();
-    await expect(border(b.page)).toHaveAttribute("data-voice-chat-border", "idle");
     await expect(bar(b.page)).toHaveCount(0);
     await expect(bar(a.page)).toHaveAttribute("data-people", "1", { timeout: 15_000 });
   } finally {
