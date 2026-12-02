@@ -744,6 +744,19 @@ const traceCodes: Record<string, number> = {
   translate_unsupported: 9303,
   translate_busy: 9304,
   invalid_translation: 9305,
+  voice_chats_unavailable: 9401,
+  voice_chat_not_found: 9402,
+  voice_chat_ended: 9403,
+  voice_chat_full: 9404,
+  voice_chat_removed: 9405,
+  voice_chat_already_live: 9406,
+  invalid_voice_chat_invitees: 9407,
+  invalid_voice_chat_state: 9408,
+  not_in_voice_chat: 9409,
+  not_voice_chat_host: 9410,
+  voice_chat_participant_not_found: 9411,
+  vote_kick_unavailable: 9412,
+  invalid_user_id: 9413,
 };
 
 export class ApiError extends Error {
