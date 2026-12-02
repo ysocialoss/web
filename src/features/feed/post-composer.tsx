@@ -40,7 +40,7 @@ import {
 import { QuotedPostCard } from "./quoted-post";
 import { QuoteText, pickQuote, type ComposerQuote } from "./composer-quote";
 import { quoteOf } from "./quote";
-import { VoiceRecorder } from "./voice-recorder";
+import { audioUploadAccept, isAudioUpload, VoiceRecorder, type VoiceRecorderHandle } from "./voice-recorder";
 import { VoiceChatFields, voiceChatDraftReady, type VoiceChatDraft } from "./voice-chat-fields";
 import { joinVoiceChat } from "@/lib/voice-chat";
 import { ImageCropDialog } from "@/components/image-crop-dialog";
@@ -214,7 +214,8 @@ function AuthenticatedPostComposer({
   const [published, setPublished] = useState(false);
   const [gifPickerOpen, setGifPickerOpen] = useState(false);
   const images = usePostImageDrafts(feed.viewerId);
-  const imageInput = useRef<HTMLInputElement>(null);
+  const voiceRecorder = useRef<VoiceRecorderHandle>(null);
+  const attachmentInput = useRef<HTMLInputElement>(null);
   const [gif, setGif] = useState<GifSearchItem | null>(null);
   const [poll, setPoll] = useState<PollDraft | null>(null);
   const [voice, setVoice] = useState<VoiceDraft>();
@@ -675,27 +676,31 @@ function AuthenticatedPostComposer({
               disabled={!feed.canPost || startingChat}
             />
           )}
-          <input ref={imageInput} type="file" hidden multiple accept={postImageAccept}
-            aria-label="Choose images"
-            onChange={(event) => {
-              const files = Array.from(event.currentTarget.files ?? []);
-              event.currentTarget.value = "";
-              void images.add(files);
-            }} />
           <VoiceRecorder
             key={voiceKey}
+            ref={voiceRecorder}
             userId={feed.viewerId}
             disabled={!feed.canPost}
             onChange={setVoice}
             onBusyChange={setVoiceBusy}
             renderToolbar={(recordButton) => (
               <div className="-ml-2 flex shrink-0 basis-[calc(100%+0.5rem)] items-center gap-0.5">
+                <input ref={attachmentInput} type="file" hidden multiple
+                  accept={`${postImageAccept},${audioUploadAccept}`}
+                  aria-label="Choose images or audio"
+                  onChange={(event) => {
+                    const files = Array.from(event.currentTarget.files ?? []);
+                    event.currentTarget.value = "";
+                    const audio = files.filter(isAudioUpload);
+                    void images.add(files.filter((file) => !isAudioUpload(file)));
+                    if (audio.length) voiceRecorder.current?.uploadFiles(audio);
+                  }} />
                 <IconButton
-                  label="Attach images"
+                  label="Attach images or audio"
                   type="button"
                   className="rounded-full text-muted-foreground"
-                  disabled={!feed.canPost || images.busy || images.full}
-                  onClick={() => imageInput.current?.click()}
+                  disabled={!feed.canPost || images.busy || (images.full && (voice !== undefined || voiceBusy))}
+                  onClick={() => attachmentInput.current?.click()}
                 >
                   <Plus aria-hidden="true" />
                 </IconButton>

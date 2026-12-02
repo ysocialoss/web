@@ -904,7 +904,7 @@ function friendlyMessage(error: unknown) {
     if (error.message === "audio_too_short") return "Audio files must be at least 1 second long.";
     if (error.message === "audio_too_long") return "Audio files can be at most 10 minutes long.";
     if (error.message === "invalid_audio" || error.message === "audio_format_required")
-      return "This file could not be read. Choose an MP3, WAV, or FLAC file.";
+      return "This file could not be read. Choose an MP3, WAV, FLAC, or M4A file.";
     if (error.status === 413 && error.endpoint?.includes("/api/voices/audio"))
       return "Audio files can be up to 50 MB.";
     if (error.message === "invalid_voice" || error.message === "voice_audio_required")

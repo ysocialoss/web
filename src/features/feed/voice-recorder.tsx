@@ -1,5 +1,5 @@
 import { VoiceTake } from "./voice-player";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import { LoaderCircle, Mic, Music, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -39,12 +39,12 @@ type State =
 
 // Uploaded files are re-encoded to Ogg/Opus by the API (at most 320 kb/s).
 export const audioUploadAccept =
-  ".mp3,.wav,.flac,audio/mpeg,audio/mp3,audio/wav,audio/x-wav,audio/wave,audio/flac,audio/x-flac";
+  ".mp3,.wav,.flac,.m4a,audio/mpeg,audio/mp3,audio/wav,audio/x-wav,audio/wave,audio/flac,audio/x-flac,audio/mp4,audio/m4a,audio/x-m4a";
 const audioUploadLimit = 50 * 1024 * 1024;
 
-function isAudioUpload(file: File) {
-  return /\.(mp3|wav|wave|flac)$/i.test(file.name) ||
-    /^audio\/(mpeg|mp3|wav|x-wav|wave|vnd\.wave|flac|x-flac)$/.test(file.type);
+export function isAudioUpload(file: File) {
+  return /\.(mp3|wav|wave|flac|m4a)$/i.test(file.name) ||
+    /^audio\/(mpeg|mp3|wav|x-wav|wave|vnd\.wave|flac|x-flac|mp4|m4a|x-m4a)$/.test(file.type);
 }
 
 // Browsers without a microphone permission query can remember a successful
@@ -70,13 +70,17 @@ function discardVoice(token: string) {
   }).catch(() => {});
 }
 
+export type VoiceRecorderHandle = { uploadFiles: (files: File[]) => void };
+
 export function VoiceRecorder({
+  ref,
   disabled,
   userId,
   onChange,
   onBusyChange,
   renderToolbar,
 }: {
+  ref?: Ref<VoiceRecorderHandle>;
   disabled: boolean;
   userId: string | null;
   onChange: (voice: VoiceDraft | undefined) => void;
@@ -87,7 +91,6 @@ export function VoiceRecorder({
   const [error, setError] = useState("");
   const [micDialogOpen, setMicDialogOpen] = useState(false);
   const recordTrigger = useRef<HTMLButtonElement>(null);
-  const fileInput = useRef<HTMLInputElement>(null);
   const recorder = useRef<MediaRecorder | null>(null);
   const stream = useRef<MediaStream | null>(null);
   const timer = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
@@ -196,10 +199,19 @@ export function VoiceRecorder({
     }
   }
 
-  function uploadFile(file: File) {
-    if (disabled || !userId || state.kind !== "idle") return;
+  function uploadFiles(files: File[]) {
+    const [file] = files;
+    if (disabled || !userId || !file) return;
+    if (state.kind !== "idle") {
+      setError("A post can have one voice message or audio file. Remove the current one first.");
+      return;
+    }
+    if (files.length > 1) {
+      setError("Choose one audio file per post.");
+      return;
+    }
     if (!isAudioUpload(file)) {
-      setError("Choose an MP3, WAV, or FLAC file.");
+      setError("Choose an MP3, WAV, FLAC, or M4A file.");
       return;
     }
     if (file.size > audioUploadLimit) {
@@ -208,11 +220,13 @@ export function VoiceRecorder({
     }
     setError("");
     const attempt = ++generation.current;
-    const name = file.name.replace(/\.(mp3|wav|wave|flac)$/i, "");
+    const name = file.name.replace(/\.(mp3|wav|wave|flac|m4a)$/i, "");
     setState({ kind: "uploading", seconds: 0, blob: file, name });
     onBusyChange(true);
     void send(attempt, file, (jobId) => api.uploadAudio(file, jobId), undefined, name);
   }
+
+  useImperativeHandle(ref, () => ({ uploadFiles }));
 
   async function requestRecording() {
     if (disabled || !userId || state.kind !== "idle") return;
@@ -339,31 +353,6 @@ export function VoiceRecorder({
     </IconButton>
   );
 
-  const uploadButton = state.kind === "idle" && (
-    <>
-      <IconButton
-        label="Upload audio (MP3, WAV, FLAC)"
-        type="button"
-        className="rounded-full text-muted-foreground"
-        disabled={disabled}
-        onClick={() => fileInput.current?.click()}
-      >
-        <Music aria-hidden="true" />
-      </IconButton>
-      <input
-        ref={fileInput}
-        type="file"
-        hidden
-        accept={audioUploadAccept}
-        aria-label="Choose an audio file"
-        onChange={(event) => {
-          const file = event.currentTarget.files?.[0];
-          event.currentTarget.value = "";
-          if (file) uploadFile(file);
-        }}
-      />
-    </>
-  );
   const uploadedFile = state.kind !== "idle" && "name" in state && state.name !== undefined;
 
   return (
@@ -426,12 +415,7 @@ export function VoiceRecorder({
           {error}
         </p>
       )}
-      {renderToolbar(
-        <>
-          {recordButton}
-          {uploadButton}
-        </>,
-      )}
+      {renderToolbar(recordButton)}
       <Dialog open={micDialogOpen} onOpenChange={setMicDialogOpen}>
         <DialogContent showCloseButton={false} finalFocus={recordTrigger}>
           <DialogHeader>
