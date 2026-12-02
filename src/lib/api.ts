@@ -900,8 +900,8 @@ function friendlyMessage(error: unknown) {
       return "This draft no longer exists.";
     if (error.status === 413 && error.endpoint?.includes("/api/post-images"))
       return "Images can be up to 8 MB each.";
-    if (error.message === "voice_too_long") return "Voice messages can be at most 2 minutes long.";
-    if (error.message === "audio_too_short") return "Audio files must be at least 1 second long.";
+    if (error.message === "voice_too_long") return "Voice messages can be at most 10 minutes long.";
+    if (error.message === "audio_too_short") return "Audio files must be at least 2 seconds long.";
     if (error.message === "audio_too_long") return "Audio files can be at most 10 minutes long.";
     if (error.message === "invalid_audio" || error.message === "audio_format_required")
       return "This file could not be read. Choose an MP3, WAV, FLAC, or M4A file.";
@@ -913,7 +913,7 @@ function friendlyMessage(error: unknown) {
     if (error.message === "invalid_voice_selection")
       return "This recording expired or was already used. Please record it again.";
     if (error.status === 413 && error.endpoint?.includes("/api/voices"))
-      return "This recording exceeds the 8 MB upload limit. Please record a shorter message.";
+      return "This recording exceeds the 20 MB upload limit. Please record a shorter message.";
     if (error.message === "edit_window_expired")
       return "The 15-minute edit window has expired.";
     if (error.message === "profile_not_found")
@@ -1597,7 +1597,7 @@ export const api = {
       signal,
     ),
   uploadVoice: (audio: Blob, id: string) =>
-    sendRequest("/api/voices", voiceJobSchema, "POST", audio, AbortSignal.timeout(25_000), {
+    sendRequest("/api/voices", voiceJobSchema, "POST", audio, AbortSignal.timeout(120_000), {
       "Idempotency-Key": id,
     }),
   uploadAudio: (file: File, id: string) =>

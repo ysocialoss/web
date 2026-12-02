@@ -293,7 +293,8 @@ export function VoiceRecorder({
           chunks.push(event.data);
           size += event.data.size;
         }
-        if (size > 8 * 1024 * 1024 && recording.state === "recording")
+        // Stop just under the API's 20 MB limit so the final chunk still fits.
+        if (size > 19 * 1024 * 1024 && recording.state === "recording")
           recording.stop();
       };
       recording.onerror = () => {
@@ -325,10 +326,10 @@ export function VoiceRecorder({
           }),
         250,
       );
-      // Leave room for the final encoded frame at the API's strict 120-second limit.
+      // Leave room for the final encoded frame at the API's strict 10-minute limit.
       deadline.current = setTimeout(() => {
         if (recording.state === "recording") recording.stop();
-      }, 119500);
+      }, 599500);
     } catch (failure) {
       if (attempt !== generation.current) return;
       release();
