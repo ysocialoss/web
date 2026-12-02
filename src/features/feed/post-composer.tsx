@@ -1,6 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ArrowUp, AudioLines, ChartNoAxesColumn, Plus, Save, X } from "lucide-react";
-import { useNavigate } from "react-router";
 import { flushSync } from "react-dom";
 import { IconButton } from "@/components/ui/icon-button";
 import { Button } from "@/components/ui/button";
@@ -223,7 +222,6 @@ function AuthenticatedPostComposer({
   const [voiceKey, setVoiceKey] = useState(0);
   const [voiceChat, setVoiceChat] = useState<VoiceChatDraft | null>(null);
   const [startingChat, setStartingChat] = useState(false);
-  const navigate = useNavigate();
   // Kept here, not in the feed state: typing must not re-render every post.
   const [draft, setDraft] = useState("");
   const [height, setHeight] = useState<number>();
@@ -442,7 +440,6 @@ function AuthenticatedPostComposer({
       });
       textarea.current?.blur();
       void joinVoiceChat({ postId: post.id, title: post.content, hostId: post.author.id });
-      void navigate(`/posts/${post.id}`);
     } catch (cause) {
       toast.add({ type: "error", title: "Voice chat wasn't started", description: errorMessage(cause) });
     } finally {
@@ -518,6 +515,7 @@ function AuthenticatedPostComposer({
             publish();
           }}
         >
+          <div className={voiceChat ? "hidden" : "contents"}>
           {gif && (
             <div className="w-full pt-2">
               <div className="relative w-fit max-w-full">
@@ -667,15 +665,6 @@ function AuthenticatedPostComposer({
               disabled={!feed.canPost}
             />
           )}
-          {voiceChat && (
-            <VoiceChatFields
-              value={voiceChat}
-              onChange={setVoiceChat}
-              onRemove={() => setVoiceChat(null)}
-              viewerId={feed.viewerId}
-              disabled={!feed.canPost || startingChat}
-            />
-          )}
           <VoiceRecorder
             key={voiceKey}
             ref={voiceRecorder}
@@ -704,6 +693,19 @@ function AuthenticatedPostComposer({
                 >
                   <Plus aria-hidden="true" />
                 </IconButton>
+                <DialogTrigger
+                  render={
+                    <IconButton
+                      label={gif ? "Change GIF" : "Add GIF"}
+                      type="button"
+                      disabled={!feed.canPost}
+                      className="rounded-full text-muted-foreground"
+                    />
+                  }
+                >
+                  <span className="text-[10px] font-semibold">GIF</span>
+                </DialogTrigger>
+                {recordButton}
                 {!poll && (
                   <IconButton
                     label="Add poll"
@@ -721,30 +723,17 @@ function AuthenticatedPostComposer({
                     <ChartNoAxesColumn aria-hidden="true" />
                   </IconButton>
                 )}
-                {recordButton}
-                {!quote && !voiceChat && (
+                {!quote && (
                   <IconButton
                     label="Start voice chat"
                     type="button"
                     className="rounded-full text-muted-foreground"
-                    disabled={!feed.canPost}
+                    disabled={!feed.canPost || gif !== null || poll !== null || voice !== undefined || voiceBusy || images.cards.length > 0}
                     onClick={() => setVoiceChat({ audience: "friends", invitees: [] })}
                   >
                     <AudioLines aria-hidden="true" />
                   </IconButton>
                 )}
-                <DialogTrigger
-                  render={
-                    <IconButton
-                      label={gif ? "Change GIF" : "Add GIF"}
-                      type="button"
-                      disabled={!feed.canPost}
-                      className="rounded-full text-muted-foreground"
-                    />
-                  }
-                >
-                  <span className="text-[10px] font-semibold">GIF</span>
-                </DialogTrigger>
                 {draftsEnabled && (
                   <DraftsMenu
                     drafts={savedDrafts}
@@ -779,6 +768,20 @@ function AuthenticatedPostComposer({
               </div>
             )}
           />
+          </div>
+          {voiceChat && (
+            <VoiceChatFields
+              value={voiceChat}
+              onChange={setVoiceChat}
+              onRemove={() => setVoiceChat(null)}
+              title={draft}
+              onTitleChange={setDraft}
+              maxTitleLength={LIMIT}
+              canOpen={chatValid}
+              viewerId={feed.viewerId}
+              disabled={!feed.canPost || startingChat}
+            />
+          )}
           <p id={helpId} className="sr-only">
             {feed.canPost
               ? "Enter adds a new line. Press Ctrl+Enter or Command+Enter to post. Maximum 2000 characters."

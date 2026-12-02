@@ -3,6 +3,7 @@ import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 import { AudioLines, Globe, Search, TriangleAlert, UserRoundCheck, Users, X } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { JellyRadio } from "@/components/ui/jelly-radio";
 import { api, type VoiceChatAudience } from "@/lib/api";
@@ -25,24 +26,31 @@ const hints: Record<VoiceChatAudience, string> = {
 
 function PersonAvatar({ person, className }: { person: VoiceChatPerson; className?: string }) {
   return (
-    <Avatar userId={person.id} className={cn("@container", className)}>
+    <Avatar userId={person.id} hatless className={cn("@container", className)}>
       {person.avatarUrl && <AvatarImage src={person.avatarUrl} alt="" referrerPolicy="no-referrer" />}
       <AvatarFallback className="text-[length:38cqw]! leading-none">{nameOf(person).slice(0, 2)}</AvatarFallback>
     </Avatar>
   );
 }
 
-/** Who may join a voice chat started from the composer. The post text is its title. */
 export function VoiceChatFields({
   value,
   onChange,
   onRemove,
+  title,
+  onTitleChange,
+  maxTitleLength,
+  canOpen,
   viewerId,
   disabled,
 }: {
   value: VoiceChatDraft;
   onChange: (value: VoiceChatDraft) => void;
   onRemove: () => void;
+  title: string;
+  onTitleChange: (title: string) => void;
+  maxTitleLength: number;
+  canOpen: boolean;
   viewerId: string | null;
   disabled: boolean;
 }) {
@@ -51,7 +59,6 @@ export function VoiceChatFields({
   const [found, setFound] = useState<{ term: string; people: VoiceChatPerson[] }>({ term: "", people: [] });
   const [active, setActive] = useState(0);
   const term = query.trim().replace(/^@/, "");
-  // Results only count for the text they were searched for.
   const results = value.audience === "people" && term && found.term === term ? found.people : [];
   const chosen = new Set(value.invitees.map((person) => person.id));
   const full = value.invitees.length >= INVITE_LIMIT;
@@ -88,36 +95,58 @@ export function VoiceChatFields({
     <fieldset
       disabled={disabled}
       data-voice-chat-fields=""
-      className="mt-2 min-w-0 w-full space-y-3 rounded-2xl border border-border bg-background p-3 text-sm animate-in fade-in-0 slide-in-from-top-1 duration-300"
+      className="min-w-0 w-full space-y-3 py-2 pr-2 text-sm animate-in fade-in-0 duration-300"
     >
       <legend className="sr-only">Voice chat</legend>
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 font-medium">
+        <div className="flex items-center gap-2 text-base font-semibold">
           <AudioLines className="size-4 text-muted-foreground" aria-hidden="true" />
           Voice chat
         </div>
         <IconButton
-          label="Remove voice chat"
+          label="Close voice chat"
           type="button"
           size="icon-sm"
-          className="-mr-1 rounded-full text-muted-foreground"
+          className="rounded-full text-muted-foreground"
           disabled={disabled}
           onClick={onRemove}
         >
           <X />
         </IconButton>
       </div>
-      <p className="-mt-2 text-xs text-muted-foreground">
-        It starts as soon as you post. What you write above becomes its title.
-      </p>
+      <input
+        value={title}
+        onChange={(event) => onTitleChange(event.currentTarget.value.replace(/\s+/g, " "))}
+        placeholder="Title"
+        aria-label="Title"
+        maxLength={maxTitleLength}
+        autoFocus
+        autoComplete="off"
+        className="block w-full min-w-0 bg-transparent text-lg outline-none placeholder:text-muted-foreground"
+      />
       <JellyRadio
         ariaLabel="Who can join"
         value={value.audience}
         disabled={disabled}
+        fill
+        size="md"
+        chipColor="var(--background)"
+        swell={0.05}
+        barge={2}
+        shrink={0.02}
         onChange={(audience) => onChange({ ...value, audience: audience as VoiceChatAudience })}
-        className="-mx-1"
+        className="-mx-[var(--jr-pad-x)] w-[calc(100%+2*var(--jr-pad-x))]"
         items={[
-          { value: "people", label: "Specific people", icon: <Users className="size-3.5" aria-hidden="true" /> },
+          {
+            value: "people",
+            label: (
+              <>
+                <span className="sm:hidden">People</span>
+                <span className="hidden sm:inline">Specific people</span>
+              </>
+            ),
+            icon: <Users className="size-3.5" aria-hidden="true" />,
+          },
           { value: "friends", label: "Friends", icon: <UserRoundCheck className="size-3.5" aria-hidden="true" /> },
           { value: "public", label: "Everyone", icon: <Globe className="size-3.5" aria-hidden="true" /> },
         ]}
@@ -237,6 +266,11 @@ export function VoiceChatFields({
           )}
         </div>
       )}
+      <div className="flex justify-end">
+        <Button type="submit" className="rounded-full" disabled={!canOpen}>
+          Open VC
+        </Button>
+      </div>
     </fieldset>
   );
 }
