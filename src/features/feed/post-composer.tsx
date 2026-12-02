@@ -384,6 +384,14 @@ function AuthenticatedPostComposer({
     setDraftId(chosen.id);
     setBaseline(snapshotOf(chosen.content, loadedGif, chosen.poll, chosen.imageIds, null));
     textarea.current?.focus();
+    if (chosen.imageIds.length) return;
+    try {
+      await deletePostDraft(chosen.id);
+      setDraftId(null);
+      setBaseline(EMPTY_SNAPSHOT);
+    } catch (cause) {
+      toast.add({ type: "error", title: "Draft wasn't removed", description: errorMessage(cause) });
+    }
   }
 
   async function removeDraft(removed: PostDraft) {

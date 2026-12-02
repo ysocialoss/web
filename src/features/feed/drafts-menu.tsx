@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Hourglass, NotepadText, PencilLine, Search, Trash2, Vote } from "lucide-react";
+import { Hourglass, NotepadText, Search, Trash2, Vote } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -136,20 +136,14 @@ export function DraftsMenu({
       <DialogTrigger
         render={
           <IconButton
-            label={`Drafts (${drafts.length})`}
+            label="Drafts"
             type="button"
             disabled={disabled}
-            className="relative rounded-full text-muted-foreground"
+            className="rounded-full text-muted-foreground"
           />
         }
       >
         <NotepadText aria-hidden="true" />
-        <span
-          aria-hidden="true"
-          className="absolute -top-0.5 -right-0.5 grid min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] leading-4 font-semibold text-primary-foreground"
-        >
-          {drafts.length}
-        </span>
       </DialogTrigger>
       <DialogContent className="sm:h-[calc(100dvh-4rem)] sm:max-h-[56rem] sm:max-w-3xl sm:grid-rows-[auto_auto_minmax(0,1fr)] max-sm:min-h-[75dvh]">
         <DialogHeader className="pr-10">
@@ -185,16 +179,25 @@ export function DraftsMenu({
                 <span>Edited {timeAgo(draft.updatedAt)}</span>
                 <ExpiryNotice draft={draft} />
               </div>
-              <p className="mt-2 line-clamp-6 text-sm break-words whitespace-pre-wrap">
-                {draft.content.trim() || (
-                  <span className="text-muted-foreground">No text, attachments only</span>
-                )}
-              </p>
-              <DraftAttachments draft={draft} />
-              <div className="mt-4 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                className="mt-2 block w-full cursor-pointer rounded-lg text-left focus-visible:outline-2 focus-visible:outline-ring"
+                onClick={() => {
+                  setOpen(false);
+                  onPick(draft);
+                }}
+              >
+                <p className="line-clamp-6 text-sm break-words whitespace-pre-wrap">
+                  {draft.content.trim() || (
+                    <span className="text-muted-foreground">No text, attachments only</span>
+                  )}
+                </p>
+                <DraftAttachments draft={draft} />
+              </button>
+              <div className="mt-4 flex items-center justify-end gap-2">
                 {confirming === draft.id ? (
                   <>
-                    <span className="text-sm">Delete this draft?</span>
+                    <span className="mr-auto text-sm">Delete this draft?</span>
                     <span className="flex gap-2">
                       <Button variant="ghost" size="sm" onClick={() => setConfirming(null)}>
                         Keep
@@ -212,26 +215,15 @@ export function DraftsMenu({
                     </span>
                   </>
                 ) : (
-                  <>
-                    <Button
-                      size="sm"
-                      onClick={() => {
-                        setOpen(false);
-                        onPick(draft);
-                      }}
-                    >
-                      <PencilLine aria-hidden="true" /> Continue editing
-                    </Button>
-                    <IconButton
-                      label="Delete draft"
-                      type="button"
-                      size="icon-sm"
-                      className="rounded-full text-muted-foreground"
-                      onClick={() => setConfirming(draft.id)}
-                    >
-                      <Trash2 aria-hidden="true" />
-                    </IconButton>
-                  </>
+                  <IconButton
+                    label="Delete draft"
+                    type="button"
+                    size="icon-sm"
+                    className="rounded-full text-muted-foreground"
+                    onClick={() => setConfirming(draft.id)}
+                  >
+                    <Trash2 aria-hidden="true" />
+                  </IconButton>
                 )}
               </div>
             </li>
