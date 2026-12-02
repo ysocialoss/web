@@ -67,27 +67,24 @@ export function PostVoiceChat({
     <div
       data-post-voice-chat={ended ? "ended" : "live"}
       className={cn(
-        "mt-3 flex min-w-0 items-center gap-3 rounded-xl border px-3 py-2.5 text-sm transition-colors duration-500",
-        ended ? "border-border" : "border-green-500/30 bg-green-500/5",
+        "mt-3 flex min-w-0 items-center gap-3 rounded-xl px-3 py-2.5 text-sm",
+        ended ? "border border-border" : "bg-linear-to-br from-green-800 via-[#0a2514] via-50% to-neutral-950 text-white",
       )}
     >
       <span
         aria-hidden="true"
         className={cn(
           "relative grid size-9 shrink-0 place-items-center rounded-full",
-          ended ? "bg-muted text-muted-foreground" : "bg-green-500/15 text-green-600 dark:text-green-400",
+          ended ? "bg-muted text-muted-foreground" : "bg-white/15 text-white",
         )}
       >
-        {!ended && (
-          <span className="absolute inset-0 animate-ping rounded-full bg-green-500/20 [animation-duration:2s] motion-reduce:hidden" />
-        )}
         <AudioLines className="relative size-4" />
       </span>
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1.5 font-semibold">
           {ended ? "Voice chat ended" : here ? "You're in this voice chat" : "Live voice chat"}
         </p>
-        <p className="flex items-center gap-1 text-xs text-muted-foreground">
+        <p className={cn("flex items-center gap-1 text-xs", ended ? "text-muted-foreground" : "text-white/75")}>
           <Tooltip>
             <TooltipTrigger
               closeOnClick={false}
@@ -117,17 +114,18 @@ export function PostVoiceChat({
         <AvatarCircles
           people={faces.slice(0, 3)}
           extra={Math.max(0, count - 3)}
+          hatless
           className="hidden shrink-0 sm:flex"
         />
       )}
       {!ended && (here ? (
-        <Button size="sm" variant="secondary" className="shrink-0 rounded-full" onClick={() => void leaveVoiceChat()}>
+        <Button size="sm" className="shrink-0 rounded-full bg-white/15 text-white hover:bg-white/25" onClick={() => void leaveVoiceChat()}>
           Leave
         </Button>
       ) : (
         <Button
           size="sm"
-          className="shrink-0 rounded-full"
+          className="shrink-0 rounded-full bg-white text-green-950 hover:bg-white/90"
           disabled={!canJoin || joining}
           onClick={() => void joinVoiceChat({ postId, title, hostId: chat.hostId })}
         >

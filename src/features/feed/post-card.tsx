@@ -14,6 +14,7 @@ import { ProfileHoverLink } from "@/features/profile/profile-hover-link";
 import { MentionLink } from "./mention-text";
 import { MentionTextarea } from "./mention-textarea";
 import { PostActions } from "./post-actions";
+import { currentVoiceChat, joinVoiceChat } from "@/lib/voice-chat";
 import { PostText } from "./post-text";
 import { languageName, usePostTranslation, useTranslationAvailable } from "@/lib/translation";
 import { hasTooManyBlankLines, limitBlankLines } from "./post-content";
@@ -167,6 +168,14 @@ export function PostCard({
       return;
     // Dragging to select ends in a click too; keep the selection.
     if (window.getSelection()?.toString()) return;
+    if (post.voiceChat) {
+      const live = post.voiceChat.endedAt === null;
+      const session = currentVoiceChat();
+      const inside = session.postId === post.id && session.status !== "idle";
+      if (live && !inside && feed.canPost)
+        void joinVoiceChat({ postId: post.id, title: post.content, hostId: post.voiceChat.hostId });
+      return;
+    }
     const path = `/posts/${post.id}`;
     if (event.metaKey || event.ctrlKey) {
       trackFeedEvent("open", post.id);
@@ -558,7 +567,7 @@ export function PostCard({
               onVote={(optionIndex) => feed.vote(post, optionIndex)}
             />
           )}
-          <PostActions post={post} feed={feed} />
+          {!post.voiceChat && <PostActions post={post} feed={feed} />}
           {post.friendLikes > 0 && (
             <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
               <AvatarCircles
