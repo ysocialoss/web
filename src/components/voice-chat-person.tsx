@@ -135,11 +135,7 @@ function PersonPanel({ person, chat, host }: { person: VoiceChatPerson; chat: Vo
         </div>
       ) : (
         <>
-          <div className="space-y-2 rounded-xl bg-muted/60 px-3 py-2.5">
-            <div className="flex items-center justify-between text-xs font-medium">
-              <span>Volume for you</span>
-              <span className="text-muted-foreground tabular-nums">{person.mutedForMe ? "Muted" : `${percent}%`}</span>
-            </div>
+          <div>
             <div className="flex items-center gap-2">
               <IconButton
                 label={person.mutedForMe ? `Unmute ${person.name} for you` : `Mute ${person.name} for you`}
@@ -160,6 +156,9 @@ function PersonPanel({ person, chat, host }: { person: VoiceChatPerson; chat: Vo
                 thumbLabel={`Volume for ${person.name}`}
                 onValueChange={(value) => setPersonVolume(person.id, (Array.isArray(value) ? value[0] : value) / 100)}
               />
+              <span className="w-10 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
+                {person.mutedForMe ? "Muted" : `${percent}%`}
+              </span>
             </div>
           </div>
 
@@ -176,8 +175,8 @@ function PersonPanel({ person, chat, host }: { person: VoiceChatPerson; chat: Vo
                   />
                   <ActionRow
                     icon={UserX}
-                    label={confirmKick ? `Kick ${person.name}?` : "Kick"}
-                    hint={confirmKick ? "Press again. They can't come back." : "Remove them from this chat"}
+                    label={confirmKick ? `Kick ${person.name}?` : "Kick from this vc"}
+                    hint={confirmKick ? "Press again. They can't come back." : undefined}
                     destructive
                     onClick={() => {
                       if (!confirmKick) setConfirmKick(true);

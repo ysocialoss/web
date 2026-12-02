@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { Link } from "react-router";
-import { AnimatePresence } from "motion/react";
+import { AnimatePresence, animate, useMotionValue } from "motion/react";
 import * as m from "motion/react-m";
 import NumberFlow from "@number-flow/react";
 import { ChevronUp, HeadphoneOff, Headphones, Mic, MicOff, PhoneOff, Volume2, X } from "lucide-react";
@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
+import { setVoiceChatLarge } from "@/lib/voice-chat-ui";
 import { SpeakerAvatar } from "./speaker-avatar";
 import { PersonBadges, PersonPopover } from "./voice-chat-person";
 import {
@@ -23,6 +24,11 @@ import {
 } from "@/lib/voice-chat";
 
 const spring = { type: "spring", stiffness: 390, damping: 34 } as const;
+const AUTO_COMPACT_MS = 5000;
+const SCROLL_DOWN_PX = 24;
+const COMPACT_SIZE = 48;
+const EDGE_MARGIN = 12;
+const HOME_SNAP_PX = 72;
 const isActive = (status: VoiceChatSession["status"]) =>
   status === "connecting" || status === "live" || status === "reconnecting";
 
@@ -49,10 +55,184 @@ function statusLine(chat: VoiceChatSession) {
 export function VoiceChatFrame({ viewerId }: { viewerId: string | null }) {
   const chat = useVoiceChat();
   const [expanded, setExpanded] = useState(false);
+  const [view, setView] = useState({ postId: chat.postId, compact: false, interacted: false });
+  const barRef = useRef<HTMLDivElement>(null);
+  const current = view.postId === chat.postId ? view : { postId: chat.postId, compact: false, interacted: false };
   const active = isActive(chat.status);
+  const compact = current.compact && active;
+  const update = (patch: Partial<typeof view>) =>
+    setView((previous) => ({
+      ...(previous.postId === chat.postId ? previous : { postId: chat.postId, compact: false, interacted: false }),
+      ...patch,
+    }));
+  const shrink = () => {
+    setExpanded(false);
+    update({ compact: true });
+  };
+  const toggleSize = () => {
+    if (compact) update({ compact: false, interacted: true });
+    else {
+      setExpanded(false);
+      update({ compact: true, interacted: true });
+    }
+  };
+  const shrinkRef = useRef(shrink);
+  useEffect(() => {
+    shrinkRef.current = shrink;
+  });
+
+  useEffect(() => {
+    if (chat.status !== "live" || current.compact || current.interacted) return;
+    const timer = window.setTimeout(() => shrinkRef.current(), AUTO_COMPACT_MS);
+    return () => window.clearTimeout(timer);
+  }, [chat.status, chat.postId, current.compact, current.interacted]);
+
+  useEffect(() => {
+    if (!active) return;
+    const tops = new WeakMap<EventTarget, number>();
+    let travelled = 0;
+    const onScroll = (event: Event) => {
+      const target = event.target;
+      if (target instanceof Node && barRef.current?.contains(target)) return;
+      if (target instanceof HTMLTextAreaElement) return;
+      const top =
+        target instanceof Document
+          ? (document.scrollingElement?.scrollTop ?? 0)
+          : target instanceof HTMLElement
+            ? target.scrollTop
+            : null;
+      if (top === null || !target) return;
+      const before = tops.get(target) ?? top;
+      tops.set(target, top);
+      if (top <= before) {
+        travelled = 0;
+        return;
+      }
+      travelled += top - before;
+      if (travelled >= SCROLL_DOWN_PX) {
+        travelled = 0;
+        shrinkRef.current();
+      }
+    };
+    document.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    return () => document.removeEventListener("scroll", onScroll, { capture: true });
+  }, [active]);
+
+  const large = chat.status !== "idle" && !compact;
+  useEffect(() => {
+    setVoiceChatLarge(large);
+    return () => setVoiceChatLarge(false);
+  }, [large]);
+  const markInteracted = () => {
+    if (!current.interacted) update({ interacted: true });
+  };
+  const me = chat.people.find((person) => person.local);
+  const silenced = chat.muted || chat.deafened || chat.hostMuted;
   const shown = chat.status !== "idle";
+  const x = useMotionValue(0);
+  const y = useMotionValue(0);
+  const dragged = useRef(false);
+  const compactPos = useRef({ x: 0, y: 0 });
+  const [reading, setReading] = useState<{ left: number; width: number } | null>(null);
+  useEffect(() => {
+    const target = compact ? compactPos.current : { x: 0, y: 0 };
+    const moveX = animate(x, target.x, spring);
+    const moveY = animate(y, target.y, spring);
+    return () => {
+      moveX.stop();
+      moveY.stop();
+    };
+  }, [compact, x, y]);
+  useEffect(() => {
+    const measure = () => {
+      const section = document.querySelector("main > section");
+      if (!section) return setReading(null);
+      const rect = section.getBoundingClientRect();
+      setReading((previous) =>
+        previous && previous.left === Math.round(rect.left) && previous.width === Math.round(rect.width)
+          ? previous
+          : { left: Math.round(rect.left), width: Math.round(rect.width) },
+      );
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(document.body);
+    const section = document.querySelector("main > section");
+    if (section) observer.observe(section);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [shown]);
+  const dragOrigin = useRef<{ px: number; py: number; x: number; y: number; left: number; top: number } | null>(null);
+  function restingBox() {
+    const rect = barRef.current?.getBoundingClientRect();
+    if (!rect) return null;
+    return { left: rect.left - x.get(), top: rect.top - y.get() };
+  }
+  function startDrag(event: PointerEvent<HTMLElement>) {
+    if (!compact || event.button !== 0) return;
+    const box = restingBox();
+    if (!box) return;
+    dragOrigin.current = { px: event.clientX, py: event.clientY, x: x.get(), y: y.get(), ...box };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+  function moveDrag(event: PointerEvent<HTMLElement>) {
+    const origin = dragOrigin.current;
+    if (!origin) return;
+    const dx = event.clientX - origin.px;
+    const dy = event.clientY - origin.py;
+    if (!dragged.current && Math.hypot(dx, dy) < 4) return;
+    dragged.current = true;
+    const minX = EDGE_MARGIN - origin.left;
+    const maxX = window.innerWidth - COMPACT_SIZE - EDGE_MARGIN - origin.left;
+    const minY = EDGE_MARGIN - origin.top;
+    const maxY = window.innerHeight - COMPACT_SIZE - EDGE_MARGIN - origin.top;
+    x.set(Math.min(Math.max(origin.x + dx, minX), maxX));
+    y.set(Math.min(Math.max(origin.y + dy, minY), maxY));
+  }
+  function endDrag() {
+    if (!dragOrigin.current) return;
+    dragOrigin.current = null;
+    if (dragged.current) snapToEdge();
+  }
+  function snapToEdge() {
+    const box = restingBox();
+    if (!box) return;
+    const near = Math.hypot(x.get(), y.get()) < HOME_SNAP_PX;
+    let next = { x: 0, y: 0 };
+    if (!near) {
+      const left = box.left + x.get();
+      const top = box.top + y.get();
+      const edgeLeft =
+        left + COMPACT_SIZE / 2 < window.innerWidth / 2
+          ? EDGE_MARGIN
+          : window.innerWidth - COMPACT_SIZE - EDGE_MARGIN;
+      const edgeTop = Math.min(Math.max(top, EDGE_MARGIN), window.innerHeight - COMPACT_SIZE - EDGE_MARGIN);
+      next = { x: edgeLeft - box.left, y: edgeTop - box.top };
+    }
+    compactPos.current = next;
+    void animate(x, next.x, spring);
+    void animate(y, next.y, spring);
+  }
+  const settleRef = useRef({ snap: snapToEdge, compact });
+  useEffect(() => {
+    settleRef.current = { snap: snapToEdge, compact };
+  });
+  useEffect(() => {
+    if (!settleRef.current.compact || (compactPos.current.x === 0 && compactPos.current.y === 0)) return;
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => settleRef.current.snap());
+    });
+    return () => {
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(second);
+    };
+  }, [reading]);
   const host = viewerId !== null && chat.hostId === viewerId;
-  const talking = chat.people.some((person) => person.speaking && !person.muted);
+  const meTalking = Boolean(me?.speaking) && !silenced;
   const waiting = chat.status === "connecting" || chat.status === "reconnecting";
   const status = statusLine(chat);
   const kickNeeded = kickVotesNeeded(chat.people.length);
@@ -60,19 +240,9 @@ export function VoiceChatFrame({ viewerId }: { viewerId: string | null }) {
   return (
     <>
       <div
-        aria-hidden="true"
-        data-voice-chat-border={chat.status}
-        className={cn(
-          "pointer-events-none fixed inset-0 z-[70] transition-[opacity,box-shadow] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none",
-          active ? "opacity-100" : "opacity-0",
-          waiting
-            ? "animate-pulse shadow-[inset_0_0_0_2px_var(--color-amber-500),inset_0_0_32px_-12px_var(--color-amber-500)]"
-            : talking
-              ? "shadow-[inset_0_0_0_2px_var(--color-green-500),inset_0_0_56px_-10px_var(--color-green-500)]"
-              : "shadow-[inset_0_0_0_2px_var(--color-green-500),inset_0_0_28px_-14px_var(--color-green-500)]",
-        )}
-      />
-      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-[45] flex justify-center px-4 md:bottom-6">
+        style={reading ? { left: reading.left, width: reading.width, right: "auto" } : undefined}
+        className="pointer-events-none fixed inset-x-0 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-[45] flex justify-center px-4 md:bottom-6"
+      >
         <AnimatePresence onExitComplete={() => setExpanded(false)}>
           {shown && (
             <m.div
@@ -81,12 +251,80 @@ export function VoiceChatFrame({ viewerId }: { viewerId: string | null }) {
               aria-label="Voice chat"
               data-voice-chat-bar={chat.status}
               data-people={chat.people.length}
-              initial={{ opacity: 0, y: 16, scale: 0.96 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 16, scale: 0.96 }}
+              ref={barRef}
+              onPointerDownCapture={() => {
+                dragged.current = false;
+                markInteracted();
+              }}
+              onKeyDownCapture={markInteracted}
+              style={{ x, y }}
+              onPointerDown={startDrag}
+              onPointerMove={moveDrag}
+              onPointerUp={endDrag}
+              onPointerCancel={endDrag}
+              onClick={() => {
+                if (!compact) return;
+                if (dragged.current) {
+                  dragged.current = false;
+                  return;
+                }
+                toggleSize();
+              }}
+              initial={{ opacity: 0, scale: 0.96, width: "100%", height: "auto", borderRadius: 16 }}
+              animate={{
+                opacity: 1,
+                scale: 1,
+                width: compact ? 48 : "100%",
+                height: compact ? 48 : "auto",
+                borderRadius: compact ? 14.4 : 16,
+              }}
+              exit={{ opacity: 0, scale: 0.96 }}
               transition={spring}
-              className="pointer-events-auto w-full max-w-sm overflow-hidden rounded-2xl border bg-card/95 text-card-foreground shadow-lg backdrop-blur-xl"
+              className={cn(
+                "pointer-events-auto relative max-w-sm text-card-foreground",
+                compact ? "cursor-grab touch-none bg-transparent [corner-shape:squircle] active:cursor-grabbing" : "border bg-card/95 shadow-lg backdrop-blur-xl",
+              )}
             >
+              <div className="relative overflow-hidden rounded-[inherit] [corner-shape:inherit]">
+              <AnimatePresence initial={false} mode="popLayout">
+                {compact ? (
+                  <m.div
+                    key="compact"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.15 }}
+                    className="size-12"
+                  >
+                    <button
+                      type="button"
+                      aria-label="Show voice chat controls"
+                      data-voice-chat-compact={silenced ? "silenced" : "open"}
+                      className="relative grid size-12 place-items-center rounded-[30%] outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {me ? (
+                        <SpeakerAvatar
+                          person={me}
+                          className={cn(
+                            "size-12 scale-100 ring-0",
+                            silenced && "after:border-2 after:border-red-500 after:mix-blend-normal dark:after:mix-blend-normal",
+                            meTalking && "after:border-2 after:border-green-500 after:mix-blend-normal dark:after:mix-blend-normal",
+                          )}
+                        />
+                      ) : (
+                        <Mic className="size-5 text-muted-foreground" aria-hidden="true" />
+                      )}
+                    </button>
+                  </m.div>
+                ) : (
+                  <m.div
+                    key="large"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.15 }}
+                    className="w-[min(24rem,calc(100vw-2rem))]"
+                  >
               <AnimatePresence initial={false}>
                 {expanded && active && (
                   <m.div
@@ -151,11 +389,10 @@ export function VoiceChatFrame({ viewerId }: { viewerId: string | null }) {
               <div className="flex items-center gap-2 py-2 pr-2 pl-3">
                 <button
                   type="button"
-                  aria-expanded={expanded}
-                  aria-label={expanded ? "Hide people in the voice chat" : "Show people in the voice chat"}
+                  aria-label="Minimize voice chat"
                   disabled={!active}
-                  onClick={() => setExpanded((open) => !open)}
-                  className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  onClick={toggleSize}
+                  className="shrink-0 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <span className="flex shrink-0 -space-x-2">
                     {chat.people.slice(0, 3).map((person) => (
@@ -167,17 +404,22 @@ export function VoiceChatFrame({ viewerId }: { viewerId: string | null }) {
                       </span>
                     )}
                   </span>
+                </button>
+                <button
+                  type="button"
+                  aria-expanded={expanded}
+                  aria-label={expanded ? "Hide people in the voice chat" : "Show people in the voice chat"}
+                  disabled={!active}
+                  onClick={() => setExpanded((open) => !open)}
+                  className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{chat.title || "Voice chat"}</span>
                     <span className="flex items-center gap-1.5 text-xs text-muted-foreground" aria-live="polite">
                       {chat.status === "live" ? (
                         <>
-                          <span aria-hidden="true" className="relative flex size-2">
-                            <span className="absolute inline-flex size-full animate-ping rounded-full bg-green-500/60 motion-reduce:hidden" />
-                            <span className="relative inline-flex size-2 rounded-full bg-green-500" />
-                          </span>
                           <span className="truncate">
-                            <NumberFlow value={chat.people.length} /> in voice chat
+                            <NumberFlow value={chat.people.length} /> in vc
                             {chat.deafened ? " · You're deafened" : chat.hostMuted ? " · Muted by host" : chat.muted && " · You're muted"}
                           </span>
                         </>
@@ -276,6 +518,25 @@ export function VoiceChatFrame({ viewerId }: { viewerId: string | null }) {
                   Open the voice chat post
                 </Link>
               )}
+                  </m.div>
+                )}
+              </AnimatePresence>
+              </div>
+              <AnimatePresence>
+                {compact && (
+                  <m.span
+                    key="count"
+                    aria-label={`${chat.people.length} in vc`}
+                    initial={{ opacity: 0, scale: 0.5 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.5 }}
+                    transition={spring}
+                    className="pointer-events-none absolute -top-1.5 -right-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[11px] leading-none font-semibold text-primary-foreground tabular-nums ring-2 ring-background"
+                  >
+                    <NumberFlow value={chat.people.length} />
+                  </m.span>
+                )}
+              </AnimatePresence>
             </m.div>
           )}
         </AnimatePresence>

@@ -9,6 +9,7 @@ export function SpeakerAvatar({ person, className }: { person: VoiceChatPerson; 
   return (
     <Avatar
       userId={person.id}
+      hatless
       data-speaking={talking ? "" : undefined}
       className={cn(
         "ring-2 ring-transparent ring-offset-2 ring-offset-card transition-[box-shadow,scale,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none",
