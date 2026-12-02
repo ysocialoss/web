@@ -9,15 +9,17 @@ function Avatar({
   size = "default",
   children,
   hat = false,
+  hatless = false,
   userId,
   ...props
 }: AvatarPrimitive.Root.Props & {
   size?: "default" | "sm" | "lg";
   hat?: boolean;
+  hatless?: boolean;
   userId?: string | null;
 }) {
   const viewerId = React.useContext(ViewerIdContext);
-  const hatted = hat || (!!userId && userId === viewerId);
+  const hatted = !hatless && (hat || (!!userId && userId === viewerId));
   return (
     <AvatarPrimitive.Root
       data-slot="avatar"
