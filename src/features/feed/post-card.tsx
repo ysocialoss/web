@@ -520,6 +520,8 @@ export function PostCard({
               url={post.voice.url}
               durationMs={post.voice.durationMs}
               peaks={post.voice.waveform}
+              name={post.voice.name}
+              uploaded={post.voice.kind === "audio"}
               pending={optimistic}
               postId={post.id}
               authorName={post.author.displayName}

@@ -378,6 +378,53 @@ test("deleting the account needs the handle typed and calls the API", async ({ p
   await expect(page).toHaveURL(/\/$/);
 });
 
+test("accounts awaiting approval can edit, export and delete their data", async ({ page }) => {
+  await page.route("**/auth/me", (route) => route.fulfill({ json: { ...session, pendingApproval: true } }));
+  await page.route("**/auth/approval/live", (route) => route.abort());
+  let saved: unknown;
+  let deleted: unknown;
+  await page.route("**/api/profiles/me", (route) => {
+    if (route.request().method() === "DELETE") {
+      deleted = route.request().postDataJSON();
+      return route.fulfill({ status: 204, body: "" });
+    }
+    saved = route.request().postDataJSON();
+    return route.fulfill({ json: { handle: "viewer", displayName: "Viewer Vic", bio: "New bio", pronouns: "they/them" } });
+  });
+  await page.route("**/auth/logout", (route) => route.fulfill({ status: 204, body: "" }));
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/settings/account");
+  const settings = page.getByRole("dialog", { name: "Account settings" });
+  const nav = settings.getByRole("navigation", { name: "Settings sections" });
+  await expect(nav.getByRole("button")).toHaveText(["Account", "Appearance", "Privacy and safety"]);
+  await settings.getByRole("button", { name: "Edit profile" }).click();
+  const edit = page.getByRole("dialog", { name: "Edit profile" });
+  await expect(edit.getByRole("tab", { name: "Profile", exact: true })).toBeVisible();
+  await expect(edit.getByRole("tab", { name: "Connections" })).toHaveCount(0);
+  await edit.getByLabel("Bio").fill("New bio");
+  await edit.getByRole("button", { name: "Done" }).click();
+  await expect.poll(() => saved).toEqual({ bio: "New bio" });
+  await expect(edit).toBeHidden();
+  await nav.getByRole("button", { name: "Privacy and safety" }).click();
+  await expect(settings.getByRole("button", { name: "Download" })).toBeVisible();
+  await expect(settings.getByText("Blocked accounts")).toHaveCount(0);
+  await nav.getByRole("button", { name: "Account", exact: true }).click();
+  await settings.getByRole("button", { name: "Delete", exact: true }).click();
+  await page.getByLabel(/Type/).fill("@viewer");
+  await page.getByRole("button", { name: "Delete account" }).last().click();
+  await expect.poll(() => deleted).toEqual({ handle: "viewer" });
+});
+
+test("accounts awaiting approval can edit from their profile page", async ({ page }) => {
+  await page.route("**/auth/me", (route) => route.fulfill({ json: { ...session, pendingApproval: true } }));
+  await page.route("**/auth/approval/live", (route) => route.abort());
+  await page.goto("/@viewer");
+  await page.getByRole("button", { name: "Edit profile" }).first().click();
+  const edit = page.getByRole("dialog", { name: "Edit profile" });
+  await expect(edit.getByLabel("Bio")).toBeVisible();
+  await expect(edit.getByRole("tab", { name: "Connections" })).toHaveCount(0);
+});
+
 test("connecting a provider sends you to its authorize page", async ({ page }) => {
   let body: unknown;
   await page.route("**/api/connections/discord/connect", (route) => {

@@ -107,9 +107,13 @@ const repostContextSchema = z.object({
 export type RepostContext = z.infer<typeof repostContextSchema>;
 const repostedBySchema = z._default(z.record(z.string(), repostContextSchema), {});
 const postGifSchema = z.object({ url: z.string(), title: z.string() });
+// A recorded voice message, or an uploaded audio file (kind "audio", served as Ogg/Opus).
 const voiceSchema = z.object({
-  url: z.string(), durationMs: z.int().check(z.gte(2000)).check(z.lte(120000)), bytes: z.int().check(z.positive()),
+  url: z.string(), durationMs: z.int().check(z.gte(1000)).check(z.lte(600000)), bytes: z.int().check(z.positive()),
   waveform: z.optional(z.array(z.int().check(z.gte(0)).check(z.lte(100))).check(z.length(48))),
+  kind: z.optional(z.enum(["voice", "audio"])),
+  name: z.optional(z.string()),
+  bitrate: z.optional(z.int()),
 });
 const voiceDraftSchema = z.extend(voiceSchema, { token: z.string() });
 const voiceJobSchema = z.union([voiceDraftSchema, z.object({ pending: z.literal(true) })]);
@@ -698,6 +702,10 @@ const traceCodes: Record<string, number> = {
   invalid_draft_attachment: 5029,
   draft_not_found: 5030,
   feed_anchor_not_found: 5031,
+  invalid_audio: 5032,
+  audio_too_short: 5033,
+  audio_too_long: 5034,
+  audio_format_required: 5035,
   // gif
   invalid_gif_selection: 6001,
   invalid_search: 6002,
@@ -707,6 +715,7 @@ const traceCodes: Record<string, number> = {
   // api
   route_not_found: 7001,
   unexpected_response: 7002,
+  rate_limited: 7003,
   invalid_report: 8001,
   own_content: 8002,
   report_rate_limited: 8003,
@@ -892,6 +901,12 @@ function friendlyMessage(error: unknown) {
     if (error.status === 413 && error.endpoint?.includes("/api/post-images"))
       return "Images can be up to 8 MB each.";
     if (error.message === "voice_too_long") return "Voice messages can be at most 2 minutes long.";
+    if (error.message === "audio_too_short") return "Audio files must be at least 1 second long.";
+    if (error.message === "audio_too_long") return "Audio files can be at most 10 minutes long.";
+    if (error.message === "invalid_audio" || error.message === "audio_format_required")
+      return "This file could not be read. Choose an MP3, WAV, or FLAC file.";
+    if (error.status === 413 && error.endpoint?.includes("/api/voices/audio"))
+      return "Audio files can be up to 50 MB.";
     if (error.message === "invalid_voice" || error.message === "voice_audio_required")
       return "This recording could not be read. Please record it again.";
     if (error.message === "voice_job_not_found") return "This recording expired. Please record it again.";
@@ -1584,6 +1599,11 @@ export const api = {
   uploadVoice: (audio: Blob, id: string) =>
     sendRequest("/api/voices", voiceJobSchema, "POST", audio, AbortSignal.timeout(25_000), {
       "Idempotency-Key": id,
+    }),
+  uploadAudio: (file: File, id: string) =>
+    sendRequest("/api/voices/audio", voiceJobSchema, "POST", file, AbortSignal.timeout(120_000), {
+      "Idempotency-Key": id,
+      "X-Audio-Name": encodeURIComponent(file.name.slice(0, 200)),
     }),
   voiceJob: async (id: string, signal: AbortSignal) => {
     try {

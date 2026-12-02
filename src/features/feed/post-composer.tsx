@@ -491,7 +491,7 @@ function AuthenticatedPostComposer({
       <DraftLeaveGuard
         dirty={dirty}
         canSave={canSaveDraft}
-        unsavable={voiceChat ? "Voice chats can't be saved in drafts." : "Voice messages can't be saved in drafts."}
+        unsavable={voiceChat ? "Voice chats can't be saved in drafts." : voice?.kind === "audio" ? "Audio files can't be saved in drafts." : "Voice messages can't be saved in drafts."}
         saving={savingDraft}
         onSave={saveDraft}
         onDiscard={discardPost}
@@ -752,7 +752,7 @@ function AuthenticatedPostComposer({
                   <LimitRing length={length} />
                   {draftsEnabled && (
                     <IconButton
-                      label={voice ? "Voice messages can't be saved in drafts" : "Save draft"}
+                      label={voice ? `${voice.kind === "audio" ? "Audio files" : "Voice messages"} can't be saved in drafts` : "Save draft"}
                       type="button"
                       className="rounded-full text-muted-foreground"
                       disabled={!canSaveDraft || savingDraft}
