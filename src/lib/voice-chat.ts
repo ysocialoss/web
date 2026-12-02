@@ -88,6 +88,10 @@ export function useVoiceChat() {
   return useSyncExternalStore(subscribe, () => state, () => idle);
 }
 
+export function useVoiceChatSelector<T>(select: (session: VoiceChatSession) => T) {
+  return useSyncExternalStore(subscribe, () => select(state), () => select(idle));
+}
+
 export function currentVoiceChat() {
   return state;
 }
@@ -174,13 +178,27 @@ function syncPeople() {
     person(local, true),
     ...[...room.remoteParticipants.values()].map((participant) => person(participant, false)),
   ].map((entry) => ({ ...entry, kickVoters: entry.kickVoters.filter((id) => present.has(id)) }));
-  commit({
-    people,
+  const next = {
+    people: samePeople(state.people, people) ? state.people : people,
     muted: !local.isMicrophoneEnabled,
     deafened,
     hostMuted: local.attributes.hostMuted === "1" || !local.permissions?.canPublish,
     audioBlocked: !room.canPlaybackAudio,
-  });
+  };
+  if ((Object.keys(next) as (keyof typeof next)[]).every((key) => state[key] === next[key])) return;
+  commit(next);
+}
+
+function samePeople(before: VoiceChatPerson[], after: VoiceChatPerson[]) {
+  return (
+    before.length === after.length &&
+    before.every((person, index) => {
+      const other = after[index];
+      return (Object.keys(person) as (keyof VoiceChatPerson)[]).every((key) =>
+        key === "kickVoters" ? person.kickVoters.join() === other.kickVoters.join() : person[key] === other[key],
+      );
+    })
+  );
 }
 
 // Everyone's loudness: the app-wide voice volume × this person's own slider, or silence.

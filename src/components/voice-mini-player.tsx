@@ -7,7 +7,7 @@ import {
   stopVoice,
   useVoicePlayback,
 } from "@/lib/voice-playback";
-import { useVoiceChat } from "@/lib/voice-chat";
+import { useVoiceChatSelector } from "@/lib/voice-chat";
 import { cn } from "@/lib/utils";
 
 function clock(seconds: number) {
@@ -17,8 +17,7 @@ function clock(seconds: number) {
 export function VoiceMiniPlayer() {
   const playback = useVoicePlayback();
   const { pathname } = useLocation();
-  // The voice chat bar sits in the same spot, so the player moves up above it.
-  const inVoiceChat = useVoiceChat().status !== "idle";
+  const inVoiceChat = useVoiceChatSelector((session) => session.status !== "idle");
   const { track } = playback;
   if (!track || track.preview || pathname === track.href) return null;
   const progress =

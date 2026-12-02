@@ -7,7 +7,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { api, type PostVoiceChat as VoiceChat, type VoiceChatState } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { joinVoiceChat, leaveVoiceChat, useVoiceChat } from "@/lib/voice-chat";
+import { joinVoiceChat, leaveVoiceChat, useVoiceChatSelector } from "@/lib/voice-chat";
 
 const audiences = {
   people: { icon: Users, label: "Invited people only" },
@@ -28,11 +28,16 @@ function useParticipants(postId: string, chat: VoiceChat) {
   useEffect(() => {
     if (!key) return;
     const controller = new AbortController();
-    api.voiceChat(postId, controller.signal).then(
-      (state) => setPeople({ key, users: state.participants }),
-      () => undefined,
-    );
-    return () => controller.abort();
+    const timer = window.setTimeout(() => {
+      api.voiceChat(postId, controller.signal).then(
+        (state) => setPeople({ key, users: state.participants }),
+        () => undefined,
+      );
+    }, 300);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [key, postId]);
   return people.key === key ? people.users : [];
 }
@@ -49,17 +54,16 @@ export function PostVoiceChat({
   chat: VoiceChat;
   canJoin: boolean;
 }) {
-  const session = useVoiceChat();
+  const session = useVoiceChatSelector((current) => (current.postId === postId ? current : null));
   const ended = chat.endedAt !== null;
-  const mine = session.postId === postId;
-  const here = mine && (session.status === "live" || session.status === "reconnecting");
-  const joining = mine && session.status === "connecting";
+  const here = session !== null && (session.status === "live" || session.status === "reconnecting");
+  const joining = session?.status === "connecting";
   const fetched = useParticipants(postId, chat);
   // While we're in it, our own session knows best (and updates instantly).
-  const faces = here
+  const faces = session && here
     ? session.people.map((person) => ({ id: person.id, handle: person.handle, displayName: person.name, avatarUrl: person.avatarUrl }))
     : fetched;
-  const count = here ? session.people.length : chat.participantCount;
+  const count = session && here ? session.people.length : chat.participantCount;
   const audience = audiences[chat.audience];
   const AudienceIcon = audience.icon;
 

@@ -61,10 +61,13 @@ export function VoiceChatFrame({ viewerId }: { viewerId: string | null }) {
   const active = isActive(chat.status);
   const compact = current.compact && active;
   const update = (patch: Partial<typeof view>) =>
-    setView((previous) => ({
-      ...(previous.postId === chat.postId ? previous : { postId: chat.postId, compact: false, interacted: false }),
-      ...patch,
-    }));
+    setView((previous) => {
+      const base = previous.postId === chat.postId ? previous : { postId: chat.postId, compact: false, interacted: false };
+      const next = { ...base, ...patch };
+      return next.postId === previous.postId && next.compact === previous.compact && next.interacted === previous.interacted
+        ? previous
+        : next;
+    });
   const shrink = () => {
     setExpanded(false);
     update({ compact: true });
