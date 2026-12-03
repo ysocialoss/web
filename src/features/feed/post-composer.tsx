@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { ArrowUp, ChartNoAxesColumn, Plus, Save, X } from "lucide-react";
+import { ArrowUp, AudioLines, ChartNoAxesColumn, Plus, Save, X } from "lucide-react";
+import { flushSync } from "react-dom";
 import { IconButton } from "@/components/ui/icon-button";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -17,6 +18,7 @@ import type { FeedState } from "./use-feed";
 import { GifPicker } from "@/features/gifs/gif-picker";
 import { EASTER_EGG_GIF, useEasterEggChord } from "@/features/gifs/easter-egg";
 import {
+  api,
   errorMessage,
   pollDraftSchema,
   type GifSearchItem,
@@ -37,7 +39,9 @@ import {
 import { QuotedPostCard } from "./quoted-post";
 import { QuoteText, pickQuote, type ComposerQuote } from "./composer-quote";
 import { quoteOf } from "./quote";
-import { VoiceRecorder } from "./voice-recorder";
+import { audioUploadAccept, isAudioUpload, VoiceRecorder, type VoiceRecorderHandle } from "./voice-recorder";
+import { VoiceChatFields, voiceChatDraftReady, type VoiceChatDraft } from "./voice-chat-fields";
+import { joinVoiceChat } from "@/lib/voice-chat";
 import { ImageCropDialog } from "@/components/image-crop-dialog";
 import { postImageAccept, usePostImageDrafts } from "./post-image-drafts";
 import { renderShortcodes } from "@/lib/emoji";
@@ -209,12 +213,15 @@ function AuthenticatedPostComposer({
   const [published, setPublished] = useState(false);
   const [gifPickerOpen, setGifPickerOpen] = useState(false);
   const images = usePostImageDrafts(feed.viewerId);
-  const imageInput = useRef<HTMLInputElement>(null);
+  const voiceRecorder = useRef<VoiceRecorderHandle>(null);
+  const attachmentInput = useRef<HTMLInputElement>(null);
   const [gif, setGif] = useState<GifSearchItem | null>(null);
   const [poll, setPoll] = useState<PollDraft | null>(null);
   const [voice, setVoice] = useState<VoiceDraft>();
   const [voiceBusy, setVoiceBusy] = useState(false);
   const [voiceKey, setVoiceKey] = useState(0);
+  const [voiceChat, setVoiceChat] = useState<VoiceChatDraft | null>(null);
+  const [startingChat, setStartingChat] = useState(false);
   // Kept here, not in the feed state: typing must not re-render every post.
   const [draft, setDraft] = useState("");
   const [height, setHeight] = useState<number>();
@@ -247,8 +254,21 @@ function AuthenticatedPostComposer({
     hasContent &&
     snapshotOf(draft, gif, poll, images.ids, voice?.token ?? null) !== baseline;
   const canSaveDraft =
-    draftsEnabled && hasContent && voice === undefined && !voiceBusy && !images.busy && length <= LIMIT;
-  const valid =
+    draftsEnabled && hasContent && voiceChat === null && voice === undefined && !voiceBusy && !images.busy && length <= LIMIT;
+  // A voice chat post is a title only: no media, poll or quote.
+  const chatValid =
+    voiceChat !== null &&
+    feed.canPost &&
+    !startingChat &&
+    !quote &&
+    length > 0 &&
+    length <= LIMIT &&
+    gif === null &&
+    poll === null &&
+    voice === undefined &&
+    images.ids.length === 0 &&
+    voiceChatDraftReady(voiceChat);
+  const valid = voiceChat !== null ? chatValid :
     feed.canPost &&
     !voiceBusy &&
     !images.busy &&
@@ -406,8 +426,41 @@ function AuthenticatedPostComposer({
     }
   }
 
+  async function startVoiceChat(chat: VoiceChatDraft) {
+    setStartingChat(true);
+    try {
+      const { post } = await api.publish(
+        finalDraft.trim(), crypto.randomUUID(), undefined, undefined, undefined, undefined, [], undefined,
+        { audience: chat.audience, inviteeIds: chat.invitees.map(({ id }) => id) },
+      );
+      // Clear the composer before navigating: the leave guard reads the state of this
+      // render, so an unflushed draft would block the move to the new post.
+      // A saved draft that became this voice chat is used up, like a published post.
+      if (draftId) {
+        forgetPostDraft(draftId);
+        void deletePostDraft(draftId).catch(() => {});
+      }
+      flushSync(() => {
+        setVoiceChat(null);
+        setDraft("");
+        setDraftId(null);
+        setBaseline(EMPTY_SNAPSHOT);
+      });
+      textarea.current?.blur();
+      void joinVoiceChat({ postId: post.id, title: post.content, hostId: post.author.id });
+    } catch (cause) {
+      toast.add({ type: "error", title: "Voice chat wasn't started", description: errorMessage(cause) });
+    } finally {
+      setStartingChat(false);
+    }
+  }
+
   function publish() {
     if (!valid) return;
+    if (voiceChat) {
+      void startVoiceChat(voiceChat);
+      return;
+    }
     const publishedDraft = draftId;
     const started = quote
       ? feed.publishQuote(quote, finalDraft, gif, parsedPoll?.data, onConfirmed, voice, images.ids)
@@ -444,6 +497,7 @@ function AuthenticatedPostComposer({
       <DraftLeaveGuard
         dirty={dirty}
         canSave={canSaveDraft}
+        unsavable={voiceChat ? "Voice chats can't be saved in drafts." : voice?.kind === "audio" ? "Audio files can't be saved in drafts." : "Voice messages can't be saved in drafts."}
         saving={savingDraft}
         onSave={saveDraft}
         onDiscard={discardPost}
@@ -469,6 +523,7 @@ function AuthenticatedPostComposer({
             publish();
           }}
         >
+          <div className={voiceChat ? "hidden" : "contents"}>
           {gif && (
             <div className="w-full pt-2">
               <div className="relative w-fit max-w-full">
@@ -618,30 +673,47 @@ function AuthenticatedPostComposer({
               disabled={!feed.canPost}
             />
           )}
-          <input ref={imageInput} type="file" hidden multiple accept={postImageAccept}
-            aria-label="Choose images"
-            onChange={(event) => {
-              const files = Array.from(event.currentTarget.files ?? []);
-              event.currentTarget.value = "";
-              void images.add(files);
-            }} />
           <VoiceRecorder
             key={voiceKey}
+            ref={voiceRecorder}
             userId={feed.viewerId}
             disabled={!feed.canPost}
             onChange={setVoice}
             onBusyChange={setVoiceBusy}
             renderToolbar={(recordButton) => (
               <div className="-ml-2 flex shrink-0 basis-[calc(100%+0.5rem)] items-center gap-0.5">
+                <input ref={attachmentInput} type="file" hidden multiple
+                  accept={`${postImageAccept},${audioUploadAccept}`}
+                  aria-label="Choose images or audio"
+                  onChange={(event) => {
+                    const files = Array.from(event.currentTarget.files ?? []);
+                    event.currentTarget.value = "";
+                    const audio = files.filter(isAudioUpload);
+                    void images.add(files.filter((file) => !isAudioUpload(file)));
+                    if (audio.length) voiceRecorder.current?.uploadFiles(audio);
+                  }} />
                 <IconButton
-                  label="Attach images"
+                  label="Attach images or audio"
                   type="button"
                   className="rounded-full text-muted-foreground"
-                  disabled={!feed.canPost || images.busy || images.full}
-                  onClick={() => imageInput.current?.click()}
+                  disabled={!feed.canPost || images.busy || (images.full && (voice !== undefined || voiceBusy))}
+                  onClick={() => attachmentInput.current?.click()}
                 >
                   <Plus aria-hidden="true" />
                 </IconButton>
+                <DialogTrigger
+                  render={
+                    <IconButton
+                      label={gif ? "Change GIF" : "Add GIF"}
+                      type="button"
+                      disabled={!feed.canPost}
+                      className="rounded-full text-muted-foreground"
+                    />
+                  }
+                >
+                  <span className="text-[10px] font-semibold">GIF</span>
+                </DialogTrigger>
+                {recordButton}
                 {!poll && (
                   <IconButton
                     label="Add poll"
@@ -659,19 +731,17 @@ function AuthenticatedPostComposer({
                     <ChartNoAxesColumn aria-hidden="true" />
                   </IconButton>
                 )}
-                {recordButton}
-                <DialogTrigger
-                  render={
-                    <IconButton
-                      label={gif ? "Change GIF" : "Add GIF"}
-                      type="button"
-                      disabled={!feed.canPost}
-                      className="rounded-full text-muted-foreground"
-                    />
-                  }
-                >
-                  <span className="text-[10px] font-semibold">GIF</span>
-                </DialogTrigger>
+                {!quote && (
+                  <IconButton
+                    label="Start voice chat"
+                    type="button"
+                    className="rounded-full text-muted-foreground"
+                    disabled={!feed.canPost || gif !== null || poll !== null || voice !== undefined || voiceBusy || images.cards.length > 0}
+                    onClick={() => setVoiceChat({ audience: "friends", invitees: [] })}
+                  >
+                    <AudioLines aria-hidden="true" />
+                  </IconButton>
+                )}
                 {draftsEnabled && (
                   <DraftsMenu
                     drafts={savedDrafts}
@@ -684,7 +754,7 @@ function AuthenticatedPostComposer({
                   <LimitRing length={length} />
                   {draftsEnabled && (
                     <IconButton
-                      label={voice ? "Voice messages can't be saved in drafts" : "Save draft"}
+                      label={voice ? `${voice.kind === "audio" ? "Audio files" : "Voice messages"} can't be saved in drafts` : "Save draft"}
                       type="button"
                       className="rounded-full text-muted-foreground"
                       disabled={!canSaveDraft || savingDraft}
@@ -694,7 +764,7 @@ function AuthenticatedPostComposer({
                     </IconButton>
                   )}
                   <IconButton
-                    label={quote ? "Publish quote" : "Publish post"}
+                    label={quote ? "Publish quote" : voiceChat ? "Start voice chat now" : "Publish post"}
                     type="submit"
                     variant="default"
                     className="rounded-full"
@@ -706,6 +776,20 @@ function AuthenticatedPostComposer({
               </div>
             )}
           />
+          </div>
+          {voiceChat && (
+            <VoiceChatFields
+              value={voiceChat}
+              onChange={setVoiceChat}
+              onRemove={() => setVoiceChat(null)}
+              title={draft}
+              onTitleChange={setDraft}
+              maxTitleLength={LIMIT}
+              canOpen={chatValid}
+              viewerId={feed.viewerId}
+              disabled={!feed.canPost || startingChat}
+            />
+          )}
           <p id={helpId} className="sr-only">
             {feed.canPost
               ? "Enter adds a new line. Press Ctrl+Enter or Command+Enter to post. Maximum 2000 characters."

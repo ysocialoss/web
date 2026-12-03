@@ -16,6 +16,7 @@ const labels = {
   dm_invite: "Message invites",
   follow: "Follows",
   friend: "New friends",
+  voice_chat_invite: "Voice chat invites",
 } satisfies Record<NotificationPreferenceKind, string>;
 const groups: { title: string; kinds: NotificationPreferenceKind[] }[] = [
   {
@@ -24,7 +25,7 @@ const groups: { title: string; kinds: NotificationPreferenceKind[] }[] = [
   },
   {
     title: "Messages and connections",
-    kinds: ["dm_message", "dm_invite", "follow", "friend"],
+    kinds: ["dm_message", "dm_invite", "voice_chat_invite", "follow", "friend"],
   },
 ];
 

@@ -17,12 +17,14 @@ export function AvatarCircles({
   people,
   extra = 0,
   size = "md",
+  hatless = false,
   className,
 }: {
   people: AvatarCircle[];
   /** How many more people there are beyond the ones shown. */
   extra?: number;
   size?: "sm" | "md";
+  hatless?: boolean;
   className?: string;
 }) {
   return (
@@ -43,6 +45,7 @@ export function AvatarCircles({
         >
           <Avatar
             userId={person.id}
+            hatless={hatless}
             className={cn(
               size === "sm" ? "size-4" : "size-6",
               "rounded-full ring-2 ring-background after:rounded-full [corner-shape:round]",

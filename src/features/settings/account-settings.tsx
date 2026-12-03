@@ -101,6 +101,11 @@ const sections = [
   "Privacy and safety",
 ] as const;
 type SettingsSection = (typeof sections)[number];
+const pendingSections: ReadonlySet<SettingsSection> = new Set([
+  "Account",
+  "Appearance",
+  "Privacy and safety",
+]);
 const SelectedSection = createContext<SettingsSection>("Account");
 
 const sectionIcons: Record<SettingsSection, LucideIcon> = {
@@ -177,6 +182,7 @@ export function AccountSettingsModal({
         user={session.user}
         avatarUrl={session.avatarUrl}
         active={!session.pendingApproval && !session.ban}
+        editable={!session.ban}
       />
     );
   }
@@ -350,24 +356,31 @@ function SignedInSettings({
   user,
   avatarUrl,
   active,
+  editable,
 }: {
   auth: AuthState;
   user: SignedInUser;
   avatarUrl: string | null;
+  /** Approved and not banned: every section is available. */
   active: boolean;
+  /** Not banned: the profile, personal data and account stay under the user's control while awaiting approval. */
+  editable: boolean;
 }) {
   const own = useOwnProfile(user);
   const cosmetics = useCosmetics(user.id);
   const [params] = useSearchParams();
   const [selected, setSelected] = useState<SettingsSection>(() => {
-    if (!active) return "Appearance";
+    if (!editable) return "Appearance";
+    if (!active) return "Account";
     return params.has("connection") || params.has("domainconnect") || params.has("github")
       ? "Connections"
       : "Account";
   });
   const available: readonly SettingsSection[] = active
     ? sections
-    : sections.filter((section) => section === "Appearance");
+    : editable
+      ? sections.filter((section) => pendingSections.has(section))
+      : sections.filter((section) => section === "Appearance");
   const current = available.includes(selected) ? selected : "Appearance";
   const content = useRef<HTMLDivElement>(null);
   const [editOpen, setEditOpen] = useState(false);
@@ -428,7 +441,7 @@ function SignedInSettings({
           className="min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain sm:col-start-2 sm:row-span-2 sm:row-start-2"
         >
           <div className="mx-auto w-full max-w-2xl px-4 pt-5 pb-[calc(2rem+env(safe-area-inset-bottom))] sm:px-8 sm:pt-7 sm:pb-10">
-            {active && (
+            {editable && (
               <>
                 <Section title="Account">
                   <div className="overflow-hidden rounded-lg border bg-card text-card-foreground">
@@ -556,7 +569,7 @@ function SignedInSettings({
                     </div>
                   </div>
 
-                  <InviteSettings />
+                  {active && <InviteSettings />}
 
                   <SettingsGroup title="Danger zone">
                     <Row
@@ -576,20 +589,22 @@ function SignedInSettings({
                   </SettingsGroup>
                 </Section>
 
-                <Section title="Connections">
-                  {current === "Connections" && (
-                    <ConnectionsPanel
-                      returnTo="settings"
-                      onChange={own.retry}
-                      onGithubChange={(github) =>
-                        own.update((current) => ({
-                          ...current,
-                          profile: { ...current.profile, github },
-                        }))
-                      }
-                    />
-                  )}
-                </Section>
+                {active && (
+                  <Section title="Connections">
+                    {current === "Connections" && (
+                      <ConnectionsPanel
+                        returnTo="settings"
+                        onChange={own.retry}
+                        onGithubChange={(github) =>
+                          own.update((current) => ({
+                            ...current,
+                            profile: { ...current.profile, github },
+                          }))
+                        }
+                      />
+                    )}
+                  </Section>
+                )}
               </>
             )}
 
@@ -600,7 +615,7 @@ function SignedInSettings({
               <NamePaintSettings user={user} auth={auth} />
               <AdventSettings />
               <BrandingPicker />
-              {active && (
+              {editable && (
                 <SettingsGroup title="Navigation">
                   <NavigationEditor
                     userId={user.id}
@@ -612,57 +627,62 @@ function SignedInSettings({
             </Section>
 
             {active && (
-              <>
-                <Section title="Notifications">
-                  <SettingsGroup
-                    title="Push notifications"
-                    description="Alerts on this device, even when ysocial is closed."
-                  >
-                    <div className="px-4 py-3">
-                      <PushSettings />
-                    </div>
-                    <HidePreviewsRow userId={user.id} />
-                  </SettingsGroup>
-                  <NotificationPreferences userId={user.id} />
-                </Section>
-
-                <Section title="Privacy and safety">
-                  <SettingsGroup>
-                    <ReadReceiptsRow />
-                    <button
-                      type="button"
-                      aria-haspopup="dialog"
-                      onClick={() => setBlockedOpen(true)}
-                      className={linkRowClass}
-                    >
-                      <LinkRowBody
-                        title="Blocked accounts"
-                        description="See and unblock people you blocked."
-                      />
-                    </button>
-                    <Link to="/messages/devices" className={linkRowClass}>
-                      <LinkRowBody
-                        title="Chat devices"
-                        description="Manage the devices that can read your messages."
-                      />
-                    </Link>
-                  </SettingsGroup>
-                  <FeedActivitySettings
-                    userId={user.id}
-                    personalize={user.feedPersonalize}
-                    onChange={auth.updateFeedPersonalize}
-                  />
-                  <YourDataSettings />
-                </Section>
-              </>
+              <Section title="Notifications">
+                <SettingsGroup
+                  title="Push notifications"
+                  description="Alerts on this device, even when ysocial is closed."
+                >
+                  <div className="px-4 py-3">
+                    <PushSettings />
+                  </div>
+                  <HidePreviewsRow userId={user.id} />
+                </SettingsGroup>
+                <NotificationPreferences userId={user.id} />
+              </Section>
             )}
 
-            {active && profile && (
+            {editable && (
+              <Section title="Privacy and safety">
+                {active && (
+                  <>
+                    <SettingsGroup>
+                      <ReadReceiptsRow />
+                      <button
+                        type="button"
+                        aria-haspopup="dialog"
+                        onClick={() => setBlockedOpen(true)}
+                        className={linkRowClass}
+                      >
+                        <LinkRowBody
+                          title="Blocked accounts"
+                          description="See and unblock people you blocked."
+                        />
+                      </button>
+                      <Link to="/messages/devices" className={linkRowClass}>
+                        <LinkRowBody
+                          title="Chat devices"
+                          description="Manage the devices that can read your messages."
+                        />
+                      </Link>
+                    </SettingsGroup>
+                    <FeedActivitySettings
+                      userId={user.id}
+                      personalize={user.feedPersonalize}
+                      onChange={auth.updateFeedPersonalize}
+                    />
+                  </>
+                )}
+                <YourDataSettings />
+              </Section>
+            )}
+
+            {editable && profile && (
               <EditProfileDialog
                 open={editOpen}
                 onOpenChange={setEditOpen}
                 tab={editTab}
                 onTabChange={setEditTab}
+                showConnections={active}
                 userId={user.id}
                 profile={profile.profile}
                 paint={

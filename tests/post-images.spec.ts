@@ -72,7 +72,7 @@ test("removes image drafts and publishes a screened image without a caption", as
   });
 
   await page.goto("/");
-  const attach = page.getByRole("button", { name: "Attach images", exact: true });
+  const attach = page.getByRole("button", { name: "Attach images or audio", exact: true });
   const choose = page.waitForEvent("filechooser");
   await attach.click();
   await (await choose).setFiles([

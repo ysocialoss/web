@@ -1,0 +1,506 @@
+import { useSyncExternalStore } from "react";
+import type {
+  Participant,
+  RemoteParticipant,
+  RemoteTrack,
+  Room,
+} from "livekit-client";
+import { api, ApiError, errorMessage } from "./api";
+import { microphoneErrorMessage } from "./microphone";
+import { getVoiceVolume, subscribeVoiceVolume } from "./voice-volume";
+import { stopVoice } from "./voice-playback";
+
+/**
+ * The one live voice chat this tab is in. It lives outside React on purpose:
+ * route changes, remounts and hidden tabs never touch the connection.
+ */
+export type VoiceChatPerson = {
+  id: string;
+  name: string;
+  handle: string;
+  avatarUrl: string | null;
+  local: boolean;
+  speaking: boolean;
+  muted: boolean;
+  /** Hears nobody (and is muted). Set by the person themselves. */
+  deafened: boolean;
+  /** Muted for everyone by the host. */
+  hostMuted: boolean;
+  /** Who in the room voted to remove this person. */
+  kickVoters: string[];
+  /** This tab's own playback settings for the person (0–2, where 1 is normal). */
+  volume: number;
+  mutedForMe: boolean;
+};
+export type VoiceChatStatus = "idle" | "connecting" | "live" | "reconnecting" | "ended" | "error";
+export type VoiceChatSession = {
+  status: VoiceChatStatus;
+  postId: string | null;
+  title: string;
+  hostId: string | null;
+  muted: boolean;
+  deafened: boolean;
+  /** The host muted us: the mic stays off until they undo it. */
+  hostMuted: boolean;
+  people: VoiceChatPerson[];
+  /** The browser blocked autoplay; a click on "Enable audio" fixes it. */
+  audioBlocked: boolean;
+  error: string;
+};
+
+const idle: VoiceChatSession = {
+  status: "idle",
+  postId: null,
+  title: "",
+  hostId: null,
+  muted: false,
+  deafened: false,
+  hostMuted: false,
+  people: [],
+  audioBlocked: false,
+  error: "",
+};
+
+let state = idle;
+let room: Room | null = null;
+// Bumped on every join/leave, so late async work from an old session is ignored.
+let generation = 0;
+let audioHost: HTMLDivElement | null = null;
+let stopVolume: (() => void) | null = null;
+let deafened = false;
+// Whether the mic was on before deafening, so undeafening can bring it back.
+let micBeforeDeafen = false;
+const listeners = new Set<() => void>();
+
+function commit(next: Partial<VoiceChatSession>) {
+  state = { ...state, ...next };
+  for (const listener of listeners) listener();
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+export function useVoiceChat() {
+  return useSyncExternalStore(subscribe, () => state, () => idle);
+}
+
+export function useVoiceChatSelector<T>(select: (session: VoiceChatSession) => T) {
+  return useSyncExternalStore(subscribe, () => select(state), () => select(idle));
+}
+
+export function currentVoiceChat() {
+  return state;
+}
+
+const isActive = (status: VoiceChatStatus) =>
+  status === "connecting" || status === "live" || status === "reconnecting";
+
+// Per-person volume and "mute for me", remembered on this device across chats.
+type PersonPrefs = { volume: number; muted: boolean };
+const prefsKey = "ysocial:voice-chat-people";
+let prefs: Record<string, PersonPrefs> = (() => {
+  try {
+    const value: unknown = JSON.parse(window.localStorage.getItem(prefsKey) ?? "{}");
+    return value && typeof value === "object" ? (value as Record<string, PersonPrefs>) : {};
+  } catch {
+    return {};
+  }
+})();
+const prefsFor = (id: string): PersonPrefs => {
+  const saved = prefs[id];
+  return {
+    volume: typeof saved?.volume === "number" && saved.volume >= 0 && saved.volume <= 2 ? saved.volume : 1,
+    muted: saved?.muted === true,
+  };
+};
+function savePrefs(id: string, next: Partial<PersonPrefs>) {
+  const merged = { ...prefsFor(id), ...next };
+  prefs = { ...prefs };
+  if (merged.volume === 1 && !merged.muted) delete prefs[id];
+  else prefs[id] = merged;
+  try {
+    window.localStorage.setItem(prefsKey, JSON.stringify(prefs));
+  } catch {
+    // Private mode: the setting still applies for this chat.
+  }
+}
+
+function parseVoters(value: string | undefined) {
+  if (!value) return [];
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function person(participant: Participant, local: boolean): VoiceChatPerson {
+  let handle = "";
+  let avatarUrl: string | null = null;
+  try {
+    const meta: unknown = participant.metadata ? JSON.parse(participant.metadata) : null;
+    if (meta && typeof meta === "object") {
+      if ("handle" in meta && typeof meta.handle === "string") handle = meta.handle;
+      if ("avatarUrl" in meta && typeof meta.avatarUrl === "string") avatarUrl = meta.avatarUrl;
+    }
+  } catch {
+    // Metadata is ours, but a bad value must not break the list.
+  }
+  const { attributes } = participant;
+  const mine = prefsFor(participant.identity);
+  return {
+    id: participant.identity,
+    name: participant.name || handle || "Someone",
+    handle,
+    avatarUrl,
+    local,
+    speaking: participant.isSpeaking,
+    muted: !participant.isMicrophoneEnabled,
+    deafened: local ? deafened : attributes.deafened === "1",
+    hostMuted: attributes.hostMuted === "1",
+    kickVoters: parseVoters(attributes.kickVotes),
+    volume: mine.volume,
+    mutedForMe: mine.muted,
+  };
+}
+
+// Recomputed only on join/leave/mute/speaker/attribute events, never per audio frame.
+function syncPeople() {
+  if (!room) return;
+  const local = room.localParticipant;
+  const present = new Set([local.identity, ...room.remoteParticipants.keys()]);
+  const people = [
+    person(local, true),
+    ...[...room.remoteParticipants.values()].map((participant) => person(participant, false)),
+  ].map((entry) => ({ ...entry, kickVoters: entry.kickVoters.filter((id) => present.has(id)) }));
+  const next = {
+    people: samePeople(state.people, people) ? state.people : people,
+    muted: !local.isMicrophoneEnabled,
+    deafened,
+    hostMuted: local.attributes.hostMuted === "1" || !local.permissions?.canPublish,
+    audioBlocked: !room.canPlaybackAudio,
+  };
+  if ((Object.keys(next) as (keyof typeof next)[]).every((key) => state[key] === next[key])) return;
+  commit(next);
+}
+
+function samePeople(before: VoiceChatPerson[], after: VoiceChatPerson[]) {
+  return (
+    before.length === after.length &&
+    before.every((person, index) => {
+      const other = after[index];
+      return (Object.keys(person) as (keyof VoiceChatPerson)[]).every((key) =>
+        key === "kickVoters" ? person.kickVoters.join() === other.kickVoters.join() : person[key] === other[key],
+      );
+    })
+  );
+}
+
+// Everyone's loudness: the app-wide voice volume × this person's own slider, or silence.
+function applyVolume(participant: RemoteParticipant) {
+  const { level, muted } = getVoiceVolume();
+  const mine = prefsFor(participant.identity);
+  participant.setVolume(deafened || muted || mine.muted ? 0 : level * mine.volume);
+}
+function applyVolumes() {
+  for (const participant of room?.remoteParticipants.values() ?? []) applyVolume(participant);
+}
+
+function ensureAudioHost() {
+  if (audioHost) return audioHost;
+  audioHost = document.createElement("div");
+  audioHost.hidden = true;
+  audioHost.dataset.voiceChatAudio = "";
+  document.body.append(audioHost);
+  stopVolume = subscribeVoiceVolume(applyVolumes);
+  return audioHost;
+}
+
+function teardownAudio() {
+  stopVolume?.();
+  stopVolume = null;
+  audioHost?.remove();
+  audioHost = null;
+}
+
+function onBeforeUnload(event: BeforeUnloadEvent) {
+  if (!isActive(state.status)) return;
+  event.preventDefault();
+  // Older browsers need a return value to show the prompt.
+  event.returnValue = "";
+}
+
+async function connect(postId: string, mine: number) {
+  const [{ Room, RoomEvent, AudioPresets, DisconnectReason, Track }, ticket] = await Promise.all([
+    // Loaded on first join only, so the main bundle stays small.
+    import("livekit-client"),
+    api.voiceChatToken(postId),
+  ]);
+  if (mine !== generation) return;
+  const next = new Room({
+    adaptiveStream: true,
+    dynacast: true,
+    // Plays everyone through one Web Audio graph, so per-person volume can go past 100%.
+    webAudioMix: true,
+    // Only a real page exit leaves (after the beforeunload prompt); hidden tabs stay connected.
+    disconnectOnPageLeave: true,
+    audioCaptureDefaults: {
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: true,
+      channelCount: 1,
+    },
+    publishDefaults: {
+      audioPreset: AudioPresets.speech,
+      // Silence costs nothing, and redundant packets hide loss on bad networks.
+      dtx: true,
+      red: true,
+      stopMicTrackOnMute: false,
+    },
+  });
+  room = next;
+  const host = ensureAudioHost();
+  next
+    .on(RoomEvent.TrackSubscribed, (track: RemoteTrack, _publication, participant: RemoteParticipant) => {
+      if (track.kind !== Track.Kind.Audio) return;
+      host.append(track.attach());
+      applyVolume(participant);
+    })
+    .on(RoomEvent.TrackUnsubscribed, (track: RemoteTrack) => {
+      for (const element of track.detach()) element.remove();
+    })
+    .on(RoomEvent.ParticipantConnected, (participant: RemoteParticipant) => {
+      applyVolume(participant);
+      syncPeople();
+    })
+    .on(RoomEvent.ParticipantDisconnected, syncPeople)
+    .on(RoomEvent.TrackMuted, syncPeople)
+    .on(RoomEvent.TrackUnmuted, syncPeople)
+    .on(RoomEvent.LocalTrackPublished, syncPeople)
+    .on(RoomEvent.LocalTrackUnpublished, syncPeople)
+    .on(RoomEvent.ActiveSpeakersChanged, syncPeople)
+    .on(RoomEvent.ParticipantAttributesChanged, syncPeople)
+    .on(RoomEvent.ParticipantPermissionsChanged, (_before, participant: Participant) => {
+      // The host muted or unmuted us. Muting takes the mic away; unmuting leaves it off
+      // until we choose to talk again.
+      if (participant === next.localParticipant && !next.localParticipant.permissions?.canPublish)
+        void next.localParticipant.setMicrophoneEnabled(false).catch(() => undefined);
+      syncPeople();
+    })
+    .on(RoomEvent.AudioPlaybackStatusChanged, syncPeople)
+    .on(RoomEvent.Reconnecting, () => commit({ status: "reconnecting" }))
+    .on(RoomEvent.Reconnected, () => {
+      commit({ status: "live" });
+      syncPeople();
+    })
+    .on(RoomEvent.MediaDevicesError, (error: Error) => commit({ error: microphoneErrorMessage(error) }))
+    .on(RoomEvent.Disconnected, (reason?: number) => {
+      // Rooms we dropped ourselves (leave, failed attempts) set `room` elsewhere first.
+      if (mine !== generation || room !== next) return;
+      room = null;
+      if (reason === DisconnectReason.CLIENT_INITIATED) return;
+      if (reason === DisconnectReason.ROOM_DELETED) {
+        finish({ status: "ended", error: "" });
+        return;
+      }
+      if (reason === DisconnectReason.PARTICIPANT_REMOVED) {
+        finish({ status: "error", error: "You were removed from this voice chat." });
+        return;
+      }
+      // LiveKit gave up on its own reconnects (long network loss). Try again with a fresh token.
+      void rejoin(postId, mine);
+    });
+  await next.prepareConnection(ticket.url, ticket.token).catch(() => undefined);
+  await next.connect(ticket.url, ticket.token);
+  if (mine !== generation) {
+    await next.disconnect();
+    return;
+  }
+  // A rejoin keeps our deafen state; the server needs to hear about it again.
+  if (deafened) void api.setVoiceChatDeafened(postId, true).catch(() => undefined);
+  if (!deafened && next.localParticipant.permissions?.canPublish !== false) {
+    try {
+      await next.localParticipant.setMicrophoneEnabled(true);
+    } catch (error) {
+      // Listening still works without a microphone.
+      commit({ error: microphoneErrorMessage(error) });
+    }
+  }
+  // Join is a click, so playback is allowed; this also unlocks Safari.
+  await next.startAudio().catch(() => undefined);
+  commit({ status: "live" });
+  syncPeople();
+}
+
+async function rejoin(postId: string, mine: number) {
+  commit({ status: "reconnecting" });
+  for (let attempt = 0; attempt < 6; attempt++) {
+    await new Promise((resolve) => setTimeout(resolve, Math.min(1000 * 2 ** attempt, 15_000)));
+    if (mine !== generation) return;
+    if (!navigator.onLine) {
+      attempt--;
+      await new Promise<void>((resolve) => window.addEventListener("online", () => resolve(), { once: true }));
+      continue;
+    }
+    try {
+      await connect(postId, mine);
+      return;
+    } catch (error) {
+      const failed = room;
+      room = null;
+      void failed?.disconnect();
+      if (error instanceof ApiError && [403, 404, 410].includes(error.status)) {
+        finish(error.status === 410 ? { status: "ended", error: "" } : { status: "error", error: errorMessage(error) });
+        return;
+      }
+    }
+  }
+  if (mine === generation) finish({ status: "error", error: "Lost the connection to the voice chat." });
+}
+
+function finish(next: Partial<VoiceChatSession>) {
+  window.removeEventListener("beforeunload", onBeforeUnload);
+  teardownAudio();
+  deafened = false;
+  commit({ ...next, people: [], muted: false, deafened: false, hostMuted: false, audioBlocked: false });
+}
+
+export async function joinVoiceChat(chat: { postId: string; title: string; hostId: string }) {
+  if (state.postId === chat.postId && isActive(state.status)) return;
+  await leaveVoiceChat();
+  const mine = ++generation;
+  stopVoice();
+  state = { ...idle, status: "connecting", postId: chat.postId, title: chat.title, hostId: chat.hostId };
+  for (const listener of listeners) listener();
+  window.addEventListener("beforeunload", onBeforeUnload);
+  try {
+    await connect(chat.postId, mine);
+  } catch (error) {
+    if (mine !== generation) return;
+    const current = room;
+    room = null;
+    await current?.disconnect();
+    finish({
+      status: error instanceof ApiError && error.status === 410 ? "ended" : "error",
+      error: error instanceof ApiError || !(error instanceof Error) ? errorMessage(error) : "Could not connect to the voice chat. Try again.",
+    });
+  }
+}
+
+export async function leaveVoiceChat() {
+  generation++;
+  const current = room;
+  room = null;
+  finish({});
+  state = idle;
+  for (const listener of listeners) listener();
+  await current?.disconnect();
+}
+
+/** Clears an "ended" or "error" notice. */
+export function dismissVoiceChat() {
+  if (isActive(state.status)) return;
+  state = idle;
+  for (const listener of listeners) listener();
+}
+
+async function setMic(enabled: boolean) {
+  if (!room) return;
+  try {
+    await room.localParticipant.setMicrophoneEnabled(enabled);
+    commit({ error: "" });
+  } catch (error) {
+    commit({ error: microphoneErrorMessage(error) });
+  }
+}
+
+export async function toggleVoiceChatMute() {
+  if (!room) return;
+  const enabled = room.localParticipant.isMicrophoneEnabled;
+  if (!enabled && state.hostMuted) {
+    commit({ error: "The host muted you." });
+    return;
+  }
+  // Talking means hearing again, like in any voice app.
+  if (!enabled && deafened) await setDeafened(false);
+  await setMic(!enabled);
+  syncPeople();
+}
+
+async function setDeafened(next: boolean) {
+  if (!room || deafened === next) return;
+  deafened = next;
+  applyVolumes();
+  if (next) {
+    micBeforeDeafen = room.localParticipant.isMicrophoneEnabled;
+    if (micBeforeDeafen) await setMic(false);
+  } else if (micBeforeDeafen && !state.hostMuted) {
+    await setMic(true);
+  }
+  syncPeople();
+  if (state.postId) void api.setVoiceChatDeafened(state.postId, next).catch(() => undefined);
+}
+
+export function toggleVoiceChatDeafen() {
+  return setDeafened(!deafened);
+}
+
+/** This tab's loudness for one person, 0–2 (1 is normal). Remembered on this device. */
+export function setPersonVolume(id: string, volume: number) {
+  savePrefs(id, { volume: Math.min(2, Math.max(0, volume)), ...(volume > 0 ? { muted: false } : {}) });
+  const participant = room?.remoteParticipants.get(id);
+  if (participant) applyVolume(participant);
+  syncPeople();
+}
+
+export function togglePersonMutedForMe(id: string) {
+  savePrefs(id, { muted: !prefsFor(id).muted });
+  const participant = room?.remoteParticipants.get(id);
+  if (participant) applyVolume(participant);
+  syncPeople();
+}
+
+export async function enableVoiceChatAudio() {
+  await room?.startAudio();
+  syncPeople();
+}
+
+async function act(run: (postId: string) => Promise<unknown>) {
+  const postId = state.postId;
+  if (!postId) return;
+  try {
+    await run(postId);
+  } catch (error) {
+    commit({ error: errorMessage(error) });
+  }
+}
+
+export async function endVoiceChat() {
+  await act(async (postId) => {
+    await api.endVoiceChat(postId);
+    await leaveVoiceChat();
+  });
+}
+
+/** Host only: removes someone for good. */
+export const kickFromVoiceChat = (userId: string) =>
+  act((postId) => api.removeFromVoiceChat(postId, userId));
+
+/** Host only: mutes someone for everyone. */
+export const setHostMuted = (userId: string, muted: boolean) =>
+  act((postId) => api.hostMuteInVoiceChat(postId, userId, muted));
+
+export const voteToKick = (userId: string, vote: boolean) =>
+  act((postId) => api.voteToKickFromVoiceChat(postId, userId, vote));
+
+/** How many votes remove someone: more than half of the others, and at least two. */
+export function kickVotesNeeded(people: number) {
+  const others = people - 1;
+  const needed = Math.max(2, Math.floor(others / 2) + 1);
+  return others >= needed ? needed : null;
+}

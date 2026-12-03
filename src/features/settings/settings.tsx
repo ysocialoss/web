@@ -43,7 +43,6 @@ export function SettingsPage({ auth }: { auth: AuthState }) {
       {session === null ? (
         <p role="status">Loading account…</p>
       ) : session.authenticated && !session.needsOnboarding ? (
-        !session.pendingApproval &&
         !session.ban && (
           <div key={session.user.id} className="space-y-4">
             <ProfileSettings
@@ -51,8 +50,12 @@ export function SettingsPage({ auth }: { auth: AuthState }) {
               user={session.user}
               auth={auth}
             />
-            <GithubSettings />
-            <NotificationSettings userId={session.user.id} />
+            {!session.pendingApproval && (
+              <>
+                <GithubSettings />
+                <NotificationSettings userId={session.user.id} />
+              </>
+            )}
           </div>
         )
       ) : session.authenticated ? (

@@ -14,10 +14,12 @@ import { ProfileHoverLink } from "@/features/profile/profile-hover-link";
 import { MentionLink } from "./mention-text";
 import { MentionTextarea } from "./mention-textarea";
 import { PostActions } from "./post-actions";
+import { currentVoiceChat, joinVoiceChat } from "@/lib/voice-chat";
 import { PostText } from "./post-text";
 import { languageName, usePostTranslation, useTranslationAvailable } from "@/lib/translation";
 import { hasTooManyBlankLines, limitBlankLines } from "./post-content";
 import { PostPoll } from "./post-poll";
+import { PostVoiceChat } from "./post-voice-chat";
 import { QuotedPostCard } from "./quoted-post";
 import { RepostHeader } from "./repost-header";
 import { AvatarCircles } from "@/components/ui/avatar-circles";
@@ -149,7 +151,7 @@ export function PostCard({
     ? renderShortcodes(content, emojiIndex)
     : content;
   const length = Array.from(finalContent.trim()).length;
-  const hasAttachment = Boolean(post.gif || post.poll || post.voice || post.imageIds.length);
+  const hasAttachment = Boolean(post.gif || post.poll || post.voice || post.voiceChat || post.imageIds.length);
   const validCaption = (length > 0 || hasAttachment) && length <= 2000;
   const changed = finalContent.trim() !== post.content.trim();
   const jumbo = post.gif || post.voice || post.imageIds.length ? 0 : emojiOnlyCount(post.content);
@@ -166,6 +168,14 @@ export function PostCard({
       return;
     // Dragging to select ends in a click too; keep the selection.
     if (window.getSelection()?.toString()) return;
+    if (post.voiceChat) {
+      const live = post.voiceChat.endedAt === null;
+      const session = currentVoiceChat();
+      const inside = session.postId === post.id && session.status !== "idle";
+      if (live && !inside && feed.canPost)
+        void joinVoiceChat({ postId: post.id, title: post.content, hostId: post.voiceChat.hostId });
+      return;
+    }
     const path = `/posts/${post.id}`;
     if (event.metaKey || event.ctrlKey) {
       trackFeedEvent("open", post.id);
@@ -519,6 +529,8 @@ export function PostCard({
               url={post.voice.url}
               durationMs={post.voice.durationMs}
               peaks={post.voice.waveform}
+              name={post.voice.name}
+              uploaded={post.voice.kind === "audio"}
               pending={optimistic}
               postId={post.id}
               authorName={post.author.displayName}
@@ -535,6 +547,14 @@ export function PostCard({
           )}
           <PostImages ids={post.imageIds} images={post.images} />
           {post.quote && <QuotedPostCard quote={post.quote} />}
+          {post.voiceChat && (
+            <PostVoiceChat
+              postId={post.id}
+              title={post.content}
+              chat={post.voiceChat}
+              canJoin={feed.canPost && !optimistic}
+            />
+          )}
           {post.poll && (
             <PostPoll
               postId={post.id}
@@ -547,7 +567,7 @@ export function PostCard({
               onVote={(optionIndex) => feed.vote(post, optionIndex)}
             />
           )}
-          <PostActions post={post} feed={feed} />
+          {!post.voiceChat && <PostActions post={post} feed={feed} />}
           {post.friendLikes > 0 && (
             <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
               <AvatarCircles

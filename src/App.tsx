@@ -35,6 +35,8 @@ import {
 } from "@/components/layout/mobile-navigation";
 import { VoiceMiniPlayer } from "@/components/voice-mini-player";
 import { stopVoice } from "@/lib/voice-playback";
+import { leaveVoiceChat } from "@/lib/voice-chat";
+import { VoiceChatFrame } from "@/components/voice-chat-frame";
 import { Toaster } from "@/components/ui/toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { IconLink } from "@/components/ui/icon-button";
@@ -119,6 +121,8 @@ function AppShell() {
   );
   useSearchShortcut();
   useEffect(() => stopVoice, [viewerId]);
+  // A voice chat belongs to the account that joined it.
+  useEffect(() => () => void leaveVoiceChat(), [viewerId]);
   const tracking = Boolean(
     viewer && auth.session?.authenticated && !auth.session.needsOnboarding &&
       !auth.session.pendingApproval && !auth.session.ban && viewer.feedPersonalize &&
@@ -421,6 +425,7 @@ function AppShell() {
           {!hideAccountSidebar && <AccountSidebar auth={auth} />}
         </main>
         <VoiceMiniPlayer />
+        <VoiceChatFrame viewerId={viewerId} />
         {!threadView && <MobileNavigation auth={auth} />}
       </div>
       </AccountSettingsContext.Provider>

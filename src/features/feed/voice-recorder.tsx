@@ -1,6 +1,6 @@
 import { VoiceTake } from "./voice-player";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { LoaderCircle, Mic, X } from "lucide-react";
+import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
+import { LoaderCircle, Mic, Music, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -26,15 +26,26 @@ type State =
   | { kind: "idle" }
   | { kind: "starting" }
   | { kind: "recording"; seconds: number; recording: MediaRecorder }
-  | { kind: "uploading"; seconds: number; recording: MediaRecorder; blob: Blob }
+  | { kind: "uploading"; seconds: number; recording?: MediaRecorder; blob: Blob; name?: string }
   | {
       kind: "ready";
       url: string;
       duration: number;
-      recording: MediaRecorder;
+      recording?: MediaRecorder;
       blob: Blob;
       waveform?: number[];
+      name?: string;
     };
+
+// Uploaded files are re-encoded to Ogg/Opus by the API (at most 320 kb/s).
+export const audioUploadAccept =
+  ".mp3,.wav,.flac,.m4a,audio/mpeg,audio/mp3,audio/wav,audio/x-wav,audio/wave,audio/flac,audio/x-flac,audio/mp4,audio/m4a,audio/x-m4a";
+const audioUploadLimit = 50 * 1024 * 1024;
+
+export function isAudioUpload(file: File) {
+  return /\.(mp3|wav|wave|flac|m4a)$/i.test(file.name) ||
+    /^audio\/(mpeg|mp3|wav|x-wav|wave|vnd\.wave|flac|x-flac|mp4|m4a|x-m4a)$/.test(file.type);
+}
 
 // Browsers without a microphone permission query can remember a successful
 // request for this page, including when the composer resets after publishing.
@@ -59,13 +70,17 @@ function discardVoice(token: string) {
   }).catch(() => {});
 }
 
+export type VoiceRecorderHandle = { uploadFiles: (files: File[]) => void };
+
 export function VoiceRecorder({
+  ref,
   disabled,
   userId,
   onChange,
   onBusyChange,
   renderToolbar,
 }: {
+  ref?: Ref<VoiceRecorderHandle>;
   disabled: boolean;
   userId: string | null;
   onChange: (voice: VoiceDraft | undefined) => void;
@@ -120,6 +135,98 @@ export function VoiceRecorder({
     },
     [],
   );
+
+  async function send(
+    attempt: number,
+    blob: Blob,
+    post: (jobId: string) => Promise<VoiceDraft | { pending: true }>,
+    recording?: MediaRecorder,
+    name?: string,
+  ) {
+    const controller = new AbortController();
+    upload.current = controller;
+    const jobId = crypto.randomUUID();
+    queuedJob.current = jobId;
+    try {
+      async function verifyUploader() {
+        const session = await api.sessionOnce(controller.signal);
+        if (
+          !session.authenticated ||
+          session.needsOnboarding ||
+          session.user.id !== userId
+        )
+          throw new ApiError(403, "retry_account_changed");
+      }
+      const retryOptions = {
+        context: recording ? "upload voice message" : "upload audio",
+        maxDelayMs: 3000,
+        signal: controller.signal,
+        beforeRetry: verifyUploader,
+      };
+      let voice = await retryRequest(() => post(jobId), retryOptions);
+      while ("pending" in voice) {
+        await waitForRetry(3000, controller.signal);
+        voice = await retryRequest(
+          () => api.voiceJob(jobId, controller.signal),
+          { ...retryOptions, context: recording ? "check voice message" : "check audio" },
+        );
+      }
+      if (attempt !== generation.current) {
+        discardVoice(voice.token);
+        return;
+      }
+      queuedJob.current = null;
+      uploadedToken.current = voice.token;
+      const url = URL.createObjectURL(blob);
+      preview.current = url;
+      setState({
+        kind: "ready",
+        url,
+        duration: voice.durationMs / 1000,
+        waveform: voice.waveform,
+        recording,
+        blob,
+        name,
+      });
+      onChange(voice);
+      onBusyChange(false);
+    } catch (failure) {
+      if (attempt !== generation.current) return;
+      queuedJob.current = null;
+      setState({ kind: "idle" });
+      onBusyChange(false);
+      setError(errorMessage(failure));
+    }
+  }
+
+  function uploadFiles(files: File[]) {
+    const [file] = files;
+    if (disabled || !userId || !file) return;
+    if (state.kind !== "idle") {
+      setError("A post can have one voice message or audio file. Remove the current one first.");
+      return;
+    }
+    if (files.length > 1) {
+      setError("Choose one audio file per post.");
+      return;
+    }
+    if (!isAudioUpload(file)) {
+      setError("Choose an MP3, WAV, FLAC, or M4A file.");
+      return;
+    }
+    if (file.size > audioUploadLimit) {
+      setError("Audio files can be up to 50 MB.");
+      return;
+    }
+    setError("");
+    const attempt = ++generation.current;
+    const name = file.name.replace(/\.(mp3|wav|wave|flac|m4a)$/i, "");
+    setState({ kind: "uploading", seconds: 0, blob: file, name });
+    onBusyChange(true);
+    void send(attempt, file, (jobId) => api.uploadAudio(file, jobId), undefined, name);
+  }
+
+  useImperativeHandle(ref, () => ({ uploadFiles }));
 
   async function requestRecording() {
     if (disabled || !userId || state.kind !== "idle") return;
@@ -186,7 +293,8 @@ export function VoiceRecorder({
           chunks.push(event.data);
           size += event.data.size;
         }
-        if (size > 8 * 1024 * 1024 && recording.state === "recording")
+        // Stop just under the API's 20 MB limit so the final chunk still fits.
+        if (size > 19 * 1024 * 1024 && recording.state === "recording")
           recording.stop();
       };
       recording.onerror = () => {
@@ -195,7 +303,7 @@ export function VoiceRecorder({
         setError("Recording failed. Please try again.");
       };
       const began = performance.now();
-      recording.onstop = async () => {
+      recording.onstop = () => {
         if (attempt !== generation.current) return;
         release();
         const blob = new Blob(chunks, { type: recording.mimeType });
@@ -205,62 +313,7 @@ export function VoiceRecorder({
           recording,
           blob,
         });
-        const controller = new AbortController();
-        upload.current = controller;
-        const jobId = crypto.randomUUID();
-        queuedJob.current = jobId;
-        try {
-          async function verifyUploader() {
-            const session = await api.sessionOnce(controller.signal);
-            if (
-              !session.authenticated ||
-              session.needsOnboarding ||
-              session.user.id !== userId
-            )
-              throw new ApiError(403, "retry_account_changed");
-          }
-          const retryOptions = {
-            context: "upload voice message",
-            maxDelayMs: 3000,
-            signal: controller.signal,
-            beforeRetry: verifyUploader,
-          };
-          let voice = await retryRequest(
-            () => api.uploadVoice(blob, jobId),
-            retryOptions,
-          );
-          while ("pending" in voice) {
-            await waitForRetry(3000, controller.signal);
-            voice = await retryRequest(
-              () => api.voiceJob(jobId, controller.signal),
-              { ...retryOptions, context: "check voice message" },
-            );
-          }
-          if (attempt !== generation.current) {
-            discardVoice(voice.token);
-            return;
-          }
-          queuedJob.current = null;
-          uploadedToken.current = voice.token;
-          const url = URL.createObjectURL(blob);
-          preview.current = url;
-          setState({
-            kind: "ready",
-            url,
-            duration: voice.durationMs / 1000,
-            waveform: voice.waveform,
-            recording,
-            blob,
-          });
-          onChange(voice);
-          onBusyChange(false);
-        } catch (failure) {
-          if (attempt !== generation.current) return;
-          queuedJob.current = null;
-          setState({ kind: "idle" });
-          onBusyChange(false);
-          setError(errorMessage(failure));
-        }
+        void send(attempt, blob, (jobId) => api.uploadVoice(blob, jobId), recording);
       };
       recording.start(250);
       setState({ kind: "recording", seconds: 0, recording });
@@ -273,10 +326,10 @@ export function VoiceRecorder({
           }),
         250,
       );
-      // Leave room for the final encoded frame at the API's strict 120-second limit.
+      // Leave room for the final encoded frame at the API's strict 10-minute limit.
       deadline.current = setTimeout(() => {
         if (recording.state === "recording") recording.stop();
-      }, 119500);
+      }, 599500);
     } catch (failure) {
       if (attempt !== generation.current) return;
       release();
@@ -301,23 +354,31 @@ export function VoiceRecorder({
     </IconButton>
   );
 
+  const uploadedFile = state.kind !== "idle" && "name" in state && state.name !== undefined;
+
   return (
     <>
       {state.kind !== "idle" && (
         <section
-          aria-label="Voice recorder"
+          aria-label={uploadedFile ? "Audio upload" : "Voice recorder"}
           className="min-w-0 w-full space-y-2 rounded-2xl border border-border bg-background p-3 text-sm"
         >
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 font-medium">
-              <Mic
-                className="size-4 text-muted-foreground"
-                aria-hidden="true"
-              />
-              Voice message
+            <div className="flex min-w-0 items-center gap-2 font-medium">
+              {uploadedFile ? (
+                <>
+                  <Music className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  <span className="truncate">{(state.kind === "uploading" || state.kind === "ready") && state.name || "Audio"}</span>
+                </>
+              ) : (
+                <>
+                  <Mic className="size-4 text-muted-foreground" aria-hidden="true" />
+                  Voice message
+                </>
+              )}
             </div>
             <IconButton
-              label="Remove voice message"
+              label={uploadedFile ? "Remove audio" : "Remove voice message"}
               type="button"
               size="icon-sm"
               onClick={cancel}
