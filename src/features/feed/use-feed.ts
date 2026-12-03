@@ -12,6 +12,7 @@ import {
   ApiError,
   errorMessage,
   type GifSearchItem,
+  type Song,
   type PollDraft,
   type VoiceDraft,
   type Post,
@@ -361,6 +362,7 @@ export function useFeed(
     voice?: VoiceDraft,
     imageIds: string[] = [],
     onSaved?: () => void,
+    song: Song | null = null,
   ) {
     const content = text.trim();
     if (
@@ -368,7 +370,7 @@ export function useFeed(
       session.needsOnboarding ||
       session.pendingApproval ||
       session.ban ||
-      (!content && !gif && !poll && !voice && !imageIds.length) ||
+      (!content && !gif && !poll && !voice && !song && !imageIds.length) ||
       Array.from(content).length > 2000 ||
       hasTooManyBlankLines(content)
     )
@@ -376,6 +378,7 @@ export function useFeed(
     const sending = publishOptimistically({
       content,
       gif,
+      song,
       poll,
       voice,
       imageIds,
@@ -398,6 +401,7 @@ export function useFeed(
     onConfirmed?: (post: Post) => void,
     voice?: VoiceDraft,
     imageIds: string[] = [],
+    song: Song | null = null,
   ) {
     const content = text.trim();
     if (
@@ -405,7 +409,7 @@ export function useFeed(
       session.needsOnboarding ||
       session.pendingApproval ||
       session.ban ||
-      (!content && !gif && !poll && !voice && !imageIds.length) ||
+      (!content && !gif && !poll && !voice && !song && !imageIds.length) ||
       Array.from(content).length > 2000 ||
       hasTooManyBlankLines(content)
     )
@@ -413,6 +417,7 @@ export function useFeed(
     return publishOptimistically({
       content,
       gif,
+      song,
       poll,
       voice,
       imageIds,
@@ -520,7 +525,7 @@ export function useFeed(
     editPost: (post: Post, content: string) => {
       const trimmed = content.trim();
       return canPost && viewerId &&
-        (trimmed || post.gif || post.poll || post.voice || post.imageIds.length) &&
+        (trimmed || post.gif || post.song || post.poll || post.voice || post.imageIds.length) &&
         Array.from(trimmed).length <= 2000 &&
         !hasTooManyBlankLines(trimmed)
         ? mutatePost(post, viewerId, {

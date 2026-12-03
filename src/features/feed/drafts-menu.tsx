@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Hourglass, NotepadText, Search, Trash2, Vote } from "lucide-react";
+import { Disc3, Hourglass, NotepadText, Search, Trash2, Vote } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -11,7 +11,7 @@ import {
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { gifMediaUrl, postImageUrl, type PostDraft } from "@/lib/api";
+import { gifMediaUrl, postImageUrl, songCoverUrl, type PostDraft } from "@/lib/api";
 import { timeAgo } from "@/lib/time-ago";
 import { draftDaysLeft, draftExpiresSoon } from "./post-drafts";
 
@@ -42,7 +42,7 @@ function ExpiryNotice({ draft }: { draft: PostDraft }) {
 function DraftAttachments({ draft }: { draft: PostDraft }) {
   const [broken, setBroken] = useState<ReadonlySet<string>>(() => new Set());
   const images = draft.imageIds.filter((id) => !broken.has(id));
-  if (!images.length && !draft.gif && !draft.poll) return null;
+  if (!images.length && !draft.gif && !draft.song && !draft.poll) return null;
   return (
     <div className="mt-3 space-y-2">
       {images.length > 0 && (
@@ -76,6 +76,26 @@ function DraftAttachments({ draft }: { draft: PostDraft }) {
             GIF
           </span>
         </div>
+      )}
+      {draft.song && (
+        <p className="flex items-center gap-2 rounded-lg border bg-background/60 p-2 text-sm">
+          <span className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-md bg-muted text-muted-foreground">
+            {draft.song.coverMd5 ? (
+              <img
+                src={songCoverUrl(draft.song.coverMd5, 56) ?? undefined}
+                alt=""
+                loading="lazy"
+                className="size-full object-cover"
+              />
+            ) : (
+              <Disc3 className="size-4" aria-hidden="true" />
+            )}
+          </span>
+          <span className="min-w-0">
+            <span className="block truncate font-medium">{draft.song.title}</span>
+            <span className="block truncate text-xs text-muted-foreground">{draft.song.artist}</span>
+          </span>
+        </p>
       )}
       {draft.poll && (
         <div className="rounded-lg border bg-background/60 p-3">
