@@ -65,7 +65,7 @@ if (flag === "--watch") {
   const gradlew = process.platform === "win32" ? "gradlew.bat" : "./gradlew";
   run(
     gradlew,
-    [":sharedLogic:jsProductionLibraryCompileSync", "--continuous"],
+    [":sharedLogic:jsBrowserProductionLibraryDistribution", "--continuous"],
     { cwd: dir },
   );
 } else if (flag === "--release") {
@@ -81,7 +81,7 @@ if (flag === "--watch") {
   );
   if (!fs.existsSync(path.join(dist, "package.json"))) {
     console.error(
-      `No JS build found at ${dist}.\nBuild it once in the shared repo with:\n  ./gradlew :sharedLogic:jsProductionLibraryCompileSync`,
+      `No JS build found at ${dist}.\nBuild it once in the shared repo with:\n  ./gradlew :sharedLogic:jsBrowserProductionLibraryDistribution`,
     );
     process.exit(1);
   }
