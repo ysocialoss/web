@@ -102,7 +102,7 @@ test("an invite link leads signed-out visitors to sign up with the code", async 
   );
   await page.goto(`/invite/${code}`);
   await expect(page.getByRole("heading", { name: "Viewer Vic invited you to ysocial" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Join with CNS" })).toHaveAttribute(
+  await expect(page.getByRole("link", { name: "Accept invite" })).toHaveAttribute(
     "href",
     `/auth/login?invite=${code}`,
   );
@@ -116,7 +116,7 @@ test("an expired invite link explains what to do", async ({ page }) => {
   );
   await page.goto(`/invite/${code}`);
   await expect(page.getByRole("heading", { name: "This invite is not valid" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Join with CNS" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Accept invite" })).toHaveCount(0);
   await page.screenshot({ path: "/tmp/ysocial-review/08-invites/landing-invalid.png" });
 });
 
