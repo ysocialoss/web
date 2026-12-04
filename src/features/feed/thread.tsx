@@ -314,13 +314,14 @@ export function Thread({
             </p>
           ) : (
             <div className={post.parentId ? "ml-8.5" : undefined}>
-              {tree.map((node) => (
+              {tree.map((node, index) => (
                 <ReplyNode
                   key={node.post.id}
                   node={node}
                   level={replyBase}
                   base={replyBase}
-                  placement="top"
+                  placement={replyBase ? "indented" : "top"}
+                  last={index === tree.length - 1}
                   feed={feed}
                   collapsed={collapsed}
                   onToggle={toggle}
