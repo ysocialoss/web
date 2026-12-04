@@ -512,7 +512,7 @@ function AuthenticatedPostComposer({
           {song && (
             <div className="w-full pt-2 pr-1">
               <div className="relative">
-                <SongCard song={song} playbackKey="composer" className="mt-0 bg-background/60" />
+                <SongCard song={song} playbackKey="composer" watchLinks={false} className="mt-0 bg-background/60" />
                 <IconButton
                   label="Remove song"
                   type="button"
