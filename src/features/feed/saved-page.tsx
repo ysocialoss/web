@@ -6,10 +6,11 @@ import { PostListSkeleton } from "@/components/loading-skeletons";
 import { useGoBack } from "@/hooks/use-go-back";
 import { useLoadMore } from "@/hooks/use-load-more";
 import { usePageTitle } from "@/hooks/use-page-title";
-import { api, errorMessage, type Post, type Session } from "@/lib/api";
+import { api, errorMessage, type Post } from "@/lib/api";
 import { PostCard } from "./post-card";
 import { rememberPosts } from "./optimistic-actions";
 import { useFeed } from "./use-feed";
+import type { Session } from "@/lib/shared-types";
 
 export function SavedPage({ session }: { session: Session | null }) {
   usePageTitle("Saved posts");

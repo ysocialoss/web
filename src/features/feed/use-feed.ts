@@ -7,18 +7,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import {
-  api,
-  ApiError,
-  errorMessage,
-  type GifSearchItem,
-  type PollDraft,
-  type VoiceDraft,
-  type Post,
-  type RepostAudience,
-  type RepostContext,
-  type Session,
-} from "@/lib/api";
+import { api, errorMessage, type GifSearchItem, type PollDraft, type VoiceDraft, type Post, type RepostAudience, type RepostContext } from "@/lib/api";
 import {
   acknowledgePosts,
   getLocalPosts,
@@ -39,6 +28,8 @@ import { projectRepostContext } from "./repost-context";
 import { applyLive } from "./live-insert";
 import { useLiveUpdates } from "./use-live-updates";
 import { readFollowingPosition, writeFollowingPosition } from "./following-position";
+import { ApiError } from "@ysocialoss/shared";
+import type { Session } from "@/lib/shared-types";
 
 // Feed pages (home, or one topic's) survive navigation, so coming back from a post shows the same
 // list instantly (and can restore the scroll position) while it revalidates.

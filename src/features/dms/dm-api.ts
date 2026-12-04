@@ -1,7 +1,8 @@
 import { z } from "zod/mini";
-import { ApiError, errorMessage, sendRequest, userSchema } from "@/lib/api";
+import { errorMessage, sendRequest, userSchema } from "@/lib/api";
 import { detectDevice } from "./device-info";
 import { deviceAccess, DeviceTrustError, envelopeBinding, type EncryptedMessage, type LocalDevice, type Registration } from "./dm-crypto";
+import { ApiError } from "@ysocialoss/shared";
 
 const user = z.extend(userSchema, { id: z.uuid() });
 const directoryDevice = z.object({

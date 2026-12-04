@@ -6,7 +6,8 @@ import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { ErrorDialog } from "@/components/ui/error-dialog";
 import { GithubMark } from "@/components/ui/github-mark";
 import { ExternalLink } from "@/components/ui/external-link";
-import { api, ApiError, errorMessage, type Profile } from "@/lib/api";
+import { api, errorMessage, type Profile } from "@/lib/api";
+import { ApiError } from "@ysocialoss/shared";
 
 type GithubSettings = Awaited<ReturnType<typeof api.githubSettings>>;
 type GithubAction = "connect" | "disconnect" | "visibility";

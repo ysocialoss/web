@@ -1,12 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  api,
-  errorMessage,
-  type Post,
-  type Profile,
-  type Session,
-  type BannerCrop,
-  type Paint, gifMediaUrl } from "@/lib/api";
+import { api, errorMessage, type Post, type Profile, type BannerCrop, type Paint, gifMediaUrl } from "@/lib/api";
 import {
   ArrowLeft,
   Ban,
@@ -62,6 +55,7 @@ import {
   projectRelationship,
   rememberProfile,
 } from "@/features/feed/optimistic-actions";
+import type { Session } from "@/lib/shared-types";
 
 function orderPinned(posts: Post[]) {
   return [
