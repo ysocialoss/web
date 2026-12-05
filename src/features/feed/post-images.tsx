@@ -37,6 +37,7 @@ export function PostImages({
               event.stopPropagation();
               setOpen(index);
             }}
+            style={image.meta?.width && image.meta.height ? { width: Math.min(image.meta.width, maxHeight * image.meta.width / image.meta.height) } : undefined}
             className="block w-fit max-w-full cursor-zoom-in rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {image.meta?.width && image.meta.height ? (
