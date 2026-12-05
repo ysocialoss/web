@@ -11,6 +11,8 @@ import {
 } from "@/components/ui/dialog";
 import { api, errorMessage, retryRequest } from "@/lib/api";
 import { enablePush, supportsPush } from "./enable-push";
+import { AuthApi } from "@ysocialoss/shared";
+import type { Session } from "@/lib/shared-types";
 
 export function NotificationPrompt({ userId }: { userId: string }) {
   const [open, setOpen] = useState(false);
@@ -51,7 +53,7 @@ export function NotificationPrompt({ userId }: { userId: string }) {
     void retryRequest(() => api.dismissNotificationPrompt(), {
       context: "dismiss notification recommendation",
       beforeRetry: async () => {
-        const session = await api.session();
+        const session: Session = await AuthApi.session();
         if (
           !session.authenticated ||
           session.needsOnboarding ||

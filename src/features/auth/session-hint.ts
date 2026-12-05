@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import type { Session } from "@/lib/api";
+import type { Session } from "@/lib/shared-types";
 
 export type SessionHint = {
   id: string;

@@ -19,15 +19,10 @@ import { LoadingSkeleton } from "@/components/loading-skeletons";
 import { DisplayName } from "@/components/display-name";
 import { Feed } from "@/features/feed/feed";
 import { useFeed } from "@/features/feed/use-feed";
-import {
-  api,
-  errorMessage,
-  type SearchUser,
-  type Session,
-  type TopicCount,
-} from "@/lib/api";
+import { api, errorMessage, type SearchUser, type TopicCount } from "@/lib/api";
 import { countFormat } from "@/lib/count-format";
 import { topicPath } from "@/lib/topics";
+import type { Session } from "@/lib/shared-types";
 
 type Page<T> = { items: T[]; nextCursor: string | null };
 type FetchPage<T> = (

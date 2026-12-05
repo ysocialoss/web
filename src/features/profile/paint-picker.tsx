@@ -2,10 +2,12 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Check, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DisplayName } from "@/components/display-name";
-import { api, ApiError, errorMessage, type CatalogPaint, type Paint } from "@/lib/api";
+import { errorMessage, type Paint } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { updateAuthor } from "@/features/feed/optimistic-actions";
 import { invalidateProfileCard } from "./profile-card-cache";
+import { ApiError, PaintsApi } from "@ysocialoss/shared";
+import type { CatalogPaint } from "@/lib/shared-types";
 
 type PaintUser = {
   id: string;
@@ -31,11 +33,10 @@ export function PaintPicker({
 
   useEffect(() => {
     const controller = new AbortController();
-    api
-      .paints(controller.signal)
-      .then((result) => {
+    PaintsApi.paints(controller.signal)
+      .then((catalog: CatalogPaint[]) => {
         if (controller.signal.aborted) return;
-        setPaints(result.paints);
+        setPaints(catalog);
         setLoadError("");
       })
       .catch((reason: unknown) => {
@@ -50,7 +51,7 @@ export function PaintPicker({
     setSaving(paintId);
     setError("");
     try {
-      await api.setPaint(paintId);
+      await PaintsApi.setPaint(paintId);
       const equipped = paint ? { id: paint.id, name: paint.name, definition: paint.definition } : null;
       updateAuthor(user.id, { paint: equipped });
       setSelectedId(paintId);

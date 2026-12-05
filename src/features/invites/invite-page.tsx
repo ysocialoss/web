@@ -4,7 +4,8 @@ import { LoaderCircle, MailCheck, MailX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { usePageTitle } from "@/hooks/use-page-title";
-import { api, errorMessage, type Session } from "@/lib/api";
+import { api, errorMessage } from "@/lib/api";
+import type { Session } from "@/lib/shared-types";
 
 type Check = { state: "loading" } | { state: "failed" } | { state: "done"; valid: boolean; inviter: string };
 

@@ -8,9 +8,11 @@ WORKDIR /app
 RUN npm install --global pnpm@12.16.1
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY patches ./patches
-RUN pnpm install --frozen-lockfile
+RUN --mount=type=secret,id=npmrc,target=/root/.npmrc \
+    pnpm install --frozen-lockfile
 COPY . .
-RUN pnpm build
+RUN --mount=type=secret,id=npmrc,target=/root/.npmrc \
+    pnpm build
 
 # nly the caddy binary is taken from the upstream image. It ships with the
 # file capability cap_net_bind_service, which COPY --from preserves and which

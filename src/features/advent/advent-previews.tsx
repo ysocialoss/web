@@ -3,9 +3,10 @@ import { DisplayName } from "@/components/display-name";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { BannerImage } from "@/features/profile/banner-image";
 import { BadgeFace, buildDisplayBadges, type DisplayBadge } from "@/features/profile/profile-badges";
-import { api, type Session } from "@/lib/api";
+import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { BADGE_DAY, BannerFrame, ChristmasBadgeArt, FRAME_DAY, FRAME_SPACE, ProfileSnow } from "./cosmetics";
+import type { Session } from "@/lib/shared-types";
 
 export type Viewer = Extract<Session, { authenticated: true; needsOnboarding: false }>["user"];
 
