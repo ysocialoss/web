@@ -449,6 +449,7 @@ function RouteFallback() {
   const { pathname } = useLocation();
   if (/^\/@/.test(pathname) || pathname === "/profile") return <ProfileSkeleton />;
   if (pathname.startsWith("/messages")) return null;
+  if (pathname === "/events" || pathname.startsWith("/events/")) return null;
   if (pathname.startsWith("/settings") || pathname === "/asettings") return null;
   return <PostListSkeleton />;
 }
