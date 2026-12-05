@@ -3,6 +3,8 @@ import { find } from "linkifyjs";
 const ownedHost = "ysocial.cns-preview.de";
 const postPath = /^\/posts\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/?$/i;
 
+const eventPath = /^\/events\/([a-z0-9][a-z0-9-]{1,48})\/?$/;
+
 export type PostLink =
   | { kind: "external"; text: string; href: string }
   | { kind: "owned"; text: string; href: string }
@@ -11,7 +13,8 @@ export type PostLink =
       text: string;
       href: string;
       postId: string;
-    };
+    }
+  | { kind: "event"; text: string; href: string; slug: string };
 
 export type PostPart = { kind: "text"; text: string } | PostLink;
 
@@ -31,8 +34,11 @@ export function splitPostLinks(content: string, development = false, origin?: st
       !url.password &&
       (local || url.origin === origin || (url.hostname === ownedHost && !url.port));
     const postId = owned ? postPath.exec(url.pathname)?.[1] : undefined;
+    const eventSlug = owned ? eventPath.exec(url.pathname)?.[1] : undefined;
     parts.push(
-      postId
+      eventSlug
+        ? { kind: "event", text: match.value, href: url.href, slug: eventSlug }
+        : postId
         ? {
             kind: "post",
             text: match.value,
@@ -52,7 +58,7 @@ export function splitPostLinks(content: string, development = false, origin?: st
 }
 
 export function firstPostEmbed(parts: readonly PostPart[]) {
-  return parts.find((part) => part.kind === "post" || isWebsiteLink(part));
+  return parts.find((part) => part.kind === "post" || part.kind === "event" || isWebsiteLink(part));
 }
 
 export function isWebsiteLink(part: PostPart) {
