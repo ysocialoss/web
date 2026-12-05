@@ -59,15 +59,13 @@ export function BlurhashImage({
   const [loaded, setLoaded] = useState(false);
   const [settled, setSettled] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
+  const [seenSrc, setSeenSrc] = useState(src);
+  if (seenSrc !== src) {
+    setSeenSrc(src);
     setLoaded(false);
     setSettled(false);
     setAttempt(0);
-  }, [src]);
-  useEffect(() => {
-    if (attempt === 0 || attempt > retryDelays.length) return;
-    setLoaded(false);
-  }, [attempt]);
+  }
   useEffect(() => {
     if (!loaded) return;
     const timer = window.setTimeout(() => setSettled(true), 400);
