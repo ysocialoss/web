@@ -116,7 +116,9 @@ export function Feed({
           .map((post, position) => (
             <div
               key={post.id}
+              ref={rememberHeight}
               data-feed-post={post.id}
+              style={knownHeight(post.id)}
               className={cn(
                 "max-md:[contain-intrinsic-size:auto_9rem] max-md:[content-visibility:auto]",
                 feed.enteringIds.has(post.id) && "live-enter",
@@ -157,6 +159,32 @@ export function Feed({
       )}
     </PullToRefresh>
   );
+}
+
+const heights = new Map<string, number>();
+const HEIGHT_LIMIT = 2000;
+let heightObserver: ResizeObserver | undefined;
+
+function knownHeight(id: string) {
+  const height = heights.get(id);
+  return height ? { containIntrinsicSize: `auto ${height}px` } : undefined;
+}
+
+function rememberHeight(element: HTMLDivElement | null) {
+  if (!element) return;
+  heightObserver ??= new ResizeObserver((entries) => {
+    for (const entry of entries) {
+      const id = (entry.target as HTMLElement).dataset.feedPost;
+      const height = entry.borderBoxSize[0]?.blockSize;
+      if (!id || !height) continue;
+      heights.delete(id);
+      heights.set(id, Math.round(height));
+      if (heights.size > HEIGHT_LIMIT) heights.delete(heights.keys().next().value!);
+    }
+  });
+  const observer = heightObserver;
+  observer.observe(element);
+  return () => observer.unobserve(element);
 }
 
 const untracked = { track: false };
