@@ -598,18 +598,12 @@ function PostTime({ createdAt }: { createdAt: string }) {
 }
 
 function useBefore(deadline: string | undefined) {
-  const [before, setBefore] = useState(() => deadline !== undefined && Date.now() < Date.parse(deadline));
-  const [seen, setSeen] = useState(deadline);
-  if (seen !== deadline) {
-    setSeen(deadline);
-    setBefore(deadline !== undefined && Date.now() < Date.parse(deadline));
-  }
+  const [passed, setPassed] = useState<string | null>(null);
   useEffect(() => {
     if (deadline === undefined) return;
-    const left = Date.parse(deadline) - Date.now();
-    if (left <= 0) return;
-    const timer = window.setTimeout(() => setBefore(false), Math.min(left, 2 ** 31 - 1));
+    const left = Math.max(0, Date.parse(deadline) - Date.now());
+    const timer = window.setTimeout(() => setPassed(deadline), Math.min(left, 2 ** 31 - 1));
     return () => window.clearTimeout(timer);
   }, [deadline]);
-  return before;
+  return deadline !== undefined && passed !== deadline;
 }
