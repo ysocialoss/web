@@ -11,7 +11,10 @@
     "format": "prettier --write \"**/*.{ts,tsx}\"",
     "typecheck": "tsc --noEmit",
     "emoji:data": "node scripts/build-emoji-data.mjs",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "shared:local": "node scripts/shared-local.mjs",
+    "shared:watch": "node scripts/shared-local.mjs --watch",
+    "shared:release": "node scripts/shared-local.mjs --release"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -21,6 +24,7 @@
     "@radix-ui/react-slot": "^1.5.0",
     "@shadcn/react": "^0.3.1",
     "@tailwindcss/vite": "^4",
+    "@ysocialoss/shared": "^0.0.1",
     "@zriz/core": "^0.2.0",
     "@zriz/react": "^0.2.0",
     "blurhash": "^2.0.5",

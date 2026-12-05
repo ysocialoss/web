@@ -32,6 +32,9 @@ importers:
       '@tailwindcss/vite':
         specifier: ^4
         version: 4.3.5(vite@8.3.6(@types/node@24.19.2)(jiti@2.7.0))
+      '@ysocialoss/shared':
+        specifier: ^0.0.1
+        version: 0.0.1
       '@zriz/core':
         specifier: ^0.2.0
         version: 0.2.0
@@ -426,6 +429,9 @@ packages:
 
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
+
+  '@js-joda/core@3.2.0':
+    resolution: {integrity: sha512-PMqgJ0sw5B7FKb2d5bWYIoxjri+QlW/Pys7+Rw82jSH0QN3rB05jZ/VrrsUdh1w4+i2kw9JOejXGq/KhDOX7Kg==}
 
   '@keyv/bigmap@1.3.1':
     resolution: {integrity: sha512-WbzE9sdmQtKy8vrNPa9BRnwZh5UF4s1KTmSK0KUVLo3eff5BlQNNWDnFOouNpKfPKDnms9xynJjsMYjMaT/aFQ==}
@@ -1043,6 +1049,9 @@ packages:
       oxc-transform-react:
         optional: true
 
+  '@ysocialoss/shared@0.0.1':
+    resolution: {integrity: sha512-Hl3LVKUnob/JL8d4TdPldGu9hTXhD4fNdEmapSKmUbBDgSoxQ5+GWlGxqqCq7O9GtZGZ24xQ8/VSsueBNGKC8w==, tarball: https://npm.pkg.github.com/download/@ysocialoss/shared/0.0.1/5cf9a6477d7dc9ef9b28cdf8bbbfa2fec10aa612}
+
   '@zriz/core@0.2.0':
     resolution: {integrity: sha512-02OCX2eEXjeFAqTDa5tyGWRNYACVZJG5w4x43+jxGP43zojoIKI2WVP2/AtPPvRwXyhbdyN0S46DPdKBYY7PHg==}
 
@@ -1509,6 +1518,9 @@ packages:
 
   flatted@3.4.4:
     resolution: {integrity: sha512-5+ybhBZANEJxaH3X5evAFatUxLfEHSr7n6kYJ+1Qd0mUqr4eu9gIf6GDbWHf8RJijHrjjO8G+la14SlL2SeS1Q==}
+
+  format-util@1.0.5:
+    resolution: {integrity: sha512-varLbTj0e0yVyRpqQhuWV+8hlePAgaoFRhNFj50BNjEIrw1/DphHSObtqwskVCPWNgzwPoQrZAbfa/SBiicNeg==}
 
   framer-motion@12.43.0:
     resolution: {integrity: sha512-1eaL3RvR/kAlbG7UYcpMptEyzPoENO0c6w7ZnB3/hh2vSAz/6uGAFn6fdoqTBguNstf3MsFhJHsD/0DHiclG+g==}
@@ -2618,6 +2630,18 @@ packages:
     resolution: {integrity: sha512-BN22B5eaMMI9UMtjrGd5g5eCYPpCPDUy0FJXbYsaT5zYxjFOckS53SQDE3pWkVoWpHXVb3BrYcEN4Twa55B5cA==}
     engines: {node: '>=0.10.0'}
 
+  ws@8.20.1:
+    resolution: {integrity: sha512-It4dO0K5v//JtTXuPkfEOaI3uUN87iYPnqo/ZzqCoG3g8uhA66QUMs/SrM0YK7/NAu+r4LMh/9dq2A7k+rHs+w==}
+    engines: {node: '>=10.0.0'}
+    peerDependencies:
+      bufferutil: ^4.0.1
+      utf-8-validate: '>=5.0.2'
+    peerDependenciesMeta:
+      bufferutil:
+        optional: true
+      utf-8-validate:
+        optional: true
+
   wsl-utils@1.0.1:
     resolution: {integrity: sha512-c16PKLIRxBYpR3jSWsdS7SFp0COm5SOQdiFjY818dYFHJbMGuLBszpF07LBWmOS1uzrHa9VGdynsEgoeKy0oOQ==}
     engines: {node: '>=20'}
@@ -2988,6 +3012,8 @@ snapshots:
     dependencies:
       '@jridgewell/resolve-uri': 3.1.2
       '@jridgewell/sourcemap-codec': 1.6.0
+
+  '@js-joda/core@3.2.0': {}
 
   '@keyv/bigmap@1.3.1(keyv@5.6.0)':
     dependencies:
@@ -3540,6 +3566,15 @@ snapshots:
       '@rolldown/pluginutils': 1.0.1
       vite: 8.3.6(@types/node@24.19.2)(jiti@2.7.0)
 
+  '@ysocialoss/shared@0.0.1':
+    dependencies:
+      '@js-joda/core': 3.2.0
+      format-util: 1.0.5
+      ws: 8.20.1
+    transitivePeerDependencies:
+      - bufferutil
+      - utf-8-validate
+
   '@zriz/core@0.2.0': {}
 
   '@zriz/react@0.2.0(@types/react@19.3.0)(@zriz/core@0.2.0)(react@19.3.1)':
@@ -3987,6 +4022,8 @@ snapshots:
       hookified: 1.15.1
 
   flatted@3.4.4: {}
+
+  format-util@1.0.5: {}
 
   framer-motion@12.43.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
@@ -4920,6 +4957,8 @@ snapshots:
       isexe: 3.1.5
 
   word-wrap@1.2.5: {}
+
+  ws@8.20.1: {}
 
   wsl-utils@1.0.1:
     dependencies:
