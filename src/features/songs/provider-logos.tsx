@@ -92,9 +92,9 @@ const providers: Provider[] = [
     id: "deezer",
     name: "Deezer",
     logo: (props) => (
-      <Tile background="#a238ff" {...props}>
-        <Glyph d={deezer} scale={0.62} />
-      </Tile>
+      <svg {...frame} {...props}>
+        <path d={deezer} fill="#a335ff" />
+      </svg>
     ),
   },
   {
