@@ -82,6 +82,30 @@
 		}
 	}
 
+	@eventsub host events.ysocial.cc
+	handle @eventsub {
+		redir https://ysocial.cc/events 302
+	}
+
+	@eventbot {
+		path_regexp event ^/events/([a-z0-9][a-z0-9-]{1,48})/?$
+		header_regexp User-Agent (?i)(bot|crawl|spider|slurp|facebookexternalhit|embedly|preview|whatsapp|telegram|discord|slack|signal|mastodon|bluesky|skype|vkshare|pinterest|linkedin|twitter|imessage)
+	}
+	handle @eventbot {
+		rewrite * /api/og/events/{re.event.1}
+		reverse_proxy {$API_UPSTREAM:127.0.0.1:3100} {
+			transport http {
+				dial_timeout 3s
+			}
+			@fallback status 4xx 5xx
+			handle_response @fallback {
+				rewrite * /index.html
+				root * {$WEB_ROOT:dist}
+				file_server
+			}
+		}
+	}
+
 	handle /assets/* {
 		root * {$WEB_ROOT:dist}
 		header >Cache-Control "public, max-age=31536000, immutable" {
