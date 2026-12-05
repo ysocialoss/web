@@ -106,11 +106,6 @@ export function InvitePage({ code, session }: { code: string; session: Session |
             <a href={`/auth/login?invite=${encodeURIComponent(code)}`} className={buttonVariants()}>
               Accept invite
             </a>
-            <p className="text-xs text-muted-foreground">
-              By signing up you confirm that you are at least 16 and accept the{" "}
-              <a href="/legal/terms" className="underline underline-offset-4">Terms</a>. See the{" "}
-              <a href="/legal/privacy" className="underline underline-offset-4">privacy policy</a>.
-            </p>
           </>
         )}
         {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
