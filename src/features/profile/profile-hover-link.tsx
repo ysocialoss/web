@@ -5,6 +5,7 @@ import {
   HoverCardContent,
   HoverCardTrigger,
 } from "@/components/ui/hover-card";
+import { useCanHover } from "@/hooks/use-can-hover";
 import { preloadRoute } from "@/routes";
 import { loadProfileCard } from "./profile-card-cache";
 import { UserHoverCard } from "./user-hover-card";
@@ -16,34 +17,33 @@ export function ProfileHoverLink({
   onFocus,
   ...props
 }: Omit<ComponentProps<typeof Link>, "to"> & { handle: string }) {
+  const canHover = useCanHover();
   const warm = () => {
     void loadProfileCard(handle).catch(() => {});
     preloadRoute(`/@${handle}`);
   };
+  const link = (
+    <Link
+      {...props}
+      to={`/@${handle}`}
+      onClick={(event) => {
+        event.stopPropagation();
+        onClick?.(event);
+      }}
+      onPointerEnter={(event) => {
+        warm();
+        onPointerEnter?.(event);
+      }}
+      onFocus={(event) => {
+        warm();
+        onFocus?.(event);
+      }}
+    />
+  );
+  if (!canHover) return link;
   return (
     <HoverCard>
-      <HoverCardTrigger
-        delay={350}
-        closeDelay={180}
-        render={
-          <Link
-            {...props}
-            to={`/@${handle}`}
-            onClick={(event) => {
-              event.stopPropagation();
-              onClick?.(event);
-            }}
-            onPointerEnter={(event) => {
-              warm();
-              onPointerEnter?.(event);
-            }}
-            onFocus={(event) => {
-              warm();
-              onFocus?.(event);
-            }}
-          />
-        }
-      />
+      <HoverCardTrigger delay={350} closeDelay={180} render={link} />
       <HoverCardContent
         side="bottom"
         align="start"

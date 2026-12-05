@@ -55,7 +55,7 @@ import { ConnectionBanner } from "@/components/connection-banner";
 import { DynamicFavicon } from "@/components/dynamic-favicon";
 import { StagingNotice } from "@/components/staging-notice";
 import { cn } from "@/lib/utils";
-import { recallScroll, rememberScroll } from "@/lib/scroll-memory";
+import { anchorTarget, findScrollAnchor, recallScroll, rememberAnchor, rememberScroll } from "@/lib/scroll-memory";
 import { readFollowingPosition } from "@/features/feed/following-position";
 import { useGoBack } from "@/hooks/use-go-back";
 import { NotificationsProvider } from "@/features/notifications/notifications-context";
@@ -90,6 +90,11 @@ import {
   ModerationPage,
 } from "@/routes";
 import { AppUpdatePrompt } from "@/features/updates/app-update";
+
+const ANCHOR_DELAY_MS = 150;
+const ANCHOR_WAIT_FRAMES = 60;
+const SETTLE_FRAMES = 20;
+const MAX_RESTORE_FRAMES = 180;
 
 function AppRoot() {
   return (
@@ -208,10 +213,24 @@ function AppShell() {
   const holdsFollowingPosition = useEffectEvent(() => readFollowingPosition(viewerId) !== null);
   useEffect(() => {
     if (!scroller) return;
-    const onScroll = () =>
+    let timer: number | undefined;
+    const anchor = () => {
+      window.clearTimeout(timer);
+      timer = undefined;
+      rememberAnchor(activeKey.current, findScrollAnchor(scroller));
+    };
+    const onScroll = () => {
       rememberScroll(activeKey.current, scroller.scrollTop);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(anchor, ANCHOR_DELAY_MS);
+    };
     scroller.addEventListener("scroll", onScroll, { passive: true });
-    return () => scroller.removeEventListener("scroll", onScroll);
+    scroller.addEventListener("pointerdown", anchor, { capture: true, passive: true });
+    return () => {
+      window.clearTimeout(timer);
+      scroller.removeEventListener("scroll", onScroll);
+      scroller.removeEventListener("pointerdown", anchor, { capture: true });
+    };
   }, [scroller]);
   useLayoutEffect(() => {
     if (!scroller) return;
@@ -222,9 +241,9 @@ function AppShell() {
     const eventSlug = (path: string | null) => (path === null ? null : matchPath("/events/:slug/:tab?", path)?.params.slug ?? null);
     if (arriving && eventSlug(before) !== null && eventSlug(before) === eventSlug(pathname)) return;
     if (pathname === "/following" && arriving && holdsFollowingPosition()) return;
-    const target =
+    const saved =
       navigationType === "POP" ? recallScroll(navigationKey) : undefined;
-    if (target === undefined) {
+    if (saved === undefined) {
       scroller.scrollTo({
         top: 0,
         behavior:
@@ -237,11 +256,25 @@ function AppShell() {
     }
     // Content may still be loading: keep retrying until it is tall enough,
     // and give up as soon as the user scrolls themselves.
+    const { anchor, top } = saved;
     let frame = 0;
+    let steady = 0;
     let raf = 0;
     const attempt = () => {
-      scroller.scrollTop = target;
-      if (Math.abs(scroller.scrollTop - target) < 2 || ++frame > 120) return;
+      frame++;
+      const anchored = anchor && anchorTarget(scroller, anchor);
+      if (anchor && anchored === undefined && frame <= ANCHOR_WAIT_FRAMES) {
+        raf = requestAnimationFrame(attempt);
+        return;
+      }
+      const target = Math.round(anchored ?? top);
+      if (Math.abs(scroller.scrollTop - target) >= 2) {
+        scroller.scrollTop = target;
+        steady = 0;
+      } else steady++;
+      const reached = Math.abs(scroller.scrollTop - target) < 2;
+      const settled = anchored === undefined ? reached : steady >= SETTLE_FRAMES;
+      if (settled || frame > MAX_RESTORE_FRAMES) return;
       raf = requestAnimationFrame(attempt);
     };
     const stop = () => cancelAnimationFrame(raf);

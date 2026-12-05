@@ -56,6 +56,12 @@ export function BlurhashImage({
   onError?: () => void;
 }): ReactNode {
   const [loaded, setLoaded] = useState(false);
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    if (!loaded) return;
+    const timer = window.setTimeout(() => setSettled(true), 400);
+    return () => window.clearTimeout(timer);
+  }, [loaded]);
   const ratio = width / height;
   const boxWidth = Math.min(width, maxHeight * ratio);
   return (
@@ -63,7 +69,7 @@ export function BlurhashImage({
       className={cn("relative block max-w-full overflow-hidden", className)}
       style={{ aspectRatio: `${width} / ${height}`, width: `${boxWidth}px` }}
     >
-      {blurhash && (
+      {blurhash && !settled && (
         <BlurhashCanvas
           blurhash={blurhash}
           className={cn(

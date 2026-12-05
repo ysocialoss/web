@@ -28,6 +28,8 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast-manager";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useOpenedOnce } from "@/hooks/use-opened-once";
+import { deferredTrigger } from "@/components/ui/deferred-trigger";
 import {
   loadProfileCard,
   patchProfileCard,
@@ -90,6 +92,9 @@ export function ReportMenu({
   const [open, setOpen] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const reportMounted = useOpenedOnce(reporting);
+  const confirmMounted = useOpenedOnce(confirming);
+  const drawerMounted = useOpenedOnce(mobile && open);
   const [error, setError] = useState("");
   const [followOverride, setFollowOverride] = useState<boolean | null>(null);
   const [wantsFollow, setWantsFollow] = useState(false);
@@ -227,7 +232,9 @@ export function ReportMenu({
 
   return (
     <>
-      {mobile ? (
+      {mobile && !drawerMounted ? (
+        deferredTrigger(trigger, () => setOpen(true))
+      ) : mobile ? (
         <Drawer
           showSwipeHandle
           open={open}
@@ -305,8 +312,8 @@ export function ReportMenu({
           </DropdownMenuContent>
         </DropdownMenu>
       )}
-      {subject && <ReportDialog subject={subject} open={reporting} onOpenChange={setReporting} />}
-      {block && (
+      {subject && reportMounted && <ReportDialog subject={subject} open={reporting} onOpenChange={setReporting} />}
+      {block && confirmMounted && (
         <ConfirmationDialog
           open={confirming}
           onOpenChange={setConfirming}
