@@ -3,6 +3,7 @@ import { decode } from "blurhash";
 import { cn } from "@/lib/utils";
 
 const size = 32;
+const retryDelays = [800, 2000, 5000];
 
 export function BlurhashCanvas({
   blurhash,
@@ -57,6 +58,16 @@ export function BlurhashImage({
 }): ReactNode {
   const [loaded, setLoaded] = useState(false);
   const [settled, setSettled] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    setLoaded(false);
+    setSettled(false);
+    setAttempt(0);
+  }, [src]);
+  useEffect(() => {
+    if (attempt === 0 || attempt > retryDelays.length) return;
+    setLoaded(false);
+  }, [attempt]);
   useEffect(() => {
     if (!loaded) return;
     const timer = window.setTimeout(() => setSettled(true), 400);
@@ -64,6 +75,13 @@ export function BlurhashImage({
   }, [loaded]);
   const ratio = width / height;
   const boxWidth = Math.min(width, maxHeight * ratio);
+  const retry = () => {
+    if (attempt < retryDelays.length) {
+      window.setTimeout(() => setAttempt((value) => value + 1), retryDelays[attempt]);
+    } else {
+      onError?.();
+    }
+  };
   return (
     <span
       className={cn("relative block max-w-full overflow-hidden", className)}
@@ -82,12 +100,13 @@ export function BlurhashImage({
         ref={(element) => {
           if (element?.complete && element.naturalWidth > 0) setLoaded(true);
         }}
-        src={src}
+        key={attempt}
+        src={attempt ? `${src}${src.includes("?") ? "&" : "?"}retry=${attempt}` : src}
         alt={alt}
         loading="lazy"
         decoding="async"
         onLoad={() => setLoaded(true)}
-        onError={onError}
+        onError={retry}
         className={cn(
           "absolute inset-0 size-full object-cover transition-opacity duration-300 motion-reduce:transition-none",
           !loaded && "opacity-0",
