@@ -1,3 +1,4 @@
+import { SongCard } from "@/features/songs/song-card";
 import { PublishedVoicePlayer } from "./voice-player";
 import { PostImages } from "./post-images";
 import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
@@ -149,10 +150,10 @@ export function PostCard({
     ? renderShortcodes(content, emojiIndex)
     : content;
   const length = Array.from(finalContent.trim()).length;
-  const hasAttachment = Boolean(post.gif || post.poll || post.voice || post.imageIds.length);
+  const hasAttachment = Boolean(post.gif || post.song || post.poll || post.voice || post.imageIds.length);
   const validCaption = (length > 0 || hasAttachment) && length <= 2000;
   const changed = finalContent.trim() !== post.content.trim();
-  const jumbo = post.gif || post.voice || post.imageIds.length ? 0 : emojiOnlyCount(post.content);
+  const jumbo = post.gif || post.song || post.voice || post.imageIds.length ? 0 : emojiOnlyCount(post.content);
   const openable = !focused && !optimistic && !editing;
   const openTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(openTimer.current), []);
@@ -533,6 +534,7 @@ export function PostCard({
               className="mt-2 max-h-96 w-auto max-w-full rounded-xl object-contain"
             />
           )}
+          {post.song && <SongCard song={post.song} playbackKey={post.id} />}
           <PostImages ids={post.imageIds} images={post.images} />
           {post.quote && <QuotedPostCard quote={post.quote} />}
           {post.poll && (

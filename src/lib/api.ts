@@ -68,6 +68,24 @@ const uploadedImageSchema = z.object({
   blurhash: z._default(z.nullable(z.string()), null),
 });
 const postImagesSchema = z._default(z.array(postImageMetaSchema), []);
+const songSchema = z.object({
+  id: z.int().check(z.positive()),
+  title: z.string(),
+  artist: z.string(),
+  album: z._default(z.nullable(z.string()), null),
+  coverMd5: z.nullable(z.string()),
+  duration: z._default(z.number(), 0),
+  explicit: z._default(z.boolean(), false),
+  hasPreview: z.boolean(),
+  deezerUrl: z.string(),
+  links: z._default(z.record(z.string(), z.string()), {}),
+  linksResolved: z._default(z.boolean(), false),
+});
+export type Song = z.infer<typeof songSchema>;
+export type SongSearchItem = Pick<
+  Song,
+  "id" | "title" | "artist" | "album" | "coverMd5" | "duration" | "explicit" | "hasPreview"
+>;
 /** The post embedded in a quote, one level deep. */
 const quotedPostSchema = z.object({
   id: z.string(),
@@ -76,6 +94,7 @@ const quotedPostSchema = z.object({
   images: postImagesSchema,
   gif: z._default(z.nullable(z
     .object({ url: z.string(), title: z.string() })), null),
+  song: z._default(z.nullable(songSchema), null),
   createdAt: z.string(),
   editedAt: z.nullable(z.string()),
   parentId: z.nullable(z.string()),
@@ -134,6 +153,7 @@ const basePostSchema = z.object({
   parentId: z.nullable(z.string()),
   content: z.string(),
   gif: z._default(z.nullable(postGifSchema), null),
+  song: z._default(z.nullable(songSchema), null),
   imageIds: postImageIdsSchema,
   images: postImagesSchema,
   voice: z._default(z.nullable(voiceSchema), null),
@@ -379,6 +399,7 @@ const postDraftSchema = z.object({
       anonymous: z.boolean(),
     }),
   ),
+  song: z._default(z.nullable(songSchema), null),
   imageIds: z.array(z.uuid()),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -389,6 +410,7 @@ export type PostDraftInput = {
   content: string;
   gif: Omit<NonNullable<PostDraft["gif"]>, "token"> | null;
   poll: NonNullable<PostDraft["poll"]> | null;
+  songId: number | null;
   imageIds: string[];
 };
 export type GifSearchItem = Awaited<
@@ -519,6 +541,9 @@ const reportStatusSchema = z.object({
   receivedAt: z.string(),
 });
 export type ReportStatus = z.infer<typeof reportStatusSchema>;
+export const songCoverUrl = (coverMd5: string | null, size: 56 | 120 | 250 | 500 = 120) =>
+  coverMd5 ? `/api/songs/covers/${coverMd5}?size=${size}` : null;
+export const songPreviewUrl = (id: number) => `/api/songs/${id}/preview`;
 export function gifMediaUrl<T extends string | null | undefined>(url: T): T {
   if (!url) return url;
   try {
@@ -695,6 +720,14 @@ function friendlyMessage(error: unknown) {
       return "This GIF selection expired. Search and select it again.";
     if (error.message === "klipy_not_configured")
       return "GIF search is not configured yet.";
+    if (error.message === "song_search_limit")
+      return "Song search limit reached. Try again later.";
+    if (error.message === "song_service_busy")
+      return "Song search is busy right now. Try again in a moment.";
+    if (error.message === "song_service_unavailable")
+      return "Song search is temporarily unavailable. Try again.";
+    if (error.message === "song_not_found" || error.message === "invalid_song_selection" || error.message === "invalid_draft_song")
+      return "This song is no longer available. Search and select it again.";
     if (error.message === "invalid_banner")
       return "Choose a JPEG, PNG, AVIF, WebP or GIF under 10 MB. Animated images must have no more than 120 frames.";
     if (error.message === "avatar_storage_not_configured")
@@ -1102,6 +1135,22 @@ export const api = {
       { query, page },
       signal,
     ),
+  searchSongs: (query: string, index = 0, signal?: AbortSignal) =>
+    request(
+      `/api/songs/search?q=${encodeURIComponent(query)}&index=${index}`,
+      z.object({
+        items: z.array(z.pick(songSchema, {
+          id: true, title: true, artist: true, album: true, coverMd5: true,
+          duration: true, explicit: true, hasPreview: true,
+        })),
+        nextIndex: z.nullable(z.int().check(z.nonnegative())),
+      }),
+      "GET",
+      undefined,
+      signal,
+    ),
+  selectSong: (id: number, signal?: AbortSignal) =>
+    request(`/api/songs/${id}/select`, z.object({ song: songSchema }), "POST", undefined, signal),
   selectBannerGif: (token: string, crop: BannerCrop, signal?: AbortSignal) =>
     request(
       "/api/banners/gifs",
@@ -1360,12 +1409,14 @@ export const api = {
     voiceToken?: string,
     attachmentIds?: string[],
     signal?: AbortSignal,
+    songId?: number,
   ) =>
     request("/api/posts", postResponseSchema, "POST", {
       content,
       clientId,
       gifToken,
       voiceToken,
+      songId,
       attachmentIds,
       poll,
       quotedPostId,
@@ -1387,12 +1438,14 @@ export const api = {
     voiceToken?: string,
     attachmentIds?: string[],
     signal?: AbortSignal,
+    songId?: number,
   ) =>
     request(`${postPath(id)}/replies`, postResponseSchema, "POST", {
       content,
       clientId,
       gifToken,
       voiceToken,
+      songId,
       attachmentIds,
       poll,
     }, attemptSignal(voiceToken ? 15_000 : 20_000, signal), feedContextHeader(id)),

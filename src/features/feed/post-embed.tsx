@@ -1,5 +1,5 @@
 import { timeAgo } from "@/lib/time-ago";
-import { ArrowUpRight, ListChecks } from "lucide-react";
+import { ArrowUpRight, Disc3, ListChecks } from "lucide-react";
 import { Link } from "react-router";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { DisplayName } from "@/components/display-name";
@@ -73,6 +73,14 @@ export function PostEmbed({
             referrerPolicy="no-referrer"
             className="max-h-40 max-w-full rounded-lg object-contain"
           />
+        )}
+        {post.song && (
+          <span className="flex items-center gap-1.5 text-muted-foreground">
+            <Disc3 className="size-4 shrink-0" aria-hidden="true" />
+            <span className="truncate">
+              {post.song.title} by {post.song.artist}
+            </span>
+          </span>
         )}
         <PostImages ids={post.imageIds} images={post.images} compact />
       </span>

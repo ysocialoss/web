@@ -323,6 +323,7 @@ function PostChipLabel({
     post.content.trim().replace(/\s+/g, " ") ||
     post.poll?.title ||
     post.gif?.title ||
+    (post.song ? `${post.song.title} by ${post.song.artist}` : "") ||
     (post.imageIds.length ? "Image attachment" : "") ||
     "Post";
   return (
