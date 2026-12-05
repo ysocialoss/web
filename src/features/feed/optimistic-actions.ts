@@ -1,16 +1,9 @@
-import {
-  api,
-  ApiError,
-  errorMessage,
-  retryRequest,
-  type Post,
-  type Poll,
-  type Profile,
-  type RepostAudience,
-} from "@/lib/api";
+import { api, errorMessage, retryRequest, type Post, type Poll, type Profile, type RepostAudience } from "@/lib/api";
 import { showRetryToast as retryToast } from "@/lib/retry-toast";
 import { toast } from "@/components/ui/toast-manager";
 import { extractTopics } from "@/lib/topics";
+import { ApiError, AuthApi } from "@ysocialoss/shared";
+import type { Session } from "@/lib/shared-types";
 
 type PostCommand =
   | { kind: "like"; value: boolean }
@@ -67,7 +60,7 @@ function queue(key: string, job: () => Promise<void>) {
   })();
 }
 async function verifyRetry(viewerId: string) {
-  const session = await api.session();
+  const session: Session = await AuthApi.session();
   if (
     !session.authenticated ||
     session.needsOnboarding ||

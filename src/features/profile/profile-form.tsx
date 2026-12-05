@@ -1,5 +1,5 @@
 import { useId, useState, type FormEvent } from "react";
-import { api, ApiError, errorMessage } from "@/lib/api";
+import { api, errorMessage } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -16,6 +16,8 @@ import {
 import { useHandleAvailability } from "./use-handle-availability";
 import { PronounsField } from "./pronouns-field";
 import { invalidateProfileCard } from "./profile-card-cache";
+import { ApiError, AuthApi } from "@ysocialoss/shared";
+import type { Session } from "@/lib/shared-types";
 
 type ProfileFields = Awaited<ReturnType<typeof api.updateProfile>>;
 const bioLimit = 160;
@@ -109,7 +111,7 @@ export function ProfileForm({
     setSaved(false);
     setError("");
     try {
-      const session = await api.session();
+      const session: Session = await AuthApi.session();
       if (
         !session.authenticated ||
         session.needsOnboarding ||

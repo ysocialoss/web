@@ -55,8 +55,12 @@ function CropBody({
   file,
   onCancel,
   onConfirm,
+  allowOriginal,
+  confirmLabel,
 }: {
   file: File;
+  allowOriginal: boolean;
+  confirmLabel: string;
   onCancel: () => void;
   onConfirm: (file: File) => void;
 }) {
@@ -167,12 +171,14 @@ function CropBody({
           Cancel
         </Button>
         <span className="flex flex-col-reverse gap-2 sm:flex-row">
-          <Button variant="outline" disabled={saving} onClick={() => onConfirm(file)}>
-            Use original
-          </Button>
+          {allowOriginal && (
+            <Button variant="outline" disabled={saving} onClick={() => onConfirm(file)}>
+              Use original
+            </Button>
+          )}
           <Button disabled={status !== "ready" || saving} onClick={() => void crop()}>
             <Check aria-hidden="true" />
-            {saving ? "Cropping…" : "Crop and add"}
+            {saving ? "Cropping…" : confirmLabel}
           </Button>
         </span>
       </DialogFooter>
@@ -184,8 +190,12 @@ export function ImageCropDialog({
   file,
   onCancel,
   onConfirm,
+  allowOriginal = true,
+  confirmLabel = "Crop and add",
 }: {
   file: File | null;
+  allowOriginal?: boolean;
+  confirmLabel?: string;
   onCancel: () => void;
   onConfirm: (file: File) => void;
 }) {
@@ -209,6 +219,8 @@ export function ImageCropDialog({
             file={file}
             onCancel={onCancel}
             onConfirm={onConfirm}
+            allowOriginal={allowOriginal}
+            confirmLabel={confirmLabel}
           />
         )}
       </DialogContent>

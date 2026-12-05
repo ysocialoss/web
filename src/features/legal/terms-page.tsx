@@ -36,7 +36,7 @@ export function TermsPage() {
           <h2>3. Registrierung</h2>
           <p><strong>3.1 Mindestalter.</strong> Du musst mindestens 16 Jahre alt sein. Mit der Registrierung bestätigst du das.</p>
           <p><strong>3.2 Pseudonyme.</strong> Du musst keinen echten Namen angeben. Handle und Anzeigename dürfen frei gewählt werden, solange sie nicht gegen Abschnitt 5 verstoßen.</p>
-          <p><strong>3.3 Freischaltung.</strong> Neue Konten werden manuell von einer Warteliste freigeschaltet. Die Warteliste dient dazu, Missbrauch zu verhindern und das Wachstum von ysocial in der Beta-Phase gesund zu halten. Ein Anspruch auf Freischaltung besteht nicht.</p>
+          <p><strong>3.3 Freischaltung.</strong> Neue Konten werden manuell von einer Warteliste freigeschaltet. Die Warteliste dient dazu, Missbrauch zu verhindern und das Wachstum von ysocial in der Beta-Phase gesund zu halten. Ein Anspruch auf Freischaltung besteht nicht. Mitglieder können mit einem persönlichen Einladungslink andere einladen; ein Konto, das sich über einen solchen Link registriert, wird sofort freigeschaltet. Jedes Konto kann insgesamt nur eine begrenzte Zahl an Einladungen erstellen. Einladungen laufen nach 30 Tagen ab und können widerrufen werden.</p>
           <p><strong>3.4 Sicherheit.</strong> Halte deinen Login geschützt. Pro Person ist ein Konto erlaubt, Zweitkonten für klar erkennbare Zwecke (zum Beispiel ein Projekt) sind in Ordnung.</p>
 
           <h2>4. Deine Inhalte</h2>

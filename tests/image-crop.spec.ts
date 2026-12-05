@@ -37,6 +37,7 @@ async function dimensions(page: Page, body: Buffer) {
 
 async function setup(page: Page) {
   const uploads: Buffer[] = [];
+  const discarded: string[] = [];
   await page.route("**/auth/me", (route) =>
     route.fulfill({
       json: {
@@ -60,13 +61,17 @@ async function setup(page: Page) {
   await page.route("**/api/post-images", (route) => {
     const body = route.request().postDataBuffer();
     if (body) uploads.push(body);
-    return route.fulfill({ status: 201, json: { id: draftId } });
+    return route.fulfill({
+      status: 201,
+      json: { id: `${draftId.slice(0, -2)}${String(uploads.length).padStart(2, "0")}` },
+    });
   });
-  await page.route("**/api/post-images/*", (route) =>
-    route.fulfill({ status: 204 }),
-  );
+  await page.route("**/api/post-images/*", (route) => {
+    discarded.push(new URL(route.request().url()).pathname.split("/").pop() ?? "");
+    return route.fulfill({ status: 204 });
+  });
   await page.goto("/");
-  return uploads;
+  return { uploads, discarded };
 }
 
 async function pick(page: Page, name: string, buffer: Buffer) {
@@ -76,37 +81,39 @@ async function pick(page: Page, name: string, buffer: Buffer) {
   await (await chooser).setFiles({ name, mimeType: "image/png", buffer });
 }
 
-test("a picked image can be cropped to a square before it is uploaded", async ({ page }) => {
-  const uploads = await setup(page);
+test("an attached image can be edited, which uploads the crop and deletes the old upload", async ({ page }) => {
+  const { uploads, discarded } = await setup(page);
   const source = await wideImage(page, 600, 300);
   await pick(page, "wide.png", source);
+  await expect.poll(() => uploads.length).toBe(1);
+  await expect(page.getByRole("dialog", { name: "Crop image" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Edit image 1" }).click();
   const dialog = page.getByRole("dialog", { name: "Crop image" });
   await expect(dialog).toBeVisible();
-  expect(uploads).toHaveLength(0);
+  await expect(dialog.getByRole("button", { name: "Use original" })).toHaveCount(0);
   await dialog.getByRole("button", { name: "1:1" }).click();
-  const crop = dialog.getByRole("button", { name: "Crop and add" });
-  await expect(crop).toBeEnabled();
-  await crop.click();
+  const save = dialog.getByRole("button", { name: "Save" });
+  await expect(save).toBeEnabled();
+  await save.click();
   await expect(dialog).toHaveCount(0);
-  await expect.poll(() => uploads.length).toBe(1);
-  const size = await dimensions(page, uploads[0]!);
+  await expect.poll(() => uploads.length).toBe(2);
+  const size = await dimensions(page, uploads[1]!);
   expect(size.width).toBe(size.height);
   expect(size.width).toBeLessThan(600);
+  await expect.poll(() => discarded).toEqual([`${draftId.slice(0, -2)}01`]);
   await expect(page.getByRole("img", { name: "Attached image 1" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Attached image 2" })).toHaveCount(0);
 });
 
-test("cancelling the crop adds nothing and using the original uploads it untouched", async ({ page }) => {
-  const uploads = await setup(page);
-  const source = await wideImage(page, 400, 200);
-  await pick(page, "first.png", source);
+test("cancelling the edit keeps the uploaded image and uploads nothing", async ({ page }) => {
+  const { uploads, discarded } = await setup(page);
+  await pick(page, "first.png", await wideImage(page, 400, 200));
+  await expect.poll(() => uploads.length).toBe(1);
+  await page.getByRole("button", { name: "Edit image 1" }).click();
   const dialog = page.getByRole("dialog", { name: "Crop image" });
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toHaveCount(0);
-  expect(uploads).toHaveLength(0);
-  await expect(page.getByRole("img", { name: "Attached image 1" })).toHaveCount(0);
-
-  await pick(page, "second.png", source);
-  await page.getByRole("dialog", { name: "Crop image" }).getByRole("button", { name: "Use original" }).click();
-  await expect.poll(() => uploads.length).toBe(1);
-  expect(uploads[0]!.equals(source)).toBe(true);
+  expect(uploads).toHaveLength(1);
+  expect(discarded).toHaveLength(0);
+  await expect(page.getByRole("img", { name: "Attached image 1" })).toBeVisible();
 });

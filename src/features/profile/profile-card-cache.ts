@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { api, ApiError, type ProfileCard } from "@/lib/api";
+import { api, type ProfileCard } from "@/lib/api";
+import { ApiError } from "@ysocialoss/shared";
 
 type Entry = {
   at: number;

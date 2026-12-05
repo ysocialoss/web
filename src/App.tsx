@@ -47,7 +47,8 @@ import { setFeedTracking } from "@/features/feed/tracking/tracker";
 import { usePageTitle } from "@/hooks/use-page-title";
 import { useSearchShortcut } from "@/features/search/use-search-shortcut";
 import { isTopicName, normalizeTopic } from "@/lib/topics";
-import type { Session } from "@/lib/api";
+import type { Session } from "@/lib/shared-types";
+
 import { useFeed } from "@/features/feed/use-feed";
 import { PostListSkeleton, ProfileSkeleton } from "@/components/loading-skeletons";
 import { ConnectionBanner } from "@/components/connection-banner";

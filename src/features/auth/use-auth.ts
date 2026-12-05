@@ -1,14 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  api,
-  ApiError,
-  errorMessage,
-  retryRequest,
-  type Session,
-  type BannerCrop,
-  type Paint,
-  type NamePaintPreference,
-} from "@/lib/api";
+import { api, errorMessage, retryRequest, type BannerCrop, type Paint } from "@/lib/api";
 import type { NavigationItem } from "@/lib/navigation-items";
 import { setTranslationAvailable } from "@/lib/translation";
 import { showRetryToast } from "@/lib/retry-toast";
@@ -16,6 +7,8 @@ import { toast } from "@/components/ui/toast-manager";
 import { subscribeToLive } from "@/lib/live-events";
 import { rememberSession } from "./session-hint";
 import { clearRecentSearches } from "@/lib/search";
+import { ApiError, AuthApi } from "@ysocialoss/shared";
+import type { NamePaintPreference, Session, User } from "@/lib/shared-types";
 
 function approvalWelcomeKey(userId: string) {
   return `approval-welcome:${userId}`;
@@ -56,7 +49,7 @@ export function useAuth() {
   }) => {
     const startedAt = sessionRevision.current;
     try {
-      const result = await api.session(signal);
+      const result: Session = await AuthApi.session(signal);
       if (signal?.aborted || startedAt !== sessionRevision.current) return;
       if (
         !current ||
@@ -156,7 +149,7 @@ export function useAuth() {
       const startedAt = ++sessionRevision.current;
       setSession({ authenticated: false });
       setError("");
-      void retryRequest(() => api.logout(), {
+      void retryRequest(() => AuthApi.logout(), {
         context: "sign out",
         beforeRetry: async () => {
           if (startedAt !== sessionRevision.current)
@@ -254,7 +247,9 @@ export function useAuth() {
     const startedAt = sessionRevision.current;
     setSavingNamePaintsFor(userId);
     try {
-      await api.setNamePaintPreference(userId, preference, disabled);
+      await (preference === "namePaintsDisabled"
+        ? AuthApi.setNamePaintsDisabled(userId, disabled)
+        : AuthApi.setNamePaintAnimationsDisabled(userId, disabled));
       if (sessionRevision.current === startedAt) sessionRevision.current++;
       setSession((current) =>
         current?.authenticated && !current.needsOnboarding && current.user.id === userId
@@ -293,8 +288,8 @@ export function useAuth() {
       setWelcomeUserId(undefined);
     },
     onboard: (handle: string, pronouns: string, displayName: string) => act(async () => {
-      const result = await api.onboard(handle, pronouns, displayName);
-      rememberPendingApproval(result.user.id);
+      const user: User = await AuthApi.onboard(handle, pronouns, displayName);
+      rememberPendingApproval(user.id);
     }),
     logout,
   };

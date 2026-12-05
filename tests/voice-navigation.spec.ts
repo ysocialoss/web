@@ -118,6 +118,9 @@ test("a playing voice message keeps playing after opening its post", async ({
   expect((await state()).paused).toBe(false);
   await mini.getByRole("button", { name: "Pause voice message" }).click();
   await expect.poll(async () => (await state()).paused).toBe(true);
-  await mini.getByRole("button", { name: "Close voice message player" }).click();
+  await expect(mini.locator("svg.lucide-mic")).toHaveCount(0);
+  await mini.getByRole("button", { name: "Play voice message" }).click();
+  await expect.poll(async () => (await state()).paused).toBe(false);
+  await audio.evaluate((element: HTMLAudioElement) => element.dispatchEvent(new Event("ended")));
   await expect(mini).toHaveCount(0);
 });

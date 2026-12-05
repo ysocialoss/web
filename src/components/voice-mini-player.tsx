@@ -1,4 +1,4 @@
-import { Mic, Pause, Play, X } from "lucide-react";
+import { Pause, Play, X } from "lucide-react";
 import { Link, useLocation } from "react-router";
 import { IconButton } from "@/components/ui/icon-button";
 import {
@@ -16,7 +16,7 @@ export function VoiceMiniPlayer() {
   const playback = useVoicePlayback();
   const { pathname } = useLocation();
   const { track } = playback;
-  if (!track || track.preview || pathname === track.href) return null;
+  if (!track || track.preview || playback.finished || pathname === track.href) return null;
   const progress =
     playback.duration > 0
       ? Math.min(100, (playback.position / playback.duration) * 100)
@@ -50,10 +50,6 @@ export function VoiceMiniPlayer() {
           to={track.href ?? "/"}
           className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <Mic
-            aria-hidden="true"
-            className="size-4 shrink-0 text-muted-foreground"
-          />
           <span className="min-w-0 flex-1 truncate font-medium">
             {track.label}
           </span>

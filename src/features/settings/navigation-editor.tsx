@@ -28,10 +28,11 @@ import {
   hiddenNavigation,
   navigation,
 } from "@/components/layout/navigation";
-import { api, errorMessage } from "@/lib/api";
+import { errorMessage } from "@/lib/api";
 import type { NavigationItem } from "@/lib/navigation-items";
 import { cn } from "@/lib/utils";
 import { useShortcutDrag } from "./use-shortcut-drag";
+import { AuthApi } from "@ysocialoss/shared";
 
 const reorderSpring = {
   type: "spring",
@@ -110,7 +111,7 @@ export function NavigationEditor({
     setSaving(true);
     setError("");
     try {
-      await api.setNavigationItems(userId, draft);
+      await AuthApi.setNavigationItems(userId, draft);
       onSaved(userId, draft);
       close();
     } catch (reason) {

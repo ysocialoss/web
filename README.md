@@ -1,3 +1,36 @@
+# Developing the  webapp
+
+## Consuming the `@ysocialoss/shared` package
+
+`@ysocialoss/shared` is a github npm registry hosted package.
+In order to be able to consume this package, you need to add github
+as a package source to pnpm:
+
+```powershell
+pnpm login --scope=@ysocialoss --registry=https://npm.pkg.github.com
+```
+The command will prompt you for several things: 
+| prompt    | what you will enter |
+| --------  | ------- |
+| Username  | Your Github username |
+| Password | A github classic token [Create a personal access token](https://github.com/settings/tokens/new?description=ysocial-pnpm&scopes=read:packages) |
+| PUBLIC-EMAIL-ADDRESS     | The same email address you commit with |
+
+## Developing against a local `shared` repo
+
+`@ysocialoss/shared` normally comes from GitHub Packages. To work on the Kotlin
+Multiplatform library and the web app at the same time, link your local
+checkout of the shared repo in the `package.json`.
+
+> [!IMPORTANT]
+> The `SHARED_LOCAL_DIR` environment variable must be set to the location of your cloned shared repo for these to work.
+```sh
+pnpm shared:local     # link the local shared repo's JS build into node_modules
+pnpm shared:watch     # the same, plus rebuild it whenever Kotlin sources change
+pnpm shared:release   # back to the published version
+```
+
+
 # Run the web app in production
 
 Build the frontend and serve `dist` with [Caddy 2](https://caddyserver.com/docs/install).
@@ -60,4 +93,5 @@ that an unknown `/api/...` path returns the API's error instead of app HTML.
 
 Caching: `/assets/*` (hashed build output) is served `immutable` and never falls
 back to `index.html`; everything else is `no-cache`.
+
 
