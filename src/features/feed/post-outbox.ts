@@ -1,20 +1,11 @@
-import {
-  api,
-  ApiError,
-  errorMessage,
-  raceAbort,
-  retryRequest,
-  timeoutSignal,
-  type GifSearchItem,
-  type PollDraft,
-  type VoiceDraft,
-  type Post,
-} from "@/lib/api";
+import { api, errorMessage, raceAbort, retryRequest, timeoutSignal, type GifSearchItem, type PollDraft, type VoiceDraft, type Post } from "@/lib/api";
 import { beginReply, rememberPosts } from "./optimistic-actions";
 import { toast } from "@/components/ui/toast-manager";
 import { extractTopics } from "@/lib/topics";
 import { imageMetaFor } from "@/lib/post-image-meta";
 import { quoteOf } from "./quote";
+import { ApiError, AuthApi } from "@ysocialoss/shared";
+import type { Session } from "@/lib/shared-types";
 
 const SEND_DEADLINE_MS = 120_000;
 
@@ -124,7 +115,7 @@ export function publishOptimistically({
     ]);
     try {
       async function verifyAccount() {
-        const session = voice ? await api.sessionOnce() : await api.session();
+        const session: Session = voice ? await AuthApi.sessionOnce() : await AuthApi.session();
         if (
           !session.authenticated ||
           session.needsOnboarding ||

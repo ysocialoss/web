@@ -6,7 +6,8 @@ import { Input } from "@/components/ui/input";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { IconButton, IconLink } from "@/components/ui/icon-button";
 import { MessagingToggle } from "./messaging-preference";
-import { ApiError } from "@/lib/api";
+import { ApiError } from "@ysocialoss/shared";
+
 import { useDmUpdates } from "./dm-live";
 import { backfillDevice } from "./dm-backfill";
 import { detectDevice, isDefaultLabel } from "./device-info";

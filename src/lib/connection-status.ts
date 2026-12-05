@@ -1,3 +1,5 @@
+import { setConnectionRetryListener } from "@ysocialoss/shared";
+
 export type ConnectionStatus = "connected" | "service-issue" | "offline";
 
 const retries = new Set<symbol>();
@@ -28,3 +30,6 @@ export function beginConnectionRetry() {
     if (retries.delete(id)) for (const listener of listeners) listener();
   };
 }
+
+// Requests made through @ysocialoss/shared report their retries here too.
+setConnectionRetryListener(beginConnectionRetry);

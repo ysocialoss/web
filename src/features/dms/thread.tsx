@@ -8,7 +8,8 @@ import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { IconButton } from "@/components/ui/icon-button";
 import { MentionTextarea } from "@/features/feed/mention-textarea";
 import { useNotifications } from "@/features/notifications/notifications-context";
-import { ApiError } from "@/lib/api";
+import { ApiError } from "@ysocialoss/shared";
+
 import { peekEmojiIndex, renderShortcodes } from "@/lib/emoji";
 import { dmApi, dmError, requestLimit, type DmUser, type InviteResponse, type WireMessage } from "./dm-api";
 import { decryptPage, memberById, readContext, transmitMessage, type Context, type DisplayMessage } from "./dm-context";

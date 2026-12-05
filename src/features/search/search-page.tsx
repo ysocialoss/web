@@ -14,7 +14,8 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { usePageTitle } from "@/hooks/use-page-title";
-import type { Session } from "@/lib/api";
+import type { Session } from "@/lib/shared-types";
+
 import {
   SEARCH_MAX_LENGTH,
   clearRecentSearches,
