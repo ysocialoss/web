@@ -1,5 +1,4 @@
 import { useRef, useState } from "react";
-import NumberFlow from "@number-flow/react";
 import {
   Heart,
   MessageCircle,
@@ -15,7 +14,7 @@ import { buttonVariants } from "@/components/ui/button-variants";
 import { cn } from "@/lib/utils";
 import { ShareButton } from "@/features/sharing/share-button";
 import { trackFeedEvent } from "./tracking/tracker";
-import { countFormat } from "@/lib/count-format";
+import { Count } from "@/components/ui/count";
 import type { Post } from "@/lib/api";
 import { toast } from "@/components/ui/toast-manager";
 import type { FeedState } from "./use-feed";
@@ -88,7 +87,7 @@ export function PostActions({ post, feed }: { post: Post; feed: FeedState }) {
           className={post.liked ? "animate-[pop_420ms_ease-out]" : undefined}
           fill={post.liked ? "currentColor" : "none"}
         />
-        <NumberFlow format={countFormat} value={post.likes} />
+        <Count value={post.likes} />
       </IconButton>
       <Link
         className={cn(
@@ -106,7 +105,7 @@ export function PostActions({ post, feed }: { post: Post; feed: FeedState }) {
         }}
       >
         <MessageCircle className="size-3.5" />
-        <NumberFlow format={countFormat} value={post.replies} />
+        <Count value={post.replies} />
       </Link>
       {(() => {
         const repostButton = (
@@ -160,7 +159,7 @@ export function PostActions({ post, feed }: { post: Post; feed: FeedState }) {
             {post.repostAudience === "friends" && (
               <Users className="-ml-1 size-3" aria-hidden="true" />
             )}
-            <NumberFlow format={countFormat} value={post.reposts + post.quotes} />
+            <Count value={post.reposts + post.quotes} />
           </IconButton>
         );
         const isPublic = post.reposted && post.repostAudience !== "friends";

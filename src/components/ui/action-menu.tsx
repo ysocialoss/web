@@ -1,7 +1,9 @@
-import { Fragment, type ReactElement, type ReactNode } from "react";
+import { Fragment, useState, type ReactElement, type ReactNode } from "react";
 import { Link } from "react-router";
 import type { LucideIcon } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useOpenedOnce } from "@/hooks/use-opened-once";
+import { deferredTrigger } from "@/components/ui/deferred-trigger";
 import { Button } from "@/components/ui/button";
 import {
   Drawer,
@@ -51,9 +53,17 @@ export function ActionMenu({
   large?: boolean;
 }) {
   const mobile = useIsMobile();
+  const [ownOpen, setOwnOpen] = useState(false);
+  const drawerOpen = open ?? ownOpen;
+  const drawerMounted = useOpenedOnce(mobile && drawerOpen);
+  const setDrawerOpen = (next: boolean) => {
+    if (open === undefined) setOwnOpen(next);
+    onOpenChange?.(next);
+  };
   if (mobile) {
+    if (!drawerMounted) return deferredTrigger(trigger, () => setDrawerOpen(true));
     return (
-      <Drawer showSwipeHandle open={open} onOpenChange={onOpenChange && ((next) => onOpenChange(next))}>
+      <Drawer showSwipeHandle open={drawerOpen} onOpenChange={setDrawerOpen}>
         <DrawerTrigger render={trigger} />
         <DrawerContent aria-describedby={undefined}>
           {hideTitle ? (

@@ -38,6 +38,7 @@ import type { FeedState } from "./use-feed";
 import { watchPost } from "./live-states";
 import { ReportMenu, copyLinkAction } from "@/features/reports/report-menu";
 import { useNow } from "@/hooks/use-now";
+import { useOpenedOnce } from "@/hooks/use-opened-once";
 import { useBlockedUser } from "@/features/reports/blocked-users";
 import { linkDomain, observePost, surfaceForPath, trackFeedEvent, type TrackingContext } from "./tracking/tracker";
 import { usePostTracking } from "./tracking/tracking-context";
@@ -82,7 +83,10 @@ export function PostCard({
   const [content, setContent] = useState(post.content);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [explaining, setExplaining] = useState(false);
-  const now = useNow();
+  const deleteMounted = useOpenedOnce(confirmDelete);
+  const explainMounted = useOpenedOnce(explaining);
+  const mine = feed.canPost && post.author.id === feed.viewerId;
+  const editable = useBefore(mine ? post.editExpiresAt : undefined);
   const translationAvailable = useTranslationAvailable();
   const translation = usePostTranslation(post.id, post.content);
   const translatable = translationAvailable && feed.canPost && Boolean(post.content) && !editing;
@@ -143,7 +147,6 @@ export function PostCard({
       if (domain) trackFeedEvent("link_open", post.id, { detail: domain });
     }
   }
-  const mine = feed.canPost && post.author.id === feed.viewerId;
   const busy = feed.pending.includes(post.id);
   const emojiIndex = useEmojiIndex(editing);
   const finalContent = emojiIndex
@@ -309,12 +312,7 @@ export function PostCard({
                   if (optimistic) event.preventDefault();
                 }}
               >
-                <time
-                  dateTime={post.createdAt}
-                  title={new Date(post.createdAt).toLocaleString()}
-                >
-                  {timeAgo(post.createdAt, now)}
-                </time>
+                <PostTime createdAt={post.createdAt} />
               </Link>
               {post.editedAt && (
                 <EditHistory postId={post.id} editedAt={post.editedAt} />
@@ -352,7 +350,7 @@ export function PostCard({
                     }
                     items={[
                       ...(translatable ? [translateAction] : []),
-                      ...(now < Date.parse(post.editExpiresAt)
+                      ...(editable
                         ? [{ kind: "action" as const, icon: Pencil, label: "Edit post", onClick: startEditing }]
                         : []),
                       ...(pinnable && !post.parentId
@@ -565,7 +563,7 @@ export function PostCard({
           )}
         </div>
       </div>
-      {explainable && (
+      {explainable && explainMounted && (
         <WhyThisPostDialog
           open={explaining}
           onOpenChange={setExplaining}
@@ -574,16 +572,44 @@ export function PostCard({
           repost={repost}
         />
       )}
-      <ConfirmationDialog
-        open={confirmDelete}
-        onOpenChange={setConfirmDelete}
-        title="Delete this post?"
-        description="This permanently deletes the post and all replies in its thread. This action cannot be undone."
-        confirmLabel="Delete post"
-        destructive
-        error={feed.error}
-        onConfirm={() => feed.deletePost(post)}
-      />
+      {deleteMounted && (
+        <ConfirmationDialog
+          open={confirmDelete}
+          onOpenChange={setConfirmDelete}
+          title="Delete this post?"
+          description="This permanently deletes the post and all replies in its thread. This action cannot be undone."
+          confirmLabel="Delete post"
+          destructive
+          error={feed.error}
+          onConfirm={() => feed.deletePost(post)}
+        />
+      )}
     </article>
   );
+}
+
+function PostTime({ createdAt }: { createdAt: string }) {
+  const now = useNow();
+  return (
+    <time dateTime={createdAt} title={new Date(createdAt).toLocaleString()}>
+      {timeAgo(createdAt, now)}
+    </time>
+  );
+}
+
+function useBefore(deadline: string | undefined) {
+  const [before, setBefore] = useState(() => deadline !== undefined && Date.now() < Date.parse(deadline));
+  const [seen, setSeen] = useState(deadline);
+  if (seen !== deadline) {
+    setSeen(deadline);
+    setBefore(deadline !== undefined && Date.now() < Date.parse(deadline));
+  }
+  useEffect(() => {
+    if (deadline === undefined) return;
+    const left = Date.parse(deadline) - Date.now();
+    if (left <= 0) return;
+    const timer = window.setTimeout(() => setBefore(false), Math.min(left, 2 ** 31 - 1));
+    return () => window.clearTimeout(timer);
+  }, [deadline]);
+  return before;
 }
