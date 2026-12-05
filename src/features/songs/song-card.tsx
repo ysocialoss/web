@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Disc3,
   Ellipsis,
@@ -9,7 +9,7 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
-import { songCoverUrl, songPreviewUrl, type Song } from "@/lib/api";
+import { api, songCoverUrl, songPreviewUrl, type Song } from "@/lib/api";
 import { pauseVoice, playVoice, useVoiceTrack } from "@/lib/voice-playback";
 import { setVoiceVolume, useVoiceVolume } from "@/lib/voice-volume";
 import { Popover } from "@base-ui/react/popover";
@@ -38,27 +38,47 @@ const previewSeconds = 30;
 const slot = 28;
 const gap = 4;
 
-type Entry = { id: string; name: string; url: string | null };
+type Entry = { id: string; name: string; url: string };
 
-export function songEntries(
-  song: Pick<Song, "links" | "linksResolved">,
-): Entry[] {
+export function songEntries(song: Pick<Song, "links">): Entry[] {
   const known = providerOrder.filter((id) => song.links[id]);
   const rest = Object.keys(song.links).filter((id) => !knownProvider(id));
-  const live = [...known, ...rest].map((id) => ({
-    id,
-    name: providerName(id),
-    url: song.links[id] ?? null,
-  }));
-  if (song.linksResolved) return live;
-  const locked = providerOrder
-    .filter((id) => !song.links[id])
-    .map((id) => ({ id, name: providerName(id), url: null }));
-  const rank = (id: string) =>
-    providerOrder.includes(id)
-      ? providerOrder.indexOf(id)
-      : providerOrder.length;
-  return [...live, ...locked].sort((a, b) => rank(a.id) - rank(b.id));
+  return [...known, ...rest].flatMap((id) => {
+    const url = song.links[id];
+    return url ? [{ id, name: providerName(id), url }] : [];
+  });
+}
+
+const firstPollMs = 15_000;
+const lastPollMs = 5 * 60_000;
+
+function useArrivingLinks(song: Song, watch: boolean) {
+  const [update, setUpdate] = useState<Song | null>(null);
+  const current = update && update.id === song.id && !song.linksResolved ? update : song;
+  const waiting = watch && current.linksPending;
+  useEffect(() => {
+    if (!waiting) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    let delay = firstPollMs;
+    const poll = async () => {
+      try {
+        const { song: next } = await api.getSong(song.id, controller.signal);
+        setUpdate(next);
+        if (!next.linksPending) return;
+      } catch {
+        if (controller.signal.aborted) return;
+      }
+      delay = Math.min(delay * 2, lastPollMs);
+      timer = setTimeout(poll, delay);
+    };
+    timer = setTimeout(poll, delay);
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [waiting, song.id]);
+  return current;
 }
 
 function Cover({
@@ -248,47 +268,26 @@ const tile =
 
 function ProviderButton({ entry }: { entry: Entry }) {
   const logo = <ProviderLogo id={entry.id} className="size-6" />;
-  if (entry.url)
-    return (
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <a
-              href={entry.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`Open on ${entry.name}`}
-              data-provider={entry.id}
-              className={cn(
-                tile,
-                "transition-transform hover:scale-110 active:scale-95",
-              )}
-            />
-          }
-        >
-          {logo}
-        </TooltipTrigger>
-        <TooltipContent>{entry.name}</TooltipContent>
-      </Tooltip>
-    );
   return (
     <Tooltip>
       <TooltipTrigger
         render={
-          <button
-            type="button"
-            aria-disabled="true"
-            aria-label={`${entry.name}, coming soon`}
+          <a
+            href={entry.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Open on ${entry.name}`}
             data-provider={entry.id}
-            data-locked=""
-            onClick={(event) => event.preventDefault()}
-            className={cn(tile, "cursor-not-allowed opacity-45 grayscale")}
+            className={cn(
+              tile,
+              "transition-transform hover:scale-110 active:scale-95",
+            )}
           />
         }
       >
         {logo}
       </TooltipTrigger>
-      <TooltipContent>Soon</TooltipContent>
+      <TooltipContent>{entry.name}</TooltipContent>
     </Tooltip>
   );
 }
@@ -334,36 +333,22 @@ function ProviderRow({ entries }: { entries: Entry[] }) {
             <Ellipsis aria-hidden="true" className="size-4" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="min-w-52">
-            {hidden.map((entry) =>
-              entry.url ? (
-                <DropdownMenuItem
-                  key={entry.id}
-                  render={
-                    <a
-                      href={entry.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      data-provider={entry.id}
-                    />
-                  }
-                >
-                  <ProviderLogo id={entry.id} className="size-5" />
-                  {entry.name}
-                </DropdownMenuItem>
-              ) : (
-                <DropdownMenuItem
-                  key={entry.id}
-                  disabled
-                  data-provider={entry.id}
-                >
-                  <ProviderLogo id={entry.id} className="size-5 grayscale" />
-                  {entry.name}
-                  <span className="ml-auto text-xs text-muted-foreground">
-                    Soon
-                  </span>
-                </DropdownMenuItem>
-              ),
-            )}
+            {hidden.map((entry) => (
+              <DropdownMenuItem
+                key={entry.id}
+                render={
+                  <a
+                    href={entry.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-provider={entry.id}
+                  />
+                }
+              >
+                <ProviderLogo id={entry.id} className="size-5" />
+                {entry.name}
+              </DropdownMenuItem>
+            ))}
           </DropdownMenuContent>
         </DropdownMenu>
       )}
@@ -372,17 +357,20 @@ function ProviderRow({ entries }: { entries: Entry[] }) {
 }
 
 export function SongCard({
-  song,
+  song: given,
   playbackKey,
   compact = false,
+  watchLinks = true,
   className,
 }: {
   song: Song;
   playbackKey: string;
   compact?: boolean;
+  watchLinks?: boolean;
   className?: string;
 }) {
-  const entries = songEntries(song);
+  const song = useArrivingLinks(given, watchLinks);
+  const entries = song.linksPending ? [] : songEntries(song);
   return (
     <div
       data-testid="song-card"

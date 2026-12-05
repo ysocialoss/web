@@ -40,9 +40,11 @@ import type { Session } from "@/lib/shared-types";
 type ThreadData = Awaited<ReturnType<typeof api.thread>>;
 type ReplyNodeData = { post: Post; children: ReplyNodeData[] };
 
-// Past this depth replies stop indenting (it would squeeze the text on phones)
+// Past this indent replies stop indenting (it would squeeze the text on phones)
 // and offer a "continue thread" link instead, like Reddit does.
-const MAX_DEPTH = 4;
+const MAX_LEVEL = 4;
+
+type Placement = "top" | "indented" | "chained";
 
 const threadCache = new Map<string, ThreadData>();
 
@@ -230,6 +232,7 @@ export function Thread({
     0,
   );
   const wasDeleted = data !== null && post === null;
+  const replyBase = post?.parentId ? 1 : 0;
   const collapseAncestors = !showAllAncestors && ancestors.length > 4;
   const ancestorItems: ({ ancestor: Post } | { gap: number })[] =
     collapseAncestors
@@ -311,12 +314,15 @@ export function Thread({
               {feed.readOnly ? "No replies yet." : "No replies yet. Start the conversation."}
             </p>
           ) : (
-            <div>
-              {tree.map((node) => (
+            <div className={post.parentId ? "ml-8.5" : undefined}>
+              {tree.map((node, index) => (
                 <ReplyNode
                   key={node.post.id}
                   node={node}
-                  depth={0}
+                  level={replyBase}
+                  base={replyBase}
+                  placement={replyBase ? "indented" : "top"}
+                  last={index === tree.length - 1}
                   feed={feed}
                   collapsed={collapsed}
                   onToggle={toggle}
@@ -419,7 +425,9 @@ function MoreReplies({
 
 function ReplyNode({
   node,
-  depth,
+  level,
+  base,
+  placement,
   feed,
   collapsed,
   onToggle,
@@ -429,7 +437,9 @@ function ReplyNode({
   last = true,
 }: {
   node: ReplyNodeData;
-  depth: number;
+  level: number;
+  base: number;
+  placement: Placement;
   feed: FeedState;
   collapsed: ReadonlySet<string>;
   onToggle: (postId: string) => void;
@@ -445,12 +455,46 @@ function ReplyNode({
   const isCollapsed = collapsed.has(post.id);
   const hasChildren = children.length > 0;
   const hidden = countDescendants(node);
-  const nested = depth > 0;
+  const continuesStraight = children.length === 1 && level > base;
+  const childLevel = continuesStraight ? level : level + 1;
+  const overflows = hasChildren && childLevel - base > MAX_LEVEL;
+  const showsLine = hasChildren && !overflows;
+  const showsAll = revealed.has(post.id) || children.length <= 2;
+  const shownChildren = showsAll ? children : children.slice(0, 1);
   const lineColor = (on: boolean) =>
     on ? "bg-foreground/50" : "bg-border";
+  const card = (
+    <PostCard
+      post={post}
+      feed={feed}
+      compact
+      connectFromPrev={placement === "chained"}
+      connectToNext={showsLine ? "tight" : false}
+      lineClassName={lineColor(hover)}
+    />
+  );
+  const toggleLine = showsLine && (
+    // One click target for the whole thread line, centred on the
+    // avatar: from under it down to the last nested reply.
+    <button
+      type="button"
+      aria-label={`Collapse thread by @${post.author.handle}`}
+      aria-expanded="true"
+      title="Collapse thread"
+      onClick={() => onToggle(post.id)}
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+      onFocus={() => setHover(true)}
+      onBlur={() => setHover(false)}
+      className="absolute top-12 bottom-1 left-2.5 z-10 w-4 cursor-pointer outline-none"
+    />
+  );
   return (
-    <div className="relative animate-in fade-in-0 slide-in-from-top-1 duration-300">
-      {nested && (
+    <div
+      className="relative animate-in fade-in-0 slide-in-from-top-1 duration-300"
+      data-reply-level={level}
+    >
+      {placement === "indented" && (
         <>
           {/* Rounded elbow from the parent's line into this reply's avatar. */}
           <span
@@ -474,64 +518,51 @@ function ReplyNode({
         </>
       )}
       {isCollapsed ? (
-        <button
-          type="button"
-          aria-label={`Expand thread by @${post.author.handle}, ${hidden} ${hidden === 1 ? "reply" : "replies"} hidden`}
-          onClick={() => onToggle(post.id)}
-          className="my-1 flex w-full min-w-0 items-center gap-2 rounded-lg px-1 py-2 text-left text-xs text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-        >
-          <ChevronsUpDown className="size-4 shrink-0" aria-hidden="true" />
-          <Avatar userId={post.author.id} className="size-5 shrink-0">
-            {post.author.avatarUrl && (
-              <AvatarImage
-                src={post.author.avatarUrl}
-                alt=""
-                referrerPolicy="no-referrer"
-              />
-            )}
-            <AvatarFallback className="text-[0.6rem]">
-              {post.author.displayName.slice(0, 2)}
-            </AvatarFallback>
-          </Avatar>
-          <DisplayName
-            user={post.author}
-            className="shrink-0 font-medium text-foreground"
-          />
-          <span className="shrink-0">
-            {hidden} {hidden === 1 ? "reply" : "replies"} hidden
-          </span>
-          <span className="min-w-0 truncate">· {post.content}</span>
-        </button>
-      ) : (
         <>
-          <PostCard
-            post={post}
-            feed={feed}
-            compact
-            connectToNext={hasChildren && depth < MAX_DEPTH ? "tight" : false}
-            lineClassName={lineColor(hover)}
-          />
-          {hasChildren && depth < MAX_DEPTH && (
-            // One click target for the whole thread line, centred on the
-            // avatar: from under it down to the last nested reply.
-            <button
-              type="button"
-              aria-label={`Collapse thread by @${post.author.handle}`}
-              aria-expanded="true"
-              title="Collapse thread"
-              onClick={() => onToggle(post.id)}
-              onMouseEnter={() => setHover(true)}
-              onMouseLeave={() => setHover(false)}
-              onFocus={() => setHover(true)}
-              onBlur={() => setHover(false)}
-              className="absolute top-12 bottom-1 left-2.5 z-10 w-4 cursor-pointer outline-none"
+          {placement === "chained" && (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute top-0 left-4.25 h-3 w-0.5 bg-border"
             />
           )}
+          <button
+            type="button"
+            aria-label={`Expand thread by @${post.author.handle}, ${hidden} ${hidden === 1 ? "reply" : "replies"} hidden`}
+            onClick={() => onToggle(post.id)}
+            className="my-1 flex w-full min-w-0 items-center gap-2 rounded-lg px-1 py-2 text-left text-xs text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+          >
+            <ChevronsUpDown className="size-4 shrink-0" aria-hidden="true" />
+            <Avatar userId={post.author.id} className="size-5 shrink-0">
+              {post.author.avatarUrl && (
+                <AvatarImage
+                  src={post.author.avatarUrl}
+                  alt=""
+                  referrerPolicy="no-referrer"
+                />
+              )}
+              <AvatarFallback className="text-[0.6rem]">
+                {post.author.displayName.slice(0, 2)}
+              </AvatarFallback>
+            </Avatar>
+            <DisplayName
+              user={post.author}
+              className="shrink-0 font-medium text-foreground"
+            />
+            <span className="shrink-0">
+              {hidden} {hidden === 1 ? "reply" : "replies"} hidden
+            </span>
+            <span className="min-w-0 truncate">· {post.content}</span>
+          </button>
+        </>
+      ) : (
+        <>
+          {card}
+          {toggleLine}
         </>
       )}
       {hasChildren &&
         !isCollapsed &&
-        (depth >= MAX_DEPTH ? (
+        (overflows ? (
           <Link
             to={`/posts/${post.id}`}
             className="mb-2 ml-12 inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
@@ -539,31 +570,41 @@ function ReplyNode({
             Continue thread ({hidden} {hidden === 1 ? "reply" : "replies"})
             <ChevronRight className="size-3.5" aria-hidden="true" />
           </Link>
+        ) : continuesStraight ? (
+          <ReplyNode
+            key={children[0].post.id}
+            node={children[0]}
+            level={level}
+            base={base}
+            placement="chained"
+            feed={feed}
+            collapsed={collapsed}
+            onToggle={onToggle}
+            revealed={revealed}
+            onReveal={onReveal}
+          />
         ) : (
           <div className="ml-8.5">
-            {(revealed.has(post.id) || depth === 0
-              ? children
-              : children.slice(0, 1)
-            ).map(
-              (child, index, shown) => (
-                <ReplyNode
-                  key={child.post.id}
-                  node={child}
-                  depth={depth + 1}
-                  feed={feed}
-                  collapsed={collapsed}
-                  onToggle={onToggle}
-                  revealed={revealed}
-                  onReveal={onReveal}
-                  parentHover={hover}
-                  last={
-                    index === shown.length - 1 &&
-                    shown.length === children.length
-                  }
-                />
-              ),
-            )}
-            {!revealed.has(post.id) && depth > 0 && children.length > 1 && (
+            {shownChildren.map((child, index) => (
+              <ReplyNode
+                key={child.post.id}
+                node={child}
+                level={childLevel}
+                base={base}
+                placement="indented"
+                feed={feed}
+                collapsed={collapsed}
+                onToggle={onToggle}
+                revealed={revealed}
+                onReveal={onReveal}
+                parentHover={hover}
+                last={
+                  index === shownChildren.length - 1 &&
+                  shownChildren.length === children.length
+                }
+              />
+            ))}
+            {!showsAll && (
               <MoreReplies
                 count={children
                   .slice(1)

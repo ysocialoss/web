@@ -24,7 +24,7 @@ const bioLimit = 160;
 const blockCharLimit = 4;
 const displayNameLimit = 32;
 
-// letters and digits in any script, spaces, hyphens, apostrophes,
+// letters and digits in any script, spaces, hyphens, underscores, apostrophes,
 // and at most four "█"; must show a real letter or digit.
 function displayNameProblem(value: string) {
   if (!value) return "";
@@ -33,10 +33,10 @@ function displayNameProblem(value: string) {
   if ([...name].length > displayNameLimit)
     return `Use at most ${displayNameLimit} characters.`;
   if (
-    !/^[\p{L}\p{M}\p{N} '’\-█]+$/u.test(name) ||
+    !/^[\p{L}\p{M}\p{N} '’\-_█]+$/u.test(name) ||
     /\p{Default_Ignorable_Code_Point}/u.test(name)
   )
-    return "Use only letters, numbers, spaces, hyphens, and apostrophes.";
+    return "Use only letters, numbers, spaces, hyphens, underscores, and apostrophes.";
   if (!/[\p{L}\p{N}]/u.test(name))
     return "Include at least one letter or number.";
   if (/^\p{M}/u.test(name) || /\p{M}{4,}/u.test(name))

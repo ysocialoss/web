@@ -80,6 +80,7 @@ const songSchema = z.object({
   deezerUrl: z.string(),
   links: z._default(z.record(z.string(), z.string()), {}),
   linksResolved: z._default(z.boolean(), false),
+  linksPending: z._default(z.boolean(), false),
 });
 export type Song = z.infer<typeof songSchema>;
 export type SongSearchItem = Pick<
@@ -1151,6 +1152,8 @@ export const api = {
     ),
   selectSong: (id: number, signal?: AbortSignal) =>
     request(`/api/songs/${id}/select`, z.object({ song: songSchema }), "POST", undefined, signal),
+  getSong: (id: number, signal?: AbortSignal) =>
+    request(`/api/songs/${id}`, z.object({ song: songSchema }), "GET", undefined, signal),
   selectBannerGif: (token: string, crop: BannerCrop, signal?: AbortSignal) =>
     request(
       "/api/banners/gifs",

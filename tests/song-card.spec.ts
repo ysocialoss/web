@@ -42,16 +42,17 @@ const track = (id: number) => ({
   hasPreview: true,
 });
 
-const song = (id: number, links: Record<string, string>, linksResolved = false) => ({
+const song = (id: number, links: Record<string, string>, linksResolved = false, linksPending = false) => ({
   ...track(id),
   deezerUrl: `https://www.deezer.com/track/${id}`,
   links: { deezer: `https://www.deezer.com/track/${id}`, ...links },
   linksResolved,
+  linksPending,
 });
 
 const everyProvider = Object.fromEntries(
   [
-    "spotify", "appleMusic", "soundcloud", "qobuz", "tidal", "youtubeMusic", "amazonMusic",
+    "spotify", "appleMusic", "soundcloud", "tidal", "youtubeMusic", "amazonMusic",
     "youtube", "pandora", "napster", "audiomack",
   ].map((id) => [id, `https://${id.toLowerCase()}.example/track/1`]),
 );
@@ -227,38 +228,44 @@ test("a song can be saved in a draft", async ({ page }) => {
   expect(requests.drafts[0]).toMatchObject({ songId: 1 });
 });
 
-test("services without a known link are locked until the links resolve", async ({ page }) => {
+test("a song without resolved links shows only its Deezer link", async ({ page }) => {
   await setup(page, { feed: [post("p1", "unresolved", song(1, {}))] });
   const card = page.getByTestId("song-card");
-  await expect(card.locator("[data-provider]").first()).toBeVisible();
-  await expect.poll(async () => (await providerIds(card)).slice(0, 5)).toEqual(["spotify", "appleMusic", "soundcloud", "qobuz", "deezer"]);
+  await expect.poll(() => providerIds(card)).toEqual(["deezer"]);
   const deezer = card.locator("a[data-provider=deezer]");
   await expect(deezer).toHaveAttribute("href", "https://www.deezer.com/track/1");
   await expect(deezer).toHaveAttribute("target", "_blank");
-  const locked = card.locator("[data-locked]");
-  await expect(locked.first()).toBeVisible();
-  await locked.first().hover();
-  await expect(page.locator("[data-slot=tooltip-content]", { hasText: "Soon" })).toBeVisible();
-  const popup = page.waitForEvent("popup", { timeout: 500 }).then(() => true, () => false);
-  await locked.first().click({ force: true });
-  expect(await popup).toBe(false);
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(card.locator("[data-locked]")).toHaveCount(0);
 });
 
-test("every service Songlink supports gets a slot, with the rest in the menu", async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 800 });
-  await setup(page, { feed: [post("p6", "unresolved", song(1, {}))] });
+test("the links row stays hidden while links are pending and appears when they arrive", async ({ page }) => {
+  await page.clock.install();
+  let answers = 0;
+  await setup(page, { feed: [post("p1", "waiting", song(1, {}, false, true))] });
+  await page.route("**/api/songs/1", (route) => {
+    answers += 1;
+    const arrived = answers >= 2;
+    return route.fulfill({
+      json: {
+        song: arrived
+          ? song(1, { spotify: "https://open.spotify.com/track/1", appleMusic: "https://music.apple.com/x" }, true, false)
+          : song(1, {}, false, true),
+      },
+    });
+  });
   const card = page.getByTestId("song-card");
-  await expect(card.locator("[data-provider]").first()).toBeVisible();
-  const visible = await providerIds(card);
-  await card.getByRole("button", { name: /more services/ }).click();
-  const menuItems = page.getByRole("menu").locator("[data-provider]");
-  await expect(menuItems.first()).toBeVisible();
-  const hidden = await menuItems.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-provider")));
-  const all = [...visible, ...hidden];
-  expect(all.slice(0, 5)).toEqual(["spotify", "appleMusic", "soundcloud", "qobuz", "deezer"]);
-  expect(all).toEqual(expect.arrayContaining(["tidal", "youtubeMusic", "amazonMusic", "youtube", "pandora", "napster", "yandex", "anghami", "boomplay", "audius", "audiomack", "spinrilla", "itunes", "amazonStore", "googleStore", "google"]));
-  expect(new Set(all).size).toBe(all.length);
+  await expect(card).toBeVisible();
+  await expect(card.getByTestId("song-providers")).toHaveCount(0);
+  await expect(card.locator("[data-provider]")).toHaveCount(0);
+  await page.clock.fastForward(16_000);
+  await expect.poll(() => answers).toBe(1);
+  await expect(card.getByTestId("song-providers")).toHaveCount(0);
+  await page.clock.fastForward(31_000);
+  await expect.poll(() => providerIds(card)).toEqual(["spotify", "appleMusic", "deezer"]);
+  await expect(card.locator("a[data-provider=spotify]")).toHaveAttribute("href", "https://open.spotify.com/track/1");
+  const settled = answers;
+  await page.clock.fastForward(10 * 60_000);
+  expect(answers).toBe(settled);
 });
 
 test("the volume button sits left of play, opens a slider and the level persists", async ({ page }) => {
@@ -289,7 +296,7 @@ test("resolved links keep the preferred order and the rest collapse into a menu"
   const card = page.getByTestId("song-card");
   await expect(card.locator("[data-provider]").first()).toBeVisible();
   const visible = await providerIds(card);
-  expect(visible.slice(0, 5)).toEqual(["spotify", "appleMusic", "soundcloud", "qobuz", "deezer"]);
+  expect(visible.slice(0, 4)).toEqual(["spotify", "appleMusic", "soundcloud", "deezer"]);
   const more = card.getByRole("button", { name: /more services/ });
   await expect(more).toBeVisible();
   await more.click();
@@ -301,7 +308,7 @@ test("resolved links keep the preferred order and the rest collapse into a menu"
   await expect(link).toHaveAttribute("target", "_blank");
   await expect(link).toHaveAttribute("href", /^https:\/\//);
   const shown = visible.length + (await rest.count());
-  expect(shown).toBe(12);
+  expect(shown).toBe(11);
 });
 
 test("the preview plays and pauses, and the ring fills while it plays", async ({ page }) => {
