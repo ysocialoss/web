@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { usePageTitle } from "@/hooks/use-page-title";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { type Session } from "@/lib/api";
+import type { Session } from "@/lib/shared-types";
+
 import { ConversationList } from "./conversation-list";
 import { dmApi, dmError, type Conversation } from "./dm-api";
 import { type LocalDevice } from "./dm-crypto";

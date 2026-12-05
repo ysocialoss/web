@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  packages: read
 
 jobs:
   test:
@@ -20,6 +21,14 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+      - name: Configure GitHub Packages registry
+        run: |
+          cat <<EOF > ~/.npmrc
+          @ysocialoss:registry=https://npm.pkg.github.com
+          //npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
+          EOF
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
@@ -53,12 +62,22 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Configure GitHub Packages registry
+        run: |
+          cat <<EOF > "$RUNNER_TEMP/npmrc"
+          @ysocialoss:registry=https://npm.pkg.github.com
+          //npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
+          EOF
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - id: name
         run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
       - uses: docker/build-push-action@v6
         with:
           context: .
           push: ${{ env.PUSH == 'true' }}
+          secret-files: |
+            npmrc=${{ runner.temp }}/npmrc
           build-args: |
             VERSION=${{ needs.tag.outputs.value || github.sha }}
             REVISION=${{ github.sha }}

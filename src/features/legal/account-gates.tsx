@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { api, errorMessage } from "@/lib/api";
 import type { AuthState } from "@/features/auth/use-auth";
+import { AuthApi } from "@ysocialoss/shared";
 
 export const collectedFeedData = [
   { en: "Which posts appeared on your screen and roughly how long they stayed visible", de: "Welche Beiträge auf deinem Bildschirm erschienen und wie lange sie ungefähr sichtbar waren" },
@@ -89,7 +90,7 @@ export function TermsUpdateDialog({ version, onDone, onLogout }: { version: stri
     setBusy(true);
     setError("");
     try {
-      await api.acceptTerms(version);
+      await AuthApi.acceptTerms(version);
       onDone();
     } catch (reason) {
       setError(errorMessage(reason));

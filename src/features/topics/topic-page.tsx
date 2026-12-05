@@ -8,8 +8,9 @@ import { Feed } from "@/features/feed/feed";
 import { useFeed } from "@/features/feed/use-feed";
 import { useGoBack } from "@/hooks/use-go-back";
 import { usePageTitle } from "@/hooks/use-page-title";
-import { api, type Session } from "@/lib/api";
+import { api } from "@/lib/api";
 import { countFormat } from "@/lib/count-format";
+import type { Session } from "@/lib/shared-types";
 
 /** Every post or reply that uses a topic, newest first. */
 export function TopicPage({

@@ -5,7 +5,9 @@ import { Switch } from "@/components/ui/switch";
 import { PushSettings } from "@/features/notifications/push-settings";
 import { supportsPush } from "@/features/notifications/enable-push";
 import { useNotifications } from "@/features/notifications/notifications-context";
-import { api, ApiError, errorMessage } from "@/lib/api";
+import { api, errorMessage } from "@/lib/api";
+import { ApiError, AuthApi } from "@ysocialoss/shared";
+import type { Session } from "@/lib/shared-types";
 
 type Status = {
   supported: boolean;
@@ -55,7 +57,7 @@ export function NotificationSettings({ userId }: { userId: string }) {
     setBusy(true);
     setError("");
     try {
-      const session = await api.session();
+      const session: Session = await AuthApi.session();
       if (
         !session.authenticated ||
         session.needsOnboarding ||

@@ -7,7 +7,7 @@ import {
 } from "react";
 import { Link, useNavigationType } from "react-router";
 import { cn } from "@/lib/utils";
-import { api, errorMessage, type Post, type Session } from "@/lib/api";
+import { api, errorMessage, type Post } from "@/lib/api";
 import { startDetailDwell } from "./tracking/tracker";
 import {
   ArrowLeft,
@@ -35,6 +35,7 @@ import {
   PostListSkeleton,
 } from "@/components/loading-skeletons";
 import { countFormat } from "@/lib/count-format";
+import type { Session } from "@/lib/shared-types";
 
 type ThreadData = Awaited<ReturnType<typeof api.thread>>;
 type ReplyNodeData = { post: Post; children: ReplyNodeData[] };
