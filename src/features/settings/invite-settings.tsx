@@ -41,33 +41,33 @@ function InviteRow({
     );
   }
   return (
-    <div className="flex items-center gap-2 px-4 py-3">
-      <div className="min-w-0 flex-1">
-        <code className="block truncate rounded-md bg-muted px-2 py-1.5 text-xs select-all">
+    <div className="px-4 py-3">
+      <div className="flex items-center gap-2">
+        <code className="block min-w-0 flex-1 truncate rounded-md bg-muted px-2 py-1.5 text-xs select-all">
           {inviteLink(invite.code)}
         </code>
-        <p className="mt-1 text-xs text-muted-foreground">Expires {expires}</p>
+        <IconButton
+          label={copied ? "Copied" : "Copy invite link"}
+          size="icon-sm"
+          onClick={() =>
+            void writeClipboard(inviteLink(invite.code)).then(
+              () => setCopied(true),
+              () => setCopied(false),
+            )
+          }
+        >
+          {copied ? <Check className="text-primary" /> : <Copy />}
+        </IconButton>
+        <IconButton
+          label="Revoke invite"
+          size="icon-sm"
+          disabled={busy}
+          onClick={() => onRevoke(invite)}
+        >
+          <Trash2 />
+        </IconButton>
       </div>
-      <IconButton
-        label={copied ? "Copied" : "Copy invite link"}
-        size="icon-sm"
-        onClick={() =>
-          void writeClipboard(inviteLink(invite.code)).then(
-            () => setCopied(true),
-            () => setCopied(false),
-          )
-        }
-      >
-        {copied ? <Check className="text-primary" /> : <Copy />}
-      </IconButton>
-      <IconButton
-        label="Revoke invite"
-        size="icon-sm"
-        disabled={busy}
-        onClick={() => onRevoke(invite)}
-      >
-        <Trash2 />
-      </IconButton>
+      <p className="mt-1 text-xs text-muted-foreground">Expires {expires}</p>
     </div>
   );
 }
