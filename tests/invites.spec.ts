@@ -82,6 +82,12 @@ test("settings list invites, create a link and revoke one", async ({ page }) => 
   await expect(dialog.getByText("1 invite left")).toBeVisible();
   await expect(dialog.getByText("Joined as @newfriend")).toBeVisible();
   await expect(dialog.getByText(`/invite/${code}`)).toBeVisible();
+  const linkBox = await dialog.getByText(`/invite/${code}`).boundingBox();
+  const copyBox = await dialog.getByRole("button", { name: "Copy invite link" }).first().boundingBox();
+  const revokeBox = await dialog.getByRole("button", { name: "Revoke invite" }).first().boundingBox();
+  const middle = (box: { y: number; height: number } | null) => (box ? box.y + box.height / 2 : NaN);
+  expect(Math.abs(middle(copyBox) - middle(linkBox))).toBeLessThan(1);
+  expect(Math.abs(middle(revokeBox) - middle(linkBox))).toBeLessThan(1);
   await dialog.getByText("Joined as @newfriend").scrollIntoViewIfNeeded();
   await dialog.getByRole("button", { name: "Delete", exact: true }).scrollIntoViewIfNeeded();
   await page.screenshot({ path: "/tmp/ysocial-review/08-invites/settings-invites.png" });
