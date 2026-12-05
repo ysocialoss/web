@@ -38,12 +38,20 @@ export const MessagesPage = lazyRoute<
   ComponentProps<typeof import("@/features/dms/messages-page").MessagesPage>
 >(() => import("@/features/dms/messages-page").then((m) => ({ default: m.MessagesPage })));
 
+export const EventsPage = lazyRoute<Record<string, never>>(() => import("@/features/events/events-page").then((m) => ({ default: m.EventsPage })));
+
+export const EventPage = lazyRoute<
+  ComponentProps<typeof import("@/features/events/event-page").EventPage>
+>(() => import("@/features/events/event-page").then((m) => ({ default: m.EventPage })));
+
 const pages: { pattern: string; page: { preload: () => Promise<unknown> } }[] = [
   { pattern: "/messages/*", page: MessagesPage },
   { pattern: "/search", page: SearchPage },
   { pattern: "/saved", page: SavedPage },
   { pattern: "/posts/:id", page: Thread },
   { pattern: "/topics/:topic", page: TopicPage },
+  { pattern: "/events", page: EventsPage },
+  { pattern: "/events/:slug/*", page: EventPage },
   { pattern: "/settings/account", page: AccountSettingsModal },
   { pattern: "/asettings", page: SettingsPage },
   { pattern: "/profile", page: ProfilePage },
