@@ -12,7 +12,7 @@ import { dmApi, dmError } from "./dm-api";
 import type { LocalDevice } from "./dm-crypto";
 import { decryptFile, encryptFile, fileBinding, fileByteLimit } from "./dm-files";
 import { describeImage } from "./dm-image-meta";
-import { isAnimated, prepareImage } from "./dm-images";
+import { prepareImage } from "./dm-images";
 import { cleanFileName, type MessageFile } from "./message-payload";
 
 /** Images shown inline after decryption; every other type is only offered as a download. */
@@ -35,13 +35,12 @@ export type FileDraft = {
   previewUrl?: string;
 };
 
-const croppable = new Set(["image/jpeg", "image/png", "image/webp"]);
-
 /** Encrypts and uploads one picked file while the person writes an optional caption. */
 export function useFileDraft(conversationId: string, device: LocalDevice) {
   const [draft, setDraft] = useState<FileDraft | null>(null);
   const [review, setReview] = useState<File | null>(null);
   const picked = useRef<File | null>(null);
+  const prepared = useRef<File | null>(null);
   const upload = useRef<AbortController | null>(null);
   const preview = useRef<string | undefined>(undefined);
 
@@ -65,9 +64,10 @@ export function useFileDraft(conversationId: string, device: LocalDevice) {
     picked.current = file;
     setDraft({ conversationId, name: cleanFileName(file.name), size: file.size, progress: 0, state: "uploading" });
     // Photos become resized, metadata-free WebP before encryption; other files go as they are.
-    const prepared = await prepareImage(file);
+    const converted = await prepareImage(file);
     if (controller.signal.aborted) return;
-    file = prepared;
+    file = converted;
+    prepared.current = file;
     const name = cleanFileName(file.name);
     const base = { conversationId, name, size: file.size, progress: 0, previewUrl: replacePreview(file) };
     if (file.size > fileByteLimit) {
@@ -97,21 +97,17 @@ export function useFileDraft(conversationId: string, device: LocalDevice) {
   const clear = useCallback(() => {
     upload.current?.abort();
     picked.current = null;
+    prepared.current = null;
     if (preview.current) URL.revokeObjectURL(preview.current);
     preview.current = undefined;
     setDraft(null);
   }, []);
 
-  const attach = useCallback(async (file: File) => {
-    if (croppable.has(file.type)) {
-      const head = new Uint8Array(await file.slice(0, 256 * 1024).arrayBuffer());
-      if (!isAnimated(file.type, head)) {
-        setReview(file);
-        return;
-      }
-    }
-    void start(file);
-  }, [start]);
+  const attach = useCallback((file: File) => start(file), [start]);
+
+  const edit = useCallback(() => {
+    if (prepared.current?.type.startsWith("image/")) setReview(prepared.current);
+  }, []);
 
   const confirmReview = useCallback((file: File) => {
     setReview(null);
@@ -126,17 +122,23 @@ export function useFileDraft(conversationId: string, device: LocalDevice) {
 
   return {
     draft: draft?.conversationId === conversationId ? draft : null,
-    attach, clear, retry, review, confirmReview, cancelReview,
+    attach, clear, retry, edit, review, confirmReview, cancelReview,
   };
 }
 
-export function FileDraftChip({ draft, onRemove, onRetry }: { draft: FileDraft; onRemove: () => void; onRetry: () => void }) {
+export function FileDraftChip({ draft, onRemove, onRetry, onEdit }: { draft: FileDraft; onRemove: () => void; onRetry: () => void; onEdit?: () => void }) {
   return (
     <div className="border-b border-border/70 px-2 py-1.5">
       <Attachment state={draft.state} size="sm" className="max-w-full">
         <AttachmentMedia>
           {draft.state === "uploading" ? <LoaderCircle aria-hidden="true" className="animate-spin" />
             : draft.state === "error" ? <TriangleAlert aria-hidden="true" />
+            : draft.previewUrl && onEdit && draft.state === "done" ? (
+              <button type="button" aria-label="Edit image" onClick={onEdit}
+                className="size-full cursor-pointer rounded-[inherit] outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <img src={draft.previewUrl} alt="" className="size-full rounded-[inherit] object-cover" />
+              </button>
+            )
             : draft.previewUrl ? <img src={draft.previewUrl} alt="" className="size-full rounded-[inherit] object-cover" />
             : <FileIcon aria-hidden="true" />}
         </AttachmentMedia>

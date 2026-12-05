@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { api, errorMessage, postImageUrl } from "@/lib/api";
 import { rememberImageMeta } from "@/lib/post-image-meta";
-import { isAnimated } from "@/features/dms/dm-images";
 
 const maxImages = 4;
 const maxBytes = 8 * 1024 * 1024;
 export const postImageAccept = "image/jpeg,image/png,image/webp";
 
 type CheckingImage = { status: "checking"; file: File; previewUrl: string };
-type ReadyImage = { status: "ready"; id: string; previewUrl: string };
+type ReadyImage = { status: "ready"; id: string; previewUrl: string; file?: File };
 type ImageDraft = CheckingImage | ReadyImage;
 
 function discard(id: string) {
@@ -20,9 +19,7 @@ function discard(id: string) {
 export function usePostImageDrafts(viewerId: string | null) {
   const [cards, setCards] = useState<ImageDraft[]>([]);
   const [error, setError] = useState("");
-  const [review, setReview] = useState<File[]>([]);
-  const reviewing = useRef<File[]>([]);
-  const approved = useRef<File[]>([]);
+  const [editing, setEditing] = useState<{ draft: ReadyImage; file: File } | null>(null);
   const drafts = useRef<ImageDraft[]>([]);
   const active = useRef<AbortController | null>(null);
 
@@ -42,7 +39,7 @@ export function usePostImageDrafts(viewerId: string | null) {
   }, []);
 
   async function add(files: File[]) {
-    if (!files.length || !viewerId || active.current || reviewing.current.length) return;
+    if (!files.length || !viewerId || active.current || editing) return;
     const available = maxImages - drafts.current.length;
     if (files.length > available) {
       setError("You can attach up to four images.");
@@ -54,36 +51,7 @@ export function usePostImageDrafts(viewerId: string | null) {
       setError(`${file.name} exceeds the 8 MB limit.`);
       return false;
     });
-    const reviewable: File[] = [];
-    const direct: File[] = [];
-    for (const file of usable) {
-      const head = new Uint8Array(await file.slice(0, 256 * 1024).arrayBuffer());
-      (isAnimated(file.type, head) ? direct : reviewable).push(file);
-    }
-    if (!reviewable.length) {
-      void upload(direct);
-      return;
-    }
-    approved.current = direct;
-    setReviewQueue(reviewable);
-  }
-
-  function setReviewQueue(next: File[]) {
-    reviewing.current = next;
-    setReview(next);
-  }
-
-  function advanceReview(accepted?: File) {
-    if (accepted) {
-      if (accepted.size > maxBytes) setError(`${accepted.name} exceeds the 8 MB limit.`);
-      else approved.current.push(accepted);
-    }
-    const rest = reviewing.current.slice(1);
-    setReviewQueue(rest);
-    if (rest.length) return;
-    const batch = approved.current;
-    approved.current = [];
-    void upload(batch);
+    void upload(usable);
   }
 
   async function upload(files: File[]) {
@@ -106,7 +74,7 @@ export function usePostImageDrafts(viewerId: string | null) {
             discard(id);
             return;
           }
-          const ready: ReadyImage = { status: "ready", id, previewUrl: draft.previewUrl };
+          const ready: ReadyImage = { status: "ready", id, previewUrl: draft.previewUrl, file: draft.file };
           update(drafts.current.map((card) => card === draft ? ready : card));
         } catch (cause) {
           if (controller.signal.aborted) return;
@@ -129,6 +97,56 @@ export function usePostImageDrafts(viewerId: string | null) {
     discard(draft.id);
   }
 
+  async function edit(draft: ReadyImage) {
+    if (active.current || editing) return;
+    setError("");
+    try {
+      let file = draft.file;
+      if (!file) {
+        const response = await fetch(draft.previewUrl);
+        if (!response.ok) throw new Error("Image unavailable");
+        const blob = await response.blob();
+        file = new File([blob], "image", { type: blob.type });
+      }
+      setEditing({ draft, file });
+    } catch {
+      setError("This image could not be opened for editing.");
+    }
+  }
+
+  async function confirmEdit(file: File) {
+    const target = editing?.draft;
+    setEditing(null);
+    if (!target || active.current) return;
+    if (file.size > maxBytes) {
+      setError(`${file.name} exceeds the 8 MB limit.`);
+      return;
+    }
+    const pending: CheckingImage = { status: "checking", file, previewUrl: URL.createObjectURL(file) };
+    const controller = new AbortController();
+    active.current = controller;
+    update(drafts.current.map((card) => card === target ? pending : card));
+    try {
+      const meta = await api.uploadPostImage(file, controller.signal);
+      rememberImageMeta([meta]);
+      if (controller.signal.aborted) {
+        discard(meta.id);
+        return;
+      }
+      const ready: ReadyImage = { status: "ready", id: meta.id, previewUrl: pending.previewUrl, file };
+      update(drafts.current.map((card) => card === pending ? ready : card));
+      URL.revokeObjectURL(target.previewUrl);
+      discard(target.id);
+    } catch (cause) {
+      if (controller.signal.aborted) return;
+      URL.revokeObjectURL(pending.previewUrl);
+      update(drafts.current.map((card) => card === pending ? target : card));
+      setError(`${errorMessage(cause)}`);
+    } finally {
+      if (active.current === controller) active.current = null;
+    }
+  }
+
   function replace(ids: string[]) {
     for (const draft of drafts.current) {
       URL.revokeObjectURL(draft.previewUrl);
@@ -145,12 +163,12 @@ export function usePostImageDrafts(viewerId: string | null) {
   }
 
   const ids = cards.filter((card) => card.status === "ready").map((card) => card.id);
-  const busy = cards.some((card) => card.status === "checking") || review.length > 0;
+  const busy = cards.some((card) => card.status === "checking") || editing !== null;
   return {
-    cards, ids, busy, error, add, remove, replace, handOff,
+    cards, ids, busy, error, add, remove, replace, handOff, edit,
     full: cards.length >= maxImages,
-    reviewing: review[0] ?? null,
-    confirmReview: (file: File) => advanceReview(file),
-    skipReview: () => advanceReview(),
+    editing: editing?.file ?? null,
+    confirmEdit,
+    cancelEdit: () => setEditing(null),
   };
 }
