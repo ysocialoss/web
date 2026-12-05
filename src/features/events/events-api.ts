@@ -1,5 +1,6 @@
 import { z } from "zod/mini";
-import { ApiError, errorMessage, sendRequest, userSchema } from "@/lib/api";
+import { ApiError } from "@ysocialoss/shared";
+import { errorMessage, sendRequest, userSchema } from "@/lib/api";
 
 export const stageKinds = ["info", "submission", "review", "voting", "results"] as const;
 export type StageKind = (typeof stageKinds)[number];

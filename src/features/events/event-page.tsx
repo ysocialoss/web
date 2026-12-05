@@ -4,7 +4,7 @@ import { ArrowLeft, Heart, PenLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { usePageTitle } from "@/hooks/use-page-title";
-import { ApiError } from "@/lib/api";
+import { ApiError } from "@ysocialoss/shared";
 import { EntryDialog } from "./entry-dialog";
 import { hasDraft } from "./entry-draft";
 import { EventArt } from "./event-art";
