@@ -35,38 +35,66 @@ export function useCosmetics(userId: string | null | undefined, fromServer: read
 }
 
 const star = (x: number, y: number, r: number) =>
-  `M${x} ${y - r}Q${x + r * 0.16} ${y - r * 0.16} ${x + r} ${y}Q${x + r * 0.16} ${y + r * 0.16} ${x} ${y + r}Q${x - r * 0.16} ${y + r * 0.16} ${x - r} ${y}Q${x - r * 0.16} ${y - r * 0.16} ${x} ${y - r}Z`;
+  `M${x} ${y - r}Q${x + r * 0.14} ${y - r * 0.14} ${x + r} ${y}Q${x + r * 0.14} ${y + r * 0.14} ${x} ${y + r}Q${x - r * 0.14} ${y + r * 0.14} ${x - r} ${y}Q${x - r * 0.14} ${y - r * 0.14} ${x} ${y - r}Z`;
+
+const flakeArm = "M32 27.4V48.6M28.8 30.2L32 33.4L35.2 30.2M28.8 45.8L32 42.6L35.2 45.8";
 
 export function ChristmasBadgeArt({ className }: { className?: string }) {
   const id = useId();
   const body = `${id}-body`;
-  const cap = `${id}-cap`;
+  const inner = `${id}-inner`;
+  const gold = `${id}-gold`;
+  const ring = `${id}-ring`;
+  const red = `${id}-red`;
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className={cn("shrink-0 overflow-visible", className)}>
+    <svg viewBox="0 0 64 64" aria-hidden="true" className={cn("shrink-0 overflow-visible", className)}>
       <defs>
-        <radialGradient id={body} cx="0.32" cy="0.26" r="0.95">
-          <stop offset="0" stopColor="#5fe58f" />
-          <stop offset="0.6" stopColor="#1fa355" />
-          <stop offset="1" stopColor="#0e6a36" />
+        <radialGradient id={body} cx="0.3" cy="0.22" r="1.05">
+          <stop offset="0" stopColor="#7cf2a8" />
+          <stop offset="0.5" stopColor="#25b360" />
+          <stop offset="1" stopColor="#0a5a31" />
         </radialGradient>
-        <linearGradient id={cap} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#ffe9a8" />
-          <stop offset="1" stopColor="#d9a238" />
+        <linearGradient id={inner} x1="0.2" y1="0" x2="0.8" y2="1">
+          <stop offset="0" stopColor="#1f9d54" />
+          <stop offset="1" stopColor="#0f6e3a" />
+        </linearGradient>
+        <linearGradient id={gold} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#fff2bd" />
+          <stop offset="0.5" stopColor="#f0b93a" />
+          <stop offset="1" stopColor="#a8700c" />
+        </linearGradient>
+        <linearGradient id={ring} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#ffe48a" />
+          <stop offset="1" stopColor="#d49a1c" />
+        </linearGradient>
+        <linearGradient id={red} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#ff6f78" />
+          <stop offset="1" stopColor="#c3203a" />
         </linearGradient>
       </defs>
-      <circle cx="12" cy="14.2" r="8.8" fill={`url(#${body})`} />
-      <ellipse cx="8.4" cy="9.8" rx="3.3" ry="1.9" fill="#fff" opacity="0.28" transform="rotate(-32 8.4 9.8)" />
-      <rect x="8.9" y="3.9" width="6.2" height="3.4" rx="1.1" fill={`url(#${cap})`} />
-      <ellipse cx="9.4" cy="2.5" rx="2.5" ry="1.5" fill="#e23a46" transform="rotate(-18 9.4 2.5)" />
-      <ellipse cx="14.6" cy="2.5" rx="2.5" ry="1.5" fill="#e23a46" transform="rotate(18 14.6 2.5)" />
-      <circle cx="12" cy="3" r="1.05" fill="#b9222f" />
-      <g stroke="#fff" strokeWidth="1.7" strokeLinecap="round" fill="none">
-        <path d="M12 9.6v9.2M8.02 11.9l7.96 4.6M8.02 16.5l7.96-4.6" />
+      <circle cx="32" cy="38" r="22.5" fill={`url(#${body})`} stroke="#052e1a" strokeWidth="2.8" />
+      <path d="M32 60.5A22.5 22.5 0 0 0 54.5 38A22.5 22.5 0 0 1 48 53.9Z" fill="#031f10" opacity="0.32" />
+      <path d="M12.6 30.2A22.5 22.5 0 0 1 28 16.2" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" opacity="0.5" />
+      <circle cx="32" cy="38" r="17" fill={`url(#${inner})`} stroke={`url(#${ring})`} strokeWidth="1.8" />
+      <path d="M17.6 33.4A15.6 15.6 0 0 1 30 22.6" fill="none" stroke="#fff" strokeWidth="1.4" strokeLinecap="round" opacity="0.28" />
+      <g fill="none" stroke="#fff" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+        <path d={flakeArm} />
+        <path d={flakeArm} transform="rotate(60 32 38)" />
+        <path d={flakeArm} transform="rotate(120 32 38)" />
       </g>
-      <g fill="#f6cd5c">
-        <path className="advent-twinkle" d={star(2.8, 7.2, 2.6)} />
-        <path className="advent-twinkle [animation-delay:.6s]" d={star(21.4, 9.4, 2.1)} />
-        <path className="advent-twinkle [animation-delay:1.2s]" d={star(20.6, 21.4, 1.7)} />
+      <circle cx="32" cy="38" r="2.1" fill={`url(#${gold})`} stroke="#6b4607" strokeWidth="0.9" />
+      <rect x="24.6" y="10.6" width="14.8" height="8.4" rx="2.4" fill={`url(#${gold})`} stroke="#6b4300" strokeWidth="1.6" />
+      <path d="M28.6 11.8V18M32 11.8V18M35.4 11.8V18" stroke="#8a5a06" strokeWidth="0.9" opacity="0.55" />
+      <path d="M25.8 12.6H38.2" stroke="#fff" strokeWidth="1" strokeLinecap="round" opacity="0.7" />
+      <path d="M30.6 9.4C27.2 12.6 24 12.4 22.2 10.8C20.6 9.2 21.6 5.8 24.6 5C27 4.4 29.6 6 31.4 8.4Z" fill={`url(#${red})`} stroke="#7a1426" strokeWidth="1.4" strokeLinejoin="round" />
+      <path d="M33.4 9.4C36.8 12.6 40 12.4 41.8 10.8C43.4 9.2 42.4 5.8 39.4 5C37 4.4 34.4 6 32.6 8.4Z" fill={`url(#${red})`} stroke="#7a1426" strokeWidth="1.4" strokeLinejoin="round" />
+      <path d="M24.6 7.4C26 6.6 27.6 7.2 28.8 8.6M39.4 7.4C38 6.6 36.4 7.2 35.2 8.6" fill="none" stroke="#fff" strokeWidth="1" strokeLinecap="round" opacity="0.5" />
+      <circle cx="32" cy="8.8" r="2.7" fill="#e23a46" stroke="#7a1426" strokeWidth="1.3" />
+      <g fill="#fff3c4" stroke="#b9801a" strokeWidth="0.8" strokeLinejoin="round">
+        <path className="advent-twinkle" d={star(9.5, 16, 5.6)} />
+        <path className="advent-twinkle [animation-delay:.5s]" d={star(55.5, 25, 4.4)} />
+        <path className="advent-twinkle [animation-delay:1s]" d={star(52.5, 55, 3.4)} />
+        <path className="advent-twinkle [animation-delay:.3s]" d={star(11.5, 52, 2.8)} />
       </g>
     </svg>
   );
