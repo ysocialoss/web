@@ -25,7 +25,7 @@ export function PostImages({
   const maxHeight = compact ? 160 : 384;
   return (
     <>
-      <span className={cn("pointer-events-auto mt-2 grid max-w-xl gap-2", ids.length > 1 && "grid-cols-2")}>
+      <span className={cn("pointer-events-auto mt-2 grid max-w-xl gap-2", ids.length > 1 ? "grid-cols-2" : "grid-cols-[minmax(0,1fr)]")}>
         {images.map((image, index) => (
           <button
             key={image.src}
@@ -37,7 +37,8 @@ export function PostImages({
               event.stopPropagation();
               setOpen(index);
             }}
-            className="block w-fit max-w-full cursor-zoom-in rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            style={image.meta?.width && image.meta.height ? { width: Math.min(image.meta.width, maxHeight * image.meta.width / image.meta.height) } : undefined}
+            className="block w-fit min-w-0 max-w-full cursor-zoom-in rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {image.meta?.width && image.meta.height ? (
               <BlurhashImage
