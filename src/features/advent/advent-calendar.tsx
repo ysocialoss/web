@@ -747,7 +747,7 @@ function BigStage({ stage, viewer, onDone }: { stage: Stage; viewer: Viewer; onD
                 <EveReveal opened={opened} year={stage.year} start={reveal} viewer={viewer} />
               ) : (
                 <>
-                  <RewardPreview day={stage.day} viewer={viewer} />
+                  <RewardPreview day={stage.day} year={stage.year} viewer={viewer} />
                   <h3 className="mt-5 text-2xl font-semibold tracking-tight">{reward.title(stage.year)}</h3>
                   <p className="mt-2 text-sm text-muted-foreground">{reward.text}</p>
                 </>
