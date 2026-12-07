@@ -40,6 +40,8 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": resolve(import.meta.dirname, "./src"),
+      // @ysocialoss/shared (Ktor) imports `ws` for Node.js only; see src/lib/ws-stub.ts.
+      ws: resolve(import.meta.dirname, "./src/lib/ws-stub.ts"),
     },
   },
 });

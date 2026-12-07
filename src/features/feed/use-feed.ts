@@ -7,18 +7,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import {
-  api,
-  ApiError,
-  errorMessage,
-  type GifSearchItem,
-  type PollDraft,
-  type VoiceDraft,
-  type Post,
-  type RepostAudience,
-  type RepostContext,
-  type Session,
-} from "@/lib/api";
+import { api, errorMessage, type GifSearchItem, type PollDraft, type Song, type VoiceDraft, type Post, type RepostAudience, type RepostContext } from "@/lib/api";
 import {
   acknowledgePosts,
   getLocalPosts,
@@ -39,6 +28,8 @@ import { projectRepostContext } from "./repost-context";
 import { applyLive } from "./live-insert";
 import { useLiveUpdates } from "./use-live-updates";
 import { readFollowingPosition, writeFollowingPosition } from "./following-position";
+import { ApiError } from "@ysocialoss/shared";
+import type { Session } from "@/lib/shared-types";
 
 // Feed pages (home, or one topic's) survive navigation, so coming back from a post shows the same
 // list instantly (and can restore the scroll position) while it revalidates.
@@ -361,6 +352,7 @@ export function useFeed(
     voice?: VoiceDraft,
     imageIds: string[] = [],
     onSaved?: () => void,
+    song: Song | null = null,
   ) {
     const content = text.trim();
     if (
@@ -368,7 +360,7 @@ export function useFeed(
       session.needsOnboarding ||
       session.pendingApproval ||
       session.ban ||
-      (!content && !gif && !poll && !voice && !imageIds.length) ||
+      (!content && !gif && !poll && !voice && !song && !imageIds.length) ||
       Array.from(content).length > 2000 ||
       hasTooManyBlankLines(content)
     )
@@ -376,6 +368,7 @@ export function useFeed(
     const sending = publishOptimistically({
       content,
       gif,
+      song,
       poll,
       voice,
       imageIds,
@@ -398,6 +391,7 @@ export function useFeed(
     onConfirmed?: (post: Post) => void,
     voice?: VoiceDraft,
     imageIds: string[] = [],
+    song: Song | null = null,
   ) {
     const content = text.trim();
     if (
@@ -405,7 +399,7 @@ export function useFeed(
       session.needsOnboarding ||
       session.pendingApproval ||
       session.ban ||
-      (!content && !gif && !poll && !voice && !imageIds.length) ||
+      (!content && !gif && !poll && !voice && !song && !imageIds.length) ||
       Array.from(content).length > 2000 ||
       hasTooManyBlankLines(content)
     )
@@ -413,6 +407,7 @@ export function useFeed(
     return publishOptimistically({
       content,
       gif,
+      song,
       poll,
       voice,
       imageIds,
@@ -520,7 +515,7 @@ export function useFeed(
     editPost: (post: Post, content: string) => {
       const trimmed = content.trim();
       return canPost && viewerId &&
-        (trimmed || post.gif || post.poll || post.voice || post.imageIds.length) &&
+        (trimmed || post.gif || post.song || post.poll || post.voice || post.imageIds.length) &&
         Array.from(trimmed).length <= 2000 &&
         !hasTooManyBlankLines(trimmed)
         ? mutatePost(post, viewerId, {

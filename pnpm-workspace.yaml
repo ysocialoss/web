@@ -4,5 +4,8 @@ allowBuilds:
   esbuild: true
   msw: false
 
+minimumReleaseAgeExclude:
+  - '@ysocialoss/shared@0.0.3'
+
 patchedDependencies:
   react-audio-visualize: patches/react-audio-visualize.patch

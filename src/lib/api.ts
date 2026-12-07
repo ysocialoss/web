@@ -1,6 +1,6 @@
 import { z } from "zod/mini";
 import { beginConnectionRetry } from "./connection-status";
-import { navigationItemsSchema, type NavigationItem } from "./navigation-items";
+import { ApiError } from "@ysocialoss/shared";
 import { feedContextHeader } from "@/features/feed/tracking/tracker";
 
 export const bannerCropSchema = z.object({
@@ -46,11 +46,6 @@ export const userSchema = z.object({
   paint: userPaintSchema,
   eveStar: eveStarSchema,
 });
-const catalogPaintSchema = z.extend(paintSchema, {
-  isFree: z.boolean(),
-  owned: z.boolean(),
-});
-export type CatalogPaint = z.infer<typeof catalogPaintSchema>;
 const activityUserSchema = z.extend(userSchema, {
   optionLabel: z.optional(z.string()),
   // Quote activity: the quote post this person wrote.
@@ -73,6 +68,25 @@ const uploadedImageSchema = z.object({
   blurhash: z._default(z.nullable(z.string()), null),
 });
 const postImagesSchema = z._default(z.array(postImageMetaSchema), []);
+const songSchema = z.object({
+  id: z.int().check(z.positive()),
+  title: z.string(),
+  artist: z.string(),
+  album: z._default(z.nullable(z.string()), null),
+  coverMd5: z.nullable(z.string()),
+  duration: z._default(z.number(), 0),
+  explicit: z._default(z.boolean(), false),
+  hasPreview: z.boolean(),
+  deezerUrl: z.string(),
+  links: z._default(z.record(z.string(), z.string()), {}),
+  linksResolved: z._default(z.boolean(), false),
+  linksPending: z._default(z.boolean(), false),
+});
+export type Song = z.infer<typeof songSchema>;
+export type SongSearchItem = Pick<
+  Song,
+  "id" | "title" | "artist" | "album" | "coverMd5" | "duration" | "explicit" | "hasPreview"
+>;
 /** The post embedded in a quote, one level deep. */
 const quotedPostSchema = z.object({
   id: z.string(),
@@ -81,6 +95,7 @@ const quotedPostSchema = z.object({
   images: postImagesSchema,
   gif: z._default(z.nullable(z
     .object({ url: z.string(), title: z.string() })), null),
+  song: z._default(z.nullable(songSchema), null),
   createdAt: z.string(),
   editedAt: z.nullable(z.string()),
   parentId: z.nullable(z.string()),
@@ -165,6 +180,7 @@ const basePostSchema = z.object({
   parentId: z.nullable(z.string()),
   content: z.string(),
   gif: z._default(z.nullable(postGifSchema), null),
+  song: z._default(z.nullable(songSchema), null),
   imageIds: postImageIdsSchema,
   images: postImagesSchema,
   voice: z._default(z.nullable(voiceSchema), null),
@@ -257,44 +273,6 @@ const threadSchema = z.object({
   truncated: z.boolean(),
   serverNow: z.string(),
 });
-const sessionSchema = z.union([
-  z.object({ authenticated: z.literal(false) }),
-  z.object({
-    authenticated: z.literal(true),
-    needsOnboarding: z.literal(true),
-    user: z.null(),
-    avatarUrl: z.nullable(z.string()),
-    suggestedHandle: z.string(),
-    suggestedDisplayName: z._default(z.string(), ""),
-    termsVersion: z._default(z.string(), ""),
-  }),
-  z.object({
-    authenticated: z.literal(true),
-    needsOnboarding: z.literal(false),
-    pendingApproval: z._default(z.boolean(), false),
-    translation: z._default(z.boolean(), false),
-    ban: z._default(z.nullable(z.object({
-      at: z.iso.datetime(),
-      reason: z.nullable(z.string()),
-      by: z.nullable(z.string()),
-      byProfileHandle: z._default(z.nullable(z.string()), null),
-    })), null),
-    user: z.extend(userSchema, {
-      pronouns: z._default(z.string(), ""),
-      bannerUrl: z.nullable(z.string()),
-      bannerCrop: z.nullable(bannerCropSchema),
-      navigation: navigationItemsSchema,
-      feedPersonalize: z._default(z.boolean(), true),
-      namePaintsDisabled: z._default(z.boolean(), false),
-      namePaintAnimationsDisabled: z._default(z.boolean(), false),
-    }),
-    avatarUrl: z.nullable(z.string()),
-    suggestedHandle: z.string(),
-    termsCurrent: z._default(z.nullable(z.boolean()), true),
-    termsVersion: z._default(z.string(), ""),
-    feedChoiceNeeded: z._default(z.boolean(), false),
-  }),
-]);
 const githubAccountSchema = z.object({
   login: z.string().check(z.regex(/^[a-z\d][a-z\d_-]{0,99}$/i)),
   contributionCount: z.nullable(z.int().check(z.nonnegative())),
@@ -394,6 +372,7 @@ const inviteSchema = z.object({
   createdAt: z.string(),
   expiresAt: z.string(),
   redeemedAt: z.nullable(z.string()),
+  status: z._default(z.enum(["open", "redeemed", "expired", "revoked"]), "open"),
   redeemedBy: z.nullable(z.object({ handle: z.string(), displayName: z.string() })),
 });
 const invitesSchema = z.object({
@@ -449,6 +428,7 @@ const postDraftSchema = z.object({
       anonymous: z.boolean(),
     }),
   ),
+  song: z._default(z.nullable(songSchema), null),
   imageIds: z.array(z.uuid()),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -459,6 +439,7 @@ export type PostDraftInput = {
   content: string;
   gif: Omit<NonNullable<PostDraft["gif"]>, "token"> | null;
   poll: NonNullable<PostDraft["poll"]> | null;
+  songId: number | null;
   imageIds: string[];
 };
 export type GifSearchItem = Awaited<
@@ -466,7 +447,6 @@ export type GifSearchItem = Awaited<
 >["items"][number];
 export type TopicCount = z.infer<typeof topicCountSchema>;
 export type SearchUser = z.infer<typeof searchUserSchema>;
-export type Session = z.infer<typeof sessionSchema>;
 export type Profile = z.infer<typeof profileSchema>;
 const socialNotificationKind = z.enum([
   "like", "repost", "friends_repost", "reply", "follow", "friend", "mention", "quote", "voice_chat_invite",
@@ -590,6 +570,9 @@ const reportStatusSchema = z.object({
   receivedAt: z.string(),
 });
 export type ReportStatus = z.infer<typeof reportStatusSchema>;
+export const songCoverUrl = (coverMd5: string | null, size: 56 | 120 | 250 | 500 = 120) =>
+  coverMd5 ? `/api/songs/covers/${coverMd5}?size=${size}` : null;
+export const songPreviewUrl = (id: number) => `/api/songs/${id}/preview`;
 export function gifMediaUrl<T extends string | null | undefined>(url: T): T {
   if (!url) return url;
   try {
@@ -623,169 +606,6 @@ const notificationsSchema = z.object({
 });
 
 export type MuteDuration = "1h" | "8h" | "24h" | "1w" | "forever" | "off";
-
-const traceCodes: Record<string, number> = {
-  // auth
-  invalid_origin: 1001,
-  sign_in_required: 1002,
-  onboarding_required: 1003,
-  account_deleted: 1004,
-  already_onboarded: 1005,
-  invalid_login_state: 1006,
-  invalid_provider_identity: 1007,
-  login_not_configured: 1008,
-  provider_unavailable: 1009,
-  // post
-  post_not_found: 2001,
-  not_post_author: 2002,
-  edit_window_expired: 2003,
-  invalid_content: 2004,
-  invalid_post_id: 2005,
-  post_id_conflict: 2006,
-  invalid_topic: 2007,
-  poll_not_found: 2008,
-  invalid_poll_option: 2009,
-  poll_is_anonymous: 2011,
-  invalid_repost: 2012,
-  // profile
-  profile_not_found: 3001,
-  invalid_profile: 3002,
-  invalid_handle: 3003,
-  cannot_follow_self: 3004,
-  invalid_paint: 3005,
-  paint_not_found: 3006,
-  paint_not_owned: 3007,
-  invalid_advent_door: 3008,
-  advent_door_closed: 3009,
-  advent_reward_not_found: 3010,
-  // paging/inbox/push
-  invalid_cursor: 4001,
-  invalid_activity_query: 4002,
-  invalid_notification_id: 4003,
-  invalid_notification_query: 4004,
-  invalid_push_mute: 4005,
-  push_not_configured: 4006,
-  invalid_push_subscription: 4007,
-  notification_not_found: 4008,
-  push_subscription_not_found: 4009,
-  invalid_feed_events: 4010,
-  invalid_feed_preferences: 4011,
-  // media
-  invalid_avatar: 5001,
-  avatar_png_required: 5002,
-  avatar_not_found: 5003,
-  avatar_storage_not_configured: 5004,
-  avatar_storage_unavailable: 5005,
-  invalid_banner: 5006,
-  invalid_banner_crop: 5007,
-  banner_not_found: 5008,
-  avatar_in_use: 5009,
-  invalid_voice: 5010,
-  voice_too_short: 5011,
-  voice_too_long: 5012,
-  invalid_voice_selection: 5013,
-  voice_audio_required: 5014,
-  voice_not_found: 5015,
-  voice_processing_unavailable: 5016,
-  voice_processing_busy: 5017,
-  voice_not_configured: 5018,
-  invalid_post_image: 5019,
-  post_image_rejected: 5020,
-  post_image_check_unavailable: 5021,
-  post_image_busy: 5022,
-  post_image_draft_limit: 5023,
-  invalid_post_image_selection: 5024,
-  post_image_not_found: 5025,
-  post_image_upload_forbidden: 5026,
-  post_draft_limit: 5027,
-  invalid_draft: 5028,
-  invalid_draft_attachment: 5029,
-  draft_not_found: 5030,
-  feed_anchor_not_found: 5031,
-  invalid_audio: 5032,
-  audio_too_short: 5033,
-  audio_too_long: 5034,
-  audio_format_required: 5035,
-  // gif
-  invalid_gif_selection: 6001,
-  invalid_search: 6002,
-  gif_search_limit: 6003,
-  gif_search_unavailable: 6004,
-  klipy_not_configured: 6005,
-  // api
-  route_not_found: 7001,
-  unexpected_response: 7002,
-  rate_limited: 7003,
-  invalid_report: 8001,
-  own_content: 8002,
-  report_rate_limited: 8003,
-  invalid_contact_message: 8005,
-  contact_rate_limited: 8006,
-  blocked: 8004,
-  invalid_pin: 2013,
-  invalid_connection: 9101,
-  invalid_profile_link: 9102,
-  connection_already_connected: 9103,
-  invalid_domain: 9104,
-  domain_taken: 9105,
-  domain_exists: 9106,
-  domain_limit: 9107,
-  domain_record_missing: 9108,
-  domain_not_found: 9109,
-  domain_connect_unsupported: 9110,
-  domain_connect_unavailable: 9111,
-  domain_already_verified: 9112,
-  invite_limit_reached: 9201,
-  invite_invalid: 9202,
-  invite_not_found: 9203,
-  already_approved: 9204,
-  translate_unavailable: 9301,
-  translate_limit: 9302,
-  translate_unsupported: 9303,
-  translate_busy: 9304,
-  invalid_translation: 9305,
-  voice_chats_unavailable: 9401,
-  voice_chat_not_found: 9402,
-  voice_chat_ended: 9403,
-  voice_chat_full: 9404,
-  voice_chat_removed: 9405,
-  voice_chat_already_live: 9406,
-  invalid_voice_chat_invitees: 9407,
-  invalid_voice_chat_state: 9408,
-  not_in_voice_chat: 9409,
-  not_voice_chat_host: 9410,
-  voice_chat_participant_not_found: 9411,
-  vote_kick_unavailable: 9412,
-  invalid_user_id: 9413,
-};
-
-export class ApiError extends Error {
-  readonly status: number;
-  /** "METHOD /path" of the failed request, for tracing. */
-  readonly endpoint?: string;
-  constructor(status: number, message: string, endpoint?: string) {
-    super(message);
-    this.status = status;
-    this.endpoint = endpoint;
-  }
-  /**
-   * Numeric code shown to people next to the message so a report can be traced
-   * to the exact cause, e.g. YS-1001. Known API errors have a fixed number
-   * (see traceCodes: 1xxx auth, 2xxx posts, 3xxx profiles, 4xxx paging/inbox/
-   * push, 5xxx media, 6xxx GIFs, 7xxx API plumbing). Unlisted errors get a
-   * stable 9xxx number derived from the API's error text. YS-0001 means the
-   * server was never reached.
-   */
-  get traceCode() {
-    if (this.status === 0) return "YS-0001";
-    const known = traceCodes[this.message];
-    if (known) return `YS-${known}`;
-    let hash = 0;
-    for (const char of `${this.status}:${this.message}`)
-      hash = (hash * 31 + char.charCodeAt(0)) % 1000;
-    return `YS-${9000 + hash}`;
-  }
-}
 
 export function waitForRetry(delay: number, signal?: AbortSignal) {
   signal?.throwIfAborted();
@@ -945,6 +765,14 @@ function friendlyMessage(error: unknown) {
       return "This GIF selection expired. Search and select it again.";
     if (error.message === "klipy_not_configured")
       return "GIF search is not configured yet.";
+    if (error.message === "song_search_limit")
+      return "Song search limit reached. Try again later.";
+    if (error.message === "song_service_busy")
+      return "Song search is busy right now. Try again in a moment.";
+    if (error.message === "song_service_unavailable")
+      return "Song search is temporarily unavailable. Try again.";
+    if (error.message === "song_not_found" || error.message === "invalid_song_selection" || error.message === "invalid_draft_song")
+      return "This song is no longer available. Search and select it again.";
     if (error.message === "invalid_banner")
       return "Choose a JPEG, PNG, AVIF, WebP or GIF under 10 MB. Animated images must have no more than 120 frames.";
     if (error.message === "avatar_storage_not_configured")
@@ -1152,18 +980,7 @@ function attemptSignal(ms: number, signal?: AbortSignal) {
 }
 const postPath = (id: string) => `/api/posts/${encodeURIComponent(id)}`;
 export const postImageUrl = (id: string) => `/api/post-images/${encodeURIComponent(id)}`;
-const namePaintPreferencePaths = {
-  namePaintsDisabled: "/auth/name-paints",
-  namePaintAnimationsDisabled: "/auth/name-paint-animations",
-};
-
-export type NamePaintPreference = keyof typeof namePaintPreferencePaths;
-
 export const api = {
-  setNavigationItems: (userId: string, items: NavigationItem[] | null) =>
-    request("/auth/navigation", z.undefined(), "PUT", { userId, items }, AbortSignal.timeout(10_000)),
-  setNamePaintPreference: (userId: string, preference: NamePaintPreference, disabled: boolean) =>
-    request(namePaintPreferencePaths[preference], z.undefined(), "PUT", { userId, disabled }, AbortSignal.timeout(10_000)),
   uploadPostImage: (file: File, signal: AbortSignal) =>
     sendRequest("/api/post-images", uploadedImageSchema, "POST",
       file.slice(0, file.size, "application/octet-stream"), attemptSignal(45_000, signal), {
@@ -1329,21 +1146,6 @@ export const api = {
     ),
   deleteAccount: (handle: string) =>
     request("/api/profiles/me", z.undefined(), "DELETE", { handle }),
-  sessionOnce: (signal?: AbortSignal) =>
-    sendRequest("/auth/me", sessionSchema, "GET", undefined,
-      attemptSignal(5000, signal)),
-  session: (signal?: AbortSignal) =>
-    request("/auth/me", sessionSchema, "GET", undefined, signal),
-  onboard: (handle: string, pronouns: string, displayName: string) =>
-    request("/auth/profile", z.object({ user: userSchema }), "POST", {
-      handle,
-      pronouns,
-      displayName,
-      acceptTerms: true,
-      ageConfirmed: true,
-    }),
-  acceptTerms: (version: string) =>
-    request("/auth/terms", z.undefined(), "POST", { version, acceptTerms: true, ageConfirmed: true }, AbortSignal.timeout(10_000)),
   operator: (signal?: AbortSignal) => sendRequest("/api/legal/operator", operatorSchema, "GET", undefined, attemptSignal(10_000, signal)),
   moderationNotices: (signal?: AbortSignal) => request("/api/moderation/notices", noticesSchema, "GET", undefined, signal),
   markNoticesSeen: () => request("/api/moderation/notices/seen", z.undefined(), "POST", undefined, AbortSignal.timeout(10_000)),
@@ -1378,6 +1180,24 @@ export const api = {
       { query, page },
       signal,
     ),
+  searchSongs: (query: string, index = 0, signal?: AbortSignal) =>
+    request(
+      `/api/songs/search?q=${encodeURIComponent(query)}&index=${index}`,
+      z.object({
+        items: z.array(z.pick(songSchema, {
+          id: true, title: true, artist: true, album: true, coverMd5: true,
+          duration: true, explicit: true, hasPreview: true,
+        })),
+        nextIndex: z.nullable(z.int().check(z.nonnegative())),
+      }),
+      "GET",
+      undefined,
+      signal,
+    ),
+  selectSong: (id: number, signal?: AbortSignal) =>
+    request(`/api/songs/${id}/select`, z.object({ song: songSchema }), "POST", undefined, signal),
+  getSong: (id: number, signal?: AbortSignal) =>
+    request(`/api/songs/${id}`, z.object({ song: songSchema }), "GET", undefined, signal),
   selectBannerGif: (token: string, crop: BannerCrop, signal?: AbortSignal) =>
     request(
       "/api/banners/gifs",
@@ -1430,7 +1250,6 @@ export const api = {
       undefined,
       signal,
     ),
-  logout: () => request("/auth/logout", z.undefined(), "POST"),
   posts: (
     cursor?: string,
     signal?: AbortSignal,
@@ -1642,6 +1461,7 @@ export const api = {
     voiceToken?: string,
     attachmentIds?: string[],
     signal?: AbortSignal,
+    songId?: number,
     voiceChat?: VoiceChatInput,
   ) =>
     request("/api/posts", postResponseSchema, "POST", {
@@ -1649,6 +1469,7 @@ export const api = {
       clientId,
       gifToken,
       voiceToken,
+      songId,
       attachmentIds,
       poll,
       quotedPostId,
@@ -1691,12 +1512,14 @@ export const api = {
     voiceToken?: string,
     attachmentIds?: string[],
     signal?: AbortSignal,
+    songId?: number,
   ) =>
     request(`${postPath(id)}/replies`, postResponseSchema, "POST", {
       content,
       clientId,
       gifToken,
       voiceToken,
+      songId,
       attachmentIds,
       poll,
     }, attemptSignal(voiceToken ? 15_000 : 20_000, signal), feedContextHeader(id)),
@@ -1842,29 +1665,6 @@ export const api = {
       profileTimelineSchema,
       "GET",
       undefined,
-      signal,
-    ),
-  paints: (signal?: AbortSignal) =>
-    request(
-      "/api/paints",
-      z.object({
-        paints: z.pipe(z
-          .array(z.unknown()), z.transform((items) =>
-            items.flatMap((item) => {
-              const parsed = catalogPaintSchema.safeParse(item);
-              return parsed.success ? [parsed.data] : [];
-            }))),
-      }),
-      "GET",
-      undefined,
-      signal,
-    ),
-  setPaint: (paintId: string | null, signal?: AbortSignal) =>
-    request(
-      "/api/paints/me",
-      z.object({ paintId: z.nullable(z.string()) }),
-      "PUT",
-      { paintId },
       signal,
     ),
 };

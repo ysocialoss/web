@@ -25,49 +25,55 @@ function InviteRow({
     const timer = window.setTimeout(() => setCopied(false), 1500);
     return () => window.clearTimeout(timer);
   }, [copied]);
-  const expires = new Date(invite.expiresAt).toLocaleDateString();
-  if (invite.redeemedBy) {
+  if (invite.status !== "open") {
+    const detail =
+      invite.status === "redeemed" && invite.redeemedBy
+        ? `Joined as @${invite.redeemedBy.handle}`
+        : invite.status === "redeemed"
+          ? "Used"
+          : invite.status === "revoked"
+            ? "Revoked"
+            : "Expired";
+    const date = invite.redeemedAt ?? invite.expiresAt;
     return (
-      <div className="flex items-center gap-3 px-4 py-3">
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium">
-            Joined as @{invite.redeemedBy.handle}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {invite.redeemedAt ? new Date(invite.redeemedAt).toLocaleDateString() : ""}
-          </p>
-        </div>
+      <div className="flex items-center justify-between gap-3 px-4 py-3">
+        <p className="min-w-0 truncate text-sm font-medium">{detail}</p>
+        <p className="shrink-0 text-xs text-muted-foreground">
+          {new Date(date).toLocaleDateString()}
+        </p>
       </div>
     );
   }
   return (
-    <div className="flex items-center gap-2 px-4 py-3">
-      <div className="min-w-0 flex-1">
-        <code className="block truncate rounded-md bg-muted px-2 py-1.5 text-xs select-all">
-          {inviteLink(invite.code)}
+    <div className="space-y-1.5 px-4 py-3">
+      <div className="flex items-center gap-2">
+        <code className="flex h-8 min-w-0 flex-1 items-center rounded-md bg-muted px-2 text-xs select-all">
+          <span className="truncate">{inviteLink(invite.code)}</span>
         </code>
-        <p className="mt-1 text-xs text-muted-foreground">Expires {expires}</p>
+        <IconButton
+          label={copied ? "Copied" : "Copy invite link"}
+          size="icon-sm"
+          onClick={() =>
+            void writeClipboard(inviteLink(invite.code)).then(
+              () => setCopied(true),
+              () => setCopied(false),
+            )
+          }
+        >
+          {copied ? <Check className="text-primary" /> : <Copy />}
+        </IconButton>
+        <IconButton
+          label="Revoke invite"
+          size="icon-sm"
+          disabled={busy}
+          onClick={() => onRevoke(invite)}
+        >
+          <Trash2 />
+        </IconButton>
       </div>
-      <IconButton
-        label={copied ? "Copied" : "Copy invite link"}
-        size="icon-sm"
-        onClick={() =>
-          void writeClipboard(inviteLink(invite.code)).then(
-            () => setCopied(true),
-            () => setCopied(false),
-          )
-        }
-      >
-        {copied ? <Check className="text-primary" /> : <Copy />}
-      </IconButton>
-      <IconButton
-        label="Revoke invite"
-        size="icon-sm"
-        disabled={busy}
-        onClick={() => onRevoke(invite)}
-      >
-        <Trash2 />
-      </IconButton>
+      <p className="text-xs text-muted-foreground">
+        Expires {new Date(invite.expiresAt).toLocaleDateString()}
+      </p>
     </div>
   );
 }
@@ -123,7 +129,7 @@ export function InviteSettings() {
   return (
     <SettingsGroup
       title="Invites"
-      description="Invite people so they can join without waiting for approval. Each link works once and expires after 30 days."
+      description="Invite people so they can join without waiting for approval. Each link works once and expires after 30 days. You can create a fixed number of links in total, so revoked, used and expired links still count."
     >
       {failed ? (
         <div className="flex items-center gap-3 px-4 py-3.5">

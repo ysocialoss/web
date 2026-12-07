@@ -82,7 +82,7 @@ import { useNotifications } from "@/features/notifications/notifications-context
 import { BlockedAccountsDialog } from "@/features/reports/blocked-accounts-dialog";
 import { useCelebrations } from "@/lib/celebrations";
 import { SiteWordmark } from "@/components/layout/site-wordmark";
-import { api, errorMessage, type NamePaintPreference, type Profile, type Session, gifMediaUrl } from "@/lib/api";
+import { api, errorMessage, type Profile, gifMediaUrl } from "@/lib/api";
 import {
   useBranding,
   variations,
@@ -90,6 +90,8 @@ import {
   type Variation,
 } from "@/lib/branding";
 import { cn } from "@/lib/utils";
+import { AuthApi } from "@ysocialoss/shared";
+import type { NamePaintPreference, Session } from "@/lib/shared-types";
 
 type SignedInUser = Extract<Session, { needsOnboarding: false }>["user"];
 
@@ -795,7 +797,7 @@ function HidePreviewsRow({ userId }: { userId: string }) {
     setBusy(true);
     setError("");
     try {
-      const current = await api.session();
+      const current: Session = await AuthApi.session();
       if (
         !current.authenticated ||
         current.needsOnboarding ||

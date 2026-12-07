@@ -12,15 +12,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { IconButton } from "@/components/ui/icon-button";
-import {
-  api,
-  ApiError,
-  errorMessage,
-  retryRequest,
-  waitForRetry,
-  type VoiceDraft,
-} from "@/lib/api";
+import { api, errorMessage, retryRequest, waitForRetry, type VoiceDraft } from "@/lib/api";
 import { microphoneErrorMessage } from "@/lib/microphone";
+import { ApiError, AuthApi } from "@ysocialoss/shared";
+import type { Session } from "@/lib/shared-types";
 
 type State =
   | { kind: "idle" }
@@ -149,7 +144,7 @@ export function VoiceRecorder({
     queuedJob.current = jobId;
     try {
       async function verifyUploader() {
-        const session = await api.sessionOnce(controller.signal);
+        const session: Session = await AuthApi.sessionOnce(controller.signal);
         if (
           !session.authenticated ||
           session.needsOnboarding ||

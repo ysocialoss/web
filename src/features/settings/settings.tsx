@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { ApiError, AuthApi } from "@ysocialoss/shared";
+import type { Session } from "@/lib/shared-types";
 
 import { Link } from "react-router";
 import { ThemeSelector } from "./theme-selector";
@@ -12,13 +14,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import {
-  api,
-  ApiError,
-  errorMessage,
-  type Profile,
-  type Session,
-} from "@/lib/api";
+import { api, errorMessage, type Profile } from "@/lib/api";
 import type { AuthState } from "@/features/auth/use-auth";
 import { AvatarCropper } from "@/features/profile/avatar-cropper";
 import { RecentAvatars } from "@/features/profile/recent-avatars";
@@ -100,7 +96,7 @@ function ProfileSettings({
   }, [user.handle, loadAttempt]);
 
   async function verifyAccount(signal?: AbortSignal) {
-    const current = await api.session(signal);
+    const current: Session = await AuthApi.session(signal);
     if (
       !current.authenticated ||
       current.needsOnboarding ||

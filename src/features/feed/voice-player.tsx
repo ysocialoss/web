@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Slider } from "@base-ui/react/slider";
 import { AudioVisualizer, LiveAudioVisualizer } from "react-audio-visualize";
 import { LoaderCircle, Music, Pause, Play, Square } from "lucide-react";
-import { ApiError, retryRequest } from "@/lib/api";
+import { retryRequest } from "@/lib/api";
 import { trackFeedEvent } from "./tracking/tracker";
 import { IconButton } from "@/components/ui/icon-button";
 import { VoiceVolumeControl } from "@/components/voice-volume-control";
@@ -16,6 +16,7 @@ import {
   useVoiceTrack,
   type VoiceTrack,
 } from "@/lib/voice-playback";
+import { ApiError } from "@ysocialoss/shared";
 
 function formatTime(seconds: number) {
   return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;

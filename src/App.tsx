@@ -29,6 +29,7 @@ import { ArrowLeft, SearchX } from "lucide-react";
 import { ComingSoonContent } from "@/components/coming-soon-content";
 import { NavigationSidebar } from "@/components/layout/navigation-sidebar";
 import { AccountSidebar } from "@/components/layout/account-sidebar";
+import { TopBar } from "@/components/layout/top-bar";
 import {
   MobileHeader,
   MobileNavigation,
@@ -48,14 +49,15 @@ import { setFeedTracking } from "@/features/feed/tracking/tracker";
 import { usePageTitle } from "@/hooks/use-page-title";
 import { useSearchShortcut } from "@/features/search/use-search-shortcut";
 import { isTopicName, normalizeTopic } from "@/lib/topics";
-import type { Session } from "@/lib/api";
+import type { Session } from "@/lib/shared-types";
+
 import { useFeed } from "@/features/feed/use-feed";
 import { PostListSkeleton, ProfileSkeleton } from "@/components/loading-skeletons";
 import { ConnectionBanner } from "@/components/connection-banner";
 import { DynamicFavicon } from "@/components/dynamic-favicon";
 import { StagingNotice } from "@/components/staging-notice";
 import { cn } from "@/lib/utils";
-import { recallScroll, rememberScroll } from "@/lib/scroll-memory";
+import { anchorTarget, findScrollAnchor, recallScroll, rememberAnchor, rememberScroll } from "@/lib/scroll-memory";
 import { readFollowingPosition } from "@/features/feed/following-position";
 import { useGoBack } from "@/hooks/use-go-back";
 import { NotificationsProvider } from "@/features/notifications/notifications-context";
@@ -69,6 +71,8 @@ import { AdventCalendar } from "@/features/advent/advent-calendar";
 import { AdventGift } from "@/features/advent/advent-gift";
 import {
   AccountSettingsModal,
+  EventPage,
+  EventsPage,
   MessagesPage,
   ProfilePage,
   SearchPage,
@@ -88,6 +92,11 @@ import {
   ModerationPage,
 } from "@/routes";
 import { AppUpdatePrompt } from "@/features/updates/app-update";
+
+const ANCHOR_DELAY_MS = 150;
+const ANCHOR_WAIT_FRAMES = 60;
+const SETTLE_FRAMES = 20;
+const MAX_RESTORE_FRAMES = 180;
 
 function AppRoot() {
   return (
@@ -155,6 +164,7 @@ function AppShell() {
     (auth.session === null ? !auth.error :
       auth.session.authenticated && !auth.session.needsOnboarding && !auth.session.pendingApproval && !auth.session.ban);
   const threadView = messagesLayout && pathname.replace(/\/+$/, "") !== "/messages";
+  const eventsLayout = matchPath("/events/*", pathname) !== null || pathname.replace(/\/+$/, "") === "/events";
   const hideAccountSidebar =
     /^@[a-z0-9_]{3,32}$/.test(profileHandle ?? "") ||
     matchPath("/profile", pathname) !== null || messagesLayout;
@@ -207,20 +217,37 @@ function AppShell() {
   const holdsFollowingPosition = useEffectEvent(() => readFollowingPosition(viewerId) !== null);
   useEffect(() => {
     if (!scroller) return;
-    const onScroll = () =>
+    let timer: number | undefined;
+    const anchor = () => {
+      window.clearTimeout(timer);
+      timer = undefined;
+      rememberAnchor(activeKey.current, findScrollAnchor(scroller));
+    };
+    const onScroll = () => {
       rememberScroll(activeKey.current, scroller.scrollTop);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(anchor, ANCHOR_DELAY_MS);
+    };
     scroller.addEventListener("scroll", onScroll, { passive: true });
-    return () => scroller.removeEventListener("scroll", onScroll);
+    scroller.addEventListener("pointerdown", anchor, { capture: true, passive: true });
+    return () => {
+      window.clearTimeout(timer);
+      scroller.removeEventListener("scroll", onScroll);
+      scroller.removeEventListener("pointerdown", anchor, { capture: true });
+    };
   }, [scroller]);
   useLayoutEffect(() => {
     if (!scroller) return;
     activeKey.current = navigationKey;
-    const arriving = previousPath.current !== pathname;
+    const before = previousPath.current;
+    const arriving = before !== pathname;
     previousPath.current = pathname;
+    const eventSlug = (path: string | null) => (path === null ? null : matchPath("/events/:slug/:tab?", path)?.params.slug ?? null);
+    if (arriving && eventSlug(before) !== null && eventSlug(before) === eventSlug(pathname)) return;
     if (pathname === "/following" && arriving && holdsFollowingPosition()) return;
-    const target =
+    const saved =
       navigationType === "POP" ? recallScroll(navigationKey) : undefined;
-    if (target === undefined) {
+    if (saved === undefined) {
       scroller.scrollTo({
         top: 0,
         behavior:
@@ -233,11 +260,25 @@ function AppShell() {
     }
     // Content may still be loading: keep retrying until it is tall enough,
     // and give up as soon as the user scrolls themselves.
+    const { anchor, top } = saved;
     let frame = 0;
+    let steady = 0;
     let raf = 0;
     const attempt = () => {
-      scroller.scrollTop = target;
-      if (Math.abs(scroller.scrollTop - target) < 2 || ++frame > 120) return;
+      frame++;
+      const anchored = anchor && anchorTarget(scroller, anchor);
+      if (anchor && anchored === undefined && frame <= ANCHOR_WAIT_FRAMES) {
+        raf = requestAnimationFrame(attempt);
+        return;
+      }
+      const target = Math.round(anchored ?? top);
+      if (Math.abs(scroller.scrollTop - target) >= 2) {
+        scroller.scrollTop = target;
+        steady = 0;
+      } else steady++;
+      const reached = Math.abs(scroller.scrollTop - target) < 2;
+      const settled = anchored === undefined ? reached : steady >= SETTLE_FRAMES;
+      if (settled || frame > MAX_RESTORE_FRAMES) return;
       raf = requestAnimationFrame(attempt);
     };
     const stop = () => cancelAnimationFrame(raf);
@@ -317,16 +358,20 @@ function AppShell() {
         <main
           className={cn(
             "grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden md:divide-x md:divide-border",
-            hideAccountSidebar
-              ? "md:grid-cols-[4rem_minmax(0,1fr)] lg:grid-cols-[13rem_minmax(0,1fr)]"
-              : "md:grid-cols-[4rem_minmax(0,1fr)_4rem] lg:grid-cols-[13rem_minmax(0,1fr)_22rem]",
+            eventsLayout
+              ? "md:grid-cols-[minmax(0,1fr)] md:divide-x-0"
+              : hideAccountSidebar
+                ? "md:grid-cols-[4rem_minmax(0,1fr)] lg:grid-cols-[13rem_minmax(0,1fr)]"
+                : "md:grid-cols-[4rem_minmax(0,1fr)_4rem] lg:grid-cols-[13rem_minmax(0,1fr)_22rem]",
           )}
         >
-          <NavigationSidebar
-            showAccount={hideAccountSidebar}
-            auth={auth}
-            onLogoClick={handleLogoClick}
-          />
+          {!eventsLayout && (
+            <NavigationSidebar
+              showAccount={hideAccountSidebar}
+              auth={auth}
+              onLogoClick={handleLogoClick}
+            />
+          )}
           <section
             ref={setScroller}
             aria-label="Main content"
@@ -344,6 +389,7 @@ function AppShell() {
             )}
           >
             <Account auth={auth} />
+            {eventsLayout && <TopBar auth={auth} onLogoClick={handleLogoClick} />}
             <Suspense fallback={<RouteFallback />}>
             <Routes>
               <Route path="/" element={<HomeFeed session={auth.session} />} />
@@ -356,6 +402,8 @@ function AppShell() {
                 path="/topics/:topic"
                 element={<TopicRoute session={auth.session} />}
               />
+              <Route path="/events" element={<EventsPage />} />
+              <Route path="/events/:slug/:tab?" element={<EventRoute />} />
               <Route
                 path="/:profileHandle"
                 element={
@@ -422,7 +470,7 @@ function AppShell() {
             </Routes>
             </Suspense>
           </section>
-          {!hideAccountSidebar && <AccountSidebar auth={auth} />}
+          {!hideAccountSidebar && !eventsLayout && <AccountSidebar auth={auth} />}
         </main>
         <VoiceMiniPlayer />
         <VoiceChatFrame viewerId={viewerId} />
@@ -440,6 +488,7 @@ function RouteFallback() {
   const { pathname } = useLocation();
   if (/^\/@/.test(pathname) || pathname === "/profile") return <ProfileSkeleton />;
   if (pathname.startsWith("/messages")) return null;
+  if (pathname === "/events" || pathname.startsWith("/events/")) return null;
   if (pathname.startsWith("/settings") || pathname === "/asettings") return null;
   return <PostListSkeleton />;
 }
@@ -515,6 +564,10 @@ function TopicRoute({ session }: { session: Session | null }) {
   ) : (
     <NotFound />
   );
+}
+function EventRoute() {
+  const { slug = "", tab } = useParams();
+  return /^[a-z0-9][a-z0-9-]{1,48}$/.test(slug) ? <EventPage key={slug} slug={slug} tab={tab} /> : <NotFound />;
 }
 function PostRoute({ session }: { session: Session | null }) {
   const { id = "" } = useParams();

@@ -18,6 +18,7 @@ import { renderMarkdown } from "@/components/markdown-content";
 import { splitTopics, topicPath } from "@/lib/topics";
 import { ExternalLink } from "@/components/ui/external-link";
 import { MentionText } from "./mention-text";
+import { EventEmbed } from "@/features/events/event-embed";
 import { PostEmbed } from "./post-embed";
 import { WebsiteEmbed } from "./website-embed";
 import { WebsiteIcon } from "./website-icon";
@@ -142,7 +143,7 @@ export function PostText({
           />
         ) : (
           <>
-            {part.kind === "owned" ? (
+            {part.kind === "owned" || part.kind === "event" ? (
               <WebsiteIcon src="/favicon.png" />
             ) : (
               <Link2 aria-hidden="true" className="size-3 shrink-0" />
@@ -239,9 +240,10 @@ export function PostText({
           {expanded ? "Read less" : "Read more"}
         </button>
       )}
-      {embed && loading && (
+      {embed && embed.kind !== "event" && loading && (
         <EmbedSkeleton website={embed.kind === "external"} />
       )}
+      {embed?.kind === "event" && <EventEmbed slug={embed.slug} href={embed.href} />}
       {embed?.kind === "post" && details && (
         <div className="mt-2">
           <PostEmbed
@@ -323,6 +325,7 @@ function PostChipLabel({
     post.content.trim().replace(/\s+/g, " ") ||
     post.poll?.title ||
     post.gif?.title ||
+    (post.song ? `${post.song.title} by ${post.song.artist}` : "") ||
     (post.imageIds.length ? "Image attachment" : "") ||
     "Post";
   return (

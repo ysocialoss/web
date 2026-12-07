@@ -4,7 +4,8 @@ import { LoaderCircle, MailCheck, MailX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { usePageTitle } from "@/hooks/use-page-title";
-import { api, errorMessage, type Session } from "@/lib/api";
+import { api, errorMessage } from "@/lib/api";
+import type { Session } from "@/lib/shared-types";
 
 type Check = { state: "loading" } | { state: "failed" } | { state: "done"; valid: boolean; inviter: string };
 
@@ -102,13 +103,9 @@ export function InvitePage({ code, session }: { code: string; session: Session |
           </>
         ) : (
           <>
-            <p className="text-sm text-muted-foreground">
-              Create your account and skip the waitlist. By signing up you confirm that you are at least 16 and accept
-              the <a href="/legal/terms" className="underline underline-offset-4">Terms</a>. See the{" "}
-              <a href="/legal/privacy" className="underline underline-offset-4">privacy policy</a>.
-            </p>
+            <p className="text-sm text-muted-foreground">To accept your invite you need to create an account.</p>
             <a href={`/auth/login?invite=${encodeURIComponent(code)}`} className={buttonVariants()}>
-              Join with CNS
+              Accept invite
             </a>
           </>
         )}

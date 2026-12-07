@@ -1,3 +1,4 @@
+import { SongCard } from "@/features/songs/song-card";
 import { PublishedVoicePlayer } from "./voice-player";
 import { PostImages } from "./post-images";
 import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
@@ -39,6 +40,7 @@ import type { FeedState } from "./use-feed";
 import { watchPost } from "./live-states";
 import { ReportMenu, copyLinkAction } from "@/features/reports/report-menu";
 import { useNow } from "@/hooks/use-now";
+import { useOpenedOnce } from "@/hooks/use-opened-once";
 import { useBlockedUser } from "@/features/reports/blocked-users";
 import { linkDomain, observePost, surfaceForPath, trackFeedEvent, type TrackingContext } from "./tracking/tracker";
 import { usePostTracking } from "./tracking/tracking-context";
@@ -83,7 +85,10 @@ export function PostCard({
   const [content, setContent] = useState(post.content);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [explaining, setExplaining] = useState(false);
-  const now = useNow();
+  const deleteMounted = useOpenedOnce(confirmDelete);
+  const explainMounted = useOpenedOnce(explaining);
+  const mine = feed.canPost && post.author.id === feed.viewerId;
+  const editable = useBefore(mine ? post.editExpiresAt : undefined);
   const translationAvailable = useTranslationAvailable();
   const translation = usePostTranslation(post.id, post.content);
   const translatable = translationAvailable && feed.canPost && Boolean(post.content) && !editing;
@@ -144,17 +149,16 @@ export function PostCard({
       if (domain) trackFeedEvent("link_open", post.id, { detail: domain });
     }
   }
-  const mine = feed.canPost && post.author.id === feed.viewerId;
   const busy = feed.pending.includes(post.id);
   const emojiIndex = useEmojiIndex(editing);
   const finalContent = emojiIndex
     ? renderShortcodes(content, emojiIndex)
     : content;
   const length = Array.from(finalContent.trim()).length;
-  const hasAttachment = Boolean(post.gif || post.poll || post.voice || post.voiceChat || post.imageIds.length);
+  const hasAttachment = Boolean(post.gif || post.song || post.poll || post.voice || post.voiceChat || post.imageIds.length);
   const validCaption = (length > 0 || hasAttachment) && length <= 2000;
   const changed = finalContent.trim() !== post.content.trim();
-  const jumbo = post.gif || post.voice || post.imageIds.length ? 0 : emojiOnlyCount(post.content);
+  const jumbo = post.gif || post.song || post.voice || post.imageIds.length ? 0 : emojiOnlyCount(post.content);
   const openable = !focused && !optimistic && !editing;
   const openTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(openTimer.current), []);
@@ -318,12 +322,7 @@ export function PostCard({
                   if (optimistic) event.preventDefault();
                 }}
               >
-                <time
-                  dateTime={post.createdAt}
-                  title={new Date(post.createdAt).toLocaleString()}
-                >
-                  {timeAgo(post.createdAt, now)}
-                </time>
+                <PostTime createdAt={post.createdAt} />
               </Link>
               {post.editedAt && (
                 <EditHistory postId={post.id} editedAt={post.editedAt} />
@@ -361,7 +360,7 @@ export function PostCard({
                     }
                     items={[
                       ...(translatable ? [translateAction] : []),
-                      ...(now < Date.parse(post.editExpiresAt)
+                      ...(editable
                         ? [{ kind: "action" as const, icon: Pencil, label: "Edit post", onClick: startEditing }]
                         : []),
                       ...(pinnable && !post.parentId
@@ -545,6 +544,7 @@ export function PostCard({
               className="mt-2 max-h-96 w-auto max-w-full rounded-xl object-contain"
             />
           )}
+          {post.song && <SongCard song={post.song} playbackKey={post.id} />}
           <PostImages ids={post.imageIds} images={post.images} />
           {post.quote && <QuotedPostCard quote={post.quote} />}
           {post.voiceChat && (
@@ -583,7 +583,7 @@ export function PostCard({
           )}
         </div>
       </div>
-      {explainable && (
+      {explainable && explainMounted && (
         <WhyThisPostDialog
           open={explaining}
           onOpenChange={setExplaining}
@@ -592,16 +592,38 @@ export function PostCard({
           repost={repost}
         />
       )}
-      <ConfirmationDialog
-        open={confirmDelete}
-        onOpenChange={setConfirmDelete}
-        title="Delete this post?"
-        description="This permanently deletes the post and all replies in its thread. This action cannot be undone."
-        confirmLabel="Delete post"
-        destructive
-        error={feed.error}
-        onConfirm={() => feed.deletePost(post)}
-      />
+      {deleteMounted && (
+        <ConfirmationDialog
+          open={confirmDelete}
+          onOpenChange={setConfirmDelete}
+          title="Delete this post?"
+          description="This permanently deletes the post and all replies in its thread. This action cannot be undone."
+          confirmLabel="Delete post"
+          destructive
+          error={feed.error}
+          onConfirm={() => feed.deletePost(post)}
+        />
+      )}
     </article>
   );
+}
+
+function PostTime({ createdAt }: { createdAt: string }) {
+  const now = useNow();
+  return (
+    <time dateTime={createdAt} title={new Date(createdAt).toLocaleString()}>
+      {timeAgo(createdAt, now)}
+    </time>
+  );
+}
+
+function useBefore(deadline: string | undefined) {
+  const [passed, setPassed] = useState<string | null>(null);
+  useEffect(() => {
+    if (deadline === undefined) return;
+    const left = Math.max(0, Date.parse(deadline) - Date.now());
+    const timer = window.setTimeout(() => setPassed(deadline), Math.min(left, 2 ** 31 - 1));
+    return () => window.clearTimeout(timer);
+  }, [deadline]);
+  return deadline !== undefined && passed !== deadline;
 }

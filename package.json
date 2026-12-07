@@ -11,7 +11,10 @@
     "format": "prettier --write \"**/*.{ts,tsx}\"",
     "typecheck": "tsc --noEmit",
     "emoji:data": "node scripts/build-emoji-data.mjs",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "shared:local": "node scripts/shared-local.mjs",
+    "shared:watch": "node scripts/shared-local.mjs --watch",
+    "shared:release": "node scripts/shared-local.mjs --release"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -21,6 +24,7 @@
     "@radix-ui/react-slot": "^1.5.0",
     "@shadcn/react": "^0.3.1",
     "@tailwindcss/vite": "^4",
+    "@ysocialoss/shared": "0.0.3",
     "@zriz/core": "^0.2.0",
     "@zriz/react": "^0.2.0",
     "blurhash": "^2.0.5",
@@ -38,9 +42,11 @@
     "react-audio-visualize": "^1.2.0",
     "react-day-picker": "^10.0.2",
     "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
     "react-resizable-panels": "^4.19.1",
     "react-router": "^8.5.1",
     "recharts": "3.8.0",
+    "remark-gfm": "^4.0.1",
     "shadcn": "^4.23.0",
     "shiki": "^4.6.0",
     "tailwindcss": "^4",

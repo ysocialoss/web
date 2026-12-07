@@ -1,4 +1,4 @@
-import { ApiError } from "@/lib/api";
+
 import { dmApi, type DmUser, type SystemEvent, type WireMessage, type WireReaction, type WireReceipt, type WireVote } from "./dm-api";
 import {
   DeviceTrustError, decryptMessage, encryptMessage, fingerprint, formatCode, matchDevice,
@@ -6,6 +6,7 @@ import {
 } from "./dm-crypto";
 import { historicalSenderKeys, pinConversation, rememberRemovals, rootStatus, trustedRoot } from "./dm-storage";
 import { decodePayload, type MessagePayload } from "./message-payload";
+import { ApiError } from "@ysocialoss/shared";
 
 export type DisplayMessage = Pick<ReceivedMessage, "id" | "senderId" | "sequence" | "createdAt">
   & Omit<MessagePayload, "text"> & {
@@ -84,7 +85,6 @@ export async function decryptPage(id: string, device: LocalDevice, context: Cont
     }
   }));
 }
-
 
 export async function transmitMessage({ id, device, signal, peerId, messageId, payload, send, onStale }: {
   id: string;

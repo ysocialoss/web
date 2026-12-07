@@ -1,20 +1,11 @@
-import {
-  api,
-  ApiError,
-  errorMessage,
-  raceAbort,
-  retryRequest,
-  timeoutSignal,
-  type GifSearchItem,
-  type PollDraft,
-  type VoiceDraft,
-  type Post,
-} from "@/lib/api";
+import { api, errorMessage, raceAbort, retryRequest, timeoutSignal, type GifSearchItem, type PollDraft, type Song, type VoiceDraft, type Post } from "@/lib/api";
 import { beginReply, rememberPosts } from "./optimistic-actions";
 import { toast } from "@/components/ui/toast-manager";
 import { extractTopics } from "@/lib/topics";
 import { imageMetaFor } from "@/lib/post-image-meta";
 import { quoteOf } from "./quote";
+import { ApiError, AuthApi } from "@ysocialoss/shared";
+import type { Session } from "@/lib/shared-types";
 
 const SEND_DEADLINE_MS = 120_000;
 
@@ -51,6 +42,7 @@ export function acknowledgePosts(posts: Post[]) {
 export function publishOptimistically({
   content,
   gif,
+  song,
   poll,
   voice,
   imageIds,
@@ -61,6 +53,7 @@ export function publishOptimistically({
 }: {
   content: string;
   gif: GifSearchItem | null;
+  song?: Song | null;
   poll?: PollDraft;
   voice?: VoiceDraft;
   imageIds: string[];
@@ -77,6 +70,7 @@ export function publishOptimistically({
     pinned: false,
     content,
     gif: gif ? { url: gif.url, title: gif.title } : null,
+    song: song ?? null,
     voice: voice ?? null,
     voiceChat: null,
     imageIds,
@@ -125,7 +119,7 @@ export function publishOptimistically({
     ]);
     try {
       async function verifyAccount() {
-        const session = voice ? await api.sessionOnce() : await api.session();
+        const session: Session = voice ? await AuthApi.sessionOnce() : await AuthApi.session();
         if (
           !session.authenticated ||
           session.needsOnboarding ||
@@ -137,8 +131,8 @@ export function publishOptimistically({
       const { post } = await retryRequest(
         () =>
           parentId
-            ? api.reply(parentId, content, optimistic.id, gif?.token, poll, voice?.token, attachments, deadline)
-            : api.publish(content, optimistic.id, gif?.token, poll, quoting?.id, voice?.token, attachments, deadline),
+            ? api.reply(parentId, content, optimistic.id, gif?.token, poll, voice?.token, attachments, deadline, song?.id)
+            : api.publish(content, optimistic.id, gif?.token, poll, quoting?.id, voice?.token, attachments, deadline, song?.id),
         {
           context: parentId ? "publish reply" : "publish post",
           signal: deadline,

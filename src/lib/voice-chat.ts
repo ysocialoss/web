@@ -5,7 +5,8 @@ import type {
   RemoteTrack,
   Room,
 } from "livekit-client";
-import { api, ApiError, errorMessage } from "./api";
+import { ApiError } from "@ysocialoss/shared";
+import { api, errorMessage } from "./api";
 import { microphoneErrorMessage } from "./microphone";
 import { getVoiceVolume, subscribeVoiceVolume } from "./voice-volume";
 import { stopVoice } from "./voice-playback";

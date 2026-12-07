@@ -10,12 +10,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import {
-  api,
-  ApiError,
-  errorMessage,
-  retryRequest,
-  type Session, gifMediaUrl } from "@/lib/api";
+import { api, errorMessage, retryRequest, gifMediaUrl } from "@/lib/api";
 import { ProfileCardSkeleton } from "@/components/loading-skeletons";
 import { DisplayName } from "@/components/display-name";
 import { BannerImage } from "@/features/profile/banner-image";
@@ -27,13 +22,15 @@ import { ProfileEditDialogContent } from "@/features/profile/profile-edit-dialog
 import { PaintPicker } from "@/features/profile/paint-picker";
 import { updateAuthor } from "@/features/feed/optimistic-actions";
 import type { AuthState } from "@/features/auth/use-auth";
+import { ApiError, AuthApi } from "@ysocialoss/shared";
+import type { Session } from "@/lib/shared-types";
 
 type ProfileFields = Awaited<ReturnType<typeof api.updateProfile>>;
 
 // Same account checks the profile page runs before changing anything, so a
 // retry never lands on a different account than the one that started it.
 async function verifyAccount(userId: string, signal?: AbortSignal) {
-  const current = await api.session(signal);
+  const current: Session = await AuthApi.session(signal);
   if (
     !current.authenticated ||
     current.needsOnboarding ||

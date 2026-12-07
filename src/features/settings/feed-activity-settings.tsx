@@ -3,6 +3,8 @@ import { api, errorMessage } from "@/lib/api";
 import { Switch } from "@/components/ui/switch";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { SettingsGroup } from "./settings-group";
+import { AuthApi } from "@ysocialoss/shared";
+import type { Session } from "@/lib/shared-types";
 
 export function FeedActivitySettings({
   userId,
@@ -24,7 +26,7 @@ export function FeedActivitySettings({
     setError("");
     onChange(userId, checked);
     try {
-      const current = await api.session();
+      const current: Session = await AuthApi.session();
       if (!current.authenticated || current.needsOnboarding || current.user.id !== userId)
         throw new Error("account changed");
       const saved = await api.setFeedPreferences(checked);

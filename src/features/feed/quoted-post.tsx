@@ -9,6 +9,7 @@ import type { PostQuote } from "@/lib/api";
 import { PostText } from "./post-text";
 import { PostImages } from "./post-images";
 import { gifMediaUrl } from "@/lib/api";
+import { SongCard } from "@/features/songs/song-card";
 
 /**
  * The post a quote embeds: author, text, GIF and a poll hint. It opens the
@@ -108,6 +109,7 @@ export function QuotedPostCard({
           className="mt-2 max-h-48 w-auto max-w-full rounded-lg object-contain"
         />
       )}
+      {post.song && <SongCard song={post.song} playbackKey={`quote:${post.id}`} compact />}
       <PostImages ids={post.imageIds} images={post.images} compact />
       {post.pollTitle && (
         <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">

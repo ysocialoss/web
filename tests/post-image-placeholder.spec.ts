@@ -89,5 +89,5 @@ test("a post image reserves its space and shows a blurhash until it loads", asyn
   await expect(image).toHaveCSS("opacity", "1");
   await expect(
     page.getByRole("button", { name: "Open attached image" }).locator("canvas"),
-  ).toHaveCSS("opacity", "0");
+  ).toHaveCount(0);
 });

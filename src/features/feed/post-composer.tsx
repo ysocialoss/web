@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { ArrowUp, AudioLines, ChartNoAxesColumn, Plus, Save, X } from "lucide-react";
+import { ArrowUp, AudioLines, ChartNoAxesColumn, Disc3, Plus, Save, X } from "lucide-react";
 import { flushSync } from "react-dom";
 import { IconButton } from "@/components/ui/icon-button";
 import { Button } from "@/components/ui/button";
@@ -16,12 +16,16 @@ import {
 } from "@/components/ui/tooltip";
 import type { FeedState } from "./use-feed";
 import { GifPicker } from "@/features/gifs/gif-picker";
+import { SongCard } from "@/features/songs/song-card";
+import { SongPicker } from "@/features/songs/song-picker";
+import { stopVoiceFor } from "@/lib/voice-playback";
 import { EASTER_EGG_GIF, useEasterEggChord } from "@/features/gifs/easter-egg";
 import {
   api,
   errorMessage,
   pollDraftSchema,
   type GifSearchItem,
+  type Song,
   type PollDraft,
   type Post,
   type PostDraft,
@@ -182,10 +186,11 @@ function snapshotOf(
   poll: PollDraft | null,
   imageIds: string[],
   voiceToken: string | null,
+  songId: number | null,
 ) {
-  return JSON.stringify([text, gif?.url ?? null, poll, imageIds, voiceToken]);
+  return JSON.stringify([text, gif?.url ?? null, poll, imageIds, voiceToken, songId]);
 }
-const EMPTY_SNAPSHOT = snapshotOf("", null, null, [], null);
+const EMPTY_SNAPSHOT = snapshotOf("", null, null, [], null, null);
 
 function AuthenticatedPostComposer({
   feed,
@@ -212,6 +217,8 @@ function AuthenticatedPostComposer({
   const [inspiration, setInspiration] = useState(initialQuote);
   const [published, setPublished] = useState(false);
   const [gifPickerOpen, setGifPickerOpen] = useState(false);
+  const [songPickerOpen, setSongPickerOpen] = useState(false);
+  const [song, setSong] = useState<Song | null>(null);
   const images = usePostImageDrafts(feed.viewerId);
   const voiceRecorder = useRef<VoiceRecorderHandle>(null);
   const attachmentInput = useRef<HTMLInputElement>(null);
@@ -248,11 +255,11 @@ function AuthenticatedPostComposer({
   const [savingDraft, setSavingDraft] = useState(false);
   const [baseline, setBaseline] = useState(EMPTY_SNAPSHOT);
   const hasContent =
-    draft.trim() !== "" || gif !== null || poll !== null || images.cards.length > 0 || voice !== undefined;
+    draft.trim() !== "" || gif !== null || song !== null || poll !== null || images.cards.length > 0 || voice !== undefined;
   const dirty =
     draftsEnabled &&
     hasContent &&
-    snapshotOf(draft, gif, poll, images.ids, voice?.token ?? null) !== baseline;
+    snapshotOf(draft, gif, poll, images.ids, voice?.token ?? null, song?.id ?? null) !== baseline;
   const canSaveDraft =
     draftsEnabled && hasContent && voiceChat === null && voice === undefined && !voiceBusy && !images.busy && length <= LIMIT;
   // A voice chat post is a title only: no media, poll or quote.
@@ -264,6 +271,7 @@ function AuthenticatedPostComposer({
     length > 0 &&
     length <= LIMIT &&
     gif === null &&
+    song === null &&
     poll === null &&
     voice === undefined &&
     images.ids.length === 0 &&
@@ -272,7 +280,7 @@ function AuthenticatedPostComposer({
     feed.canPost &&
     !voiceBusy &&
     !images.busy &&
-    (length > 0 || gif !== null || poll !== null || voice !== undefined || images.ids.length > 0) &&
+    (length > 0 || gif !== null || song !== null || poll !== null || voice !== undefined || images.ids.length > 0) &&
     length <= LIMIT &&
     (parsedPoll === null || parsedPoll.success);
 
@@ -332,11 +340,17 @@ function AuthenticatedPostComposer({
     else images.handOff();
     setDraft("");
     setGif(null);
+    removeSong();
     setPoll(null);
     setVoice(undefined);
     setVoiceKey((key) => key + 1);
     setDraftId(null);
     setBaseline(EMPTY_SNAPSHOT);
+  }
+
+  function removeSong() {
+    if (song) stopVoiceFor(`song:composer:${song.id}`);
+    setSong(null);
   }
 
   async function saveDraft() {
@@ -351,6 +365,7 @@ function AuthenticatedPostComposer({
             ? { url: gif.url, previewUrl: gif.previewUrl, title: gif.title, width: gif.width, height: gif.height }
             : null,
           poll,
+          songId: song?.id ?? null,
           imageIds: images.ids,
         },
         draftId ?? undefined,
@@ -398,12 +413,21 @@ function AuthenticatedPostComposer({
     setCaret(chosen.content.length);
     setDraft(chosen.content);
     setGif(loadedGif);
+    setSong(chosen.song);
     setPoll(chosen.poll);
     setVoice(undefined);
     setVoiceKey((key) => key + 1);
     setDraftId(chosen.id);
-    setBaseline(snapshotOf(chosen.content, loadedGif, chosen.poll, chosen.imageIds, null));
+    setBaseline(snapshotOf(chosen.content, loadedGif, chosen.poll, chosen.imageIds, null, chosen.song?.id ?? null));
     textarea.current?.focus();
+    if (chosen.imageIds.length) return;
+    try {
+      await deletePostDraft(chosen.id);
+      setDraftId(null);
+      setBaseline(EMPTY_SNAPSHOT);
+    } catch (cause) {
+      toast.add({ type: "error", title: "Draft wasn't removed", description: errorMessage(cause) });
+    }
   }
 
   async function removeDraft(removed: PostDraft) {
@@ -422,7 +446,7 @@ function AuthenticatedPostComposer({
     setStartingChat(true);
     try {
       const { post } = await api.publish(
-        finalDraft.trim(), crypto.randomUUID(), undefined, undefined, undefined, undefined, [], undefined,
+        finalDraft.trim(), crypto.randomUUID(), undefined, undefined, undefined, undefined, [], undefined, undefined,
         { audience: chat.audience, inviteeIds: chat.invitees.map(({ id }) => id) },
       );
       // Clear the composer before navigating: the leave guard reads the state of this
@@ -455,7 +479,7 @@ function AuthenticatedPostComposer({
     }
     const publishedDraft = draftId;
     const started = quote
-      ? feed.publishQuote(quote, finalDraft, gif, parsedPoll?.data, onConfirmed, voice, images.ids)
+      ? feed.publishQuote(quote, finalDraft, gif, parsedPoll?.data, onConfirmed, voice, images.ids, song)
       : feed.publishPost(
           finalDraft,
           gif,
@@ -463,6 +487,7 @@ function AuthenticatedPostComposer({
           voice,
           images.ids,
           publishedDraft ? () => void deletePostDraft(publishedDraft).catch(() => {}) : undefined,
+          song,
         );
     if (!started) return;
     if (publishedDraft) {
@@ -475,6 +500,7 @@ function AuthenticatedPostComposer({
     setVoice(undefined);
     setVoiceKey((key) => key + 1);
     setGif(null);
+    removeSong();
     setPoll(null);
     textarea.current?.blur();
     setDraft("");
@@ -539,12 +565,40 @@ function AuthenticatedPostComposer({
               </div>
             </div>
           )}
+          {song && (
+            <div className="w-full pt-2 pr-1">
+              <div className="relative">
+                <SongCard song={song} playbackKey="composer" watchLinks={false} className="mt-0 bg-background/60" />
+                <IconButton
+                  label="Remove song"
+                  type="button"
+                  size="icon-sm"
+                  className="absolute -top-2 -right-2 size-6 rounded-full bg-background shadow-sm ring-1 ring-border"
+                  onClick={() => {
+                    removeSong();
+                    textarea.current?.focus();
+                  }}
+                >
+                  <X />
+                </IconButton>
+              </div>
+            </div>
+          )}
           {images.cards.length > 0 && (
             <div className="flex w-full flex-wrap gap-2 pt-2">
               {images.cards.map((image, index) => (
                 <div key={image.previewUrl} className="relative size-20 overflow-hidden rounded-xl bg-background">
-                  <img src={image.previewUrl} alt={`Attached image ${index + 1}`}
-                    className="size-full object-cover" />
+                  {image.status === "ready" ? (
+                    <button type="button" aria-label={`Edit image ${index + 1}`}
+                      className="size-full cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      onClick={() => void images.edit(image)}>
+                      <img src={image.previewUrl} alt={`Attached image ${index + 1}`}
+                        className="size-full object-cover" />
+                    </button>
+                  ) : (
+                    <img src={image.previewUrl} alt={`Attached image ${index + 1}`}
+                      className="size-full object-cover" />
+                  )}
                   {image.status === "checking" ? (
                     <div className="absolute inset-0 grid place-items-center bg-black/40 text-white">
                       <Spinner className="size-5 motion-reduce:animate-none" aria-label={`Checking image ${index + 1}`} />
@@ -560,7 +614,7 @@ function AuthenticatedPostComposer({
               ))}
             </div>
           )}
-          <ImageCropDialog file={images.reviewing} onCancel={images.skipReview} onConfirm={images.confirmReview} />
+          <ImageCropDialog file={images.editing} allowOriginal={false} confirmLabel="Save" onCancel={images.cancelEdit} onConfirm={(file) => void images.confirmEdit(file)} />
           {images.error && <p role="alert" className="w-full break-words text-sm text-destructive">{images.error}</p>}
           <div
             className="relative min-h-9 min-w-0 flex-1 basis-[calc(100%-0.5rem)] transition-[height] duration-200 ease-out"
@@ -705,6 +759,15 @@ function AuthenticatedPostComposer({
                 >
                   <span className="text-[10px] font-semibold">GIF</span>
                 </DialogTrigger>
+                <IconButton
+                  label={song ? "Change song" : "Add song"}
+                  type="button"
+                  disabled={!feed.canPost}
+                  className="rounded-full text-muted-foreground"
+                  onClick={() => setSongPickerOpen(true)}
+                >
+                  <Disc3 aria-hidden="true" />
+                </IconButton>
                 {recordButton}
                 {!poll && (
                   <IconButton
@@ -728,7 +791,7 @@ function AuthenticatedPostComposer({
                     label="Start voice chat"
                     type="button"
                     className="rounded-full text-muted-foreground"
-                    disabled={!feed.canPost || gif !== null || poll !== null || voice !== undefined || voiceBusy || images.cards.length > 0}
+                    disabled={!feed.canPost || gif !== null || song !== null || poll !== null || voice !== undefined || voiceBusy || images.cards.length > 0}
                     onClick={() => setVoiceChat({ audience: "friends", invitees: [] })}
                   >
                     <AudioLines aria-hidden="true" />
@@ -814,6 +877,17 @@ function AuthenticatedPostComposer({
           onSelect={(item) => {
             setGif(item);
             setGifPickerOpen(false);
+          }}
+        />
+      )}
+    </Dialog>
+    <Dialog open={songPickerOpen} onOpenChange={setSongPickerOpen}>
+      {songPickerOpen && (
+        <SongPicker
+          onSelect={(picked) => {
+            removeSong();
+            setSong(picked);
+            setSongPickerOpen(false);
           }}
         />
       )}

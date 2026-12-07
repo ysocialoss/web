@@ -8,6 +8,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { useCanHover } from "@/hooks/use-can-hover";
 
 export function IconButton({
   label,
@@ -15,6 +16,9 @@ export function IconButton({
   variant = "ghost",
   ...props
 }: ComponentProps<typeof Button> & { label: string }) {
+  const canHover = useCanHover();
+  if (!canHover)
+    return <Button size={size} variant={variant} aria-label={label} {...props} />;
   return (
     <Tooltip>
       <TooltipTrigger
