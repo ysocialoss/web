@@ -1475,6 +1475,8 @@ export const api = {
       quotedPostId,
       voiceChat,
     }, attemptSignal(voiceToken ? 15_000 : 20_000, signal), quotedPostId ? feedContextHeader(quotedPostId) : undefined),
+  voiceChatsAvailable: () =>
+    request("/api/voice-chats", z.object({ available: z.boolean() }), "GET", undefined, attemptSignal(10_000)),
   voiceChat: (postId: string, signal?: AbortSignal) =>
     request(`/api/voice-chats/${postId}`, voiceChatStateSchema, "GET", undefined, signal),
   voiceChatToken: (postId: string, signal?: AbortSignal) =>

@@ -97,6 +97,40 @@ export function currentVoiceChat() {
   return state;
 }
 
+let available = true;
+let availabilityChecked = false;
+const availabilityListeners = new Set<() => void>();
+
+function setAvailable(next: boolean) {
+  if (available === next) return;
+  available = next;
+  for (const listener of availabilityListeners) listener();
+}
+
+function subscribeAvailability(listener: () => void) {
+  availabilityListeners.add(listener);
+  if (!availabilityChecked) {
+    availabilityChecked = true;
+    api.voiceChatsAvailable().then(
+      (result) => setAvailable(result.available),
+      () => {
+        availabilityChecked = false;
+      },
+    );
+  }
+  return () => {
+    availabilityListeners.delete(listener);
+  };
+}
+
+export function useVoiceChatsAvailable() {
+  return useSyncExternalStore(subscribeAvailability, () => available, () => true);
+}
+
+export function noteVoiceChatFailure(cause: unknown) {
+  if (cause instanceof ApiError && cause.message === "voice_chats_unavailable") setAvailable(false);
+}
+
 const isActive = (status: VoiceChatStatus) =>
   status === "connecting" || status === "live" || status === "reconnecting";
 

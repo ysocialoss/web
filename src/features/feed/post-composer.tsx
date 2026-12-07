@@ -45,7 +45,7 @@ import { QuoteText, pickQuote, type ComposerQuote } from "./composer-quote";
 import { quoteOf } from "./quote";
 import { audioUploadAccept, isAudioUpload, VoiceRecorder, type VoiceRecorderHandle } from "./voice-recorder";
 import { VoiceChatFields, voiceChatDraftReady, type VoiceChatDraft } from "./voice-chat-fields";
-import { joinVoiceChat } from "@/lib/voice-chat";
+import { joinVoiceChat, noteVoiceChatFailure, useVoiceChatsAvailable } from "@/lib/voice-chat";
 import { ImageCropDialog } from "@/components/image-crop-dialog";
 import { postImageAccept, usePostImageDrafts } from "./post-image-drafts";
 import { renderShortcodes } from "@/lib/emoji";
@@ -253,6 +253,7 @@ function AuthenticatedPostComposer({
   const savedDrafts = usePostDrafts(draftsEnabled ? feed.viewerId : null);
   const [draftId, setDraftId] = useState<string | null>(null);
   const [savingDraft, setSavingDraft] = useState(false);
+  const voiceChatsAvailable = useVoiceChatsAvailable();
   const [baseline, setBaseline] = useState(EMPTY_SNAPSHOT);
   const hasContent =
     draft.trim() !== "" || gif !== null || song !== null || poll !== null || images.cards.length > 0 || voice !== undefined;
@@ -465,6 +466,7 @@ function AuthenticatedPostComposer({
       textarea.current?.blur();
       void joinVoiceChat({ postId: post.id, title: post.content, hostId: post.author.id });
     } catch (cause) {
+      noteVoiceChatFailure(cause);
       toast.add({ type: "error", title: "Voice chat wasn't started", description: errorMessage(cause) });
     } finally {
       setStartingChat(false);
@@ -786,7 +788,7 @@ function AuthenticatedPostComposer({
                     <ChartNoAxesColumn aria-hidden="true" />
                   </IconButton>
                 )}
-                {!quote && (
+                {!quote && voiceChatsAvailable && (
                   <IconButton
                     label="Start voice chat"
                     type="button"
