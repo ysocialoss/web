@@ -306,7 +306,7 @@ test("automatically stops at the maximum and surfaces server length errors", asy
   await expect(
     page.getByRole("button", { name: "Stop recording", exact: true }),
   ).toBeVisible();
-  await page.clock.fastForward(119500);
+  await page.clock.fastForward(599500);
   await expect(
     page.getByRole("alert").filter({ hasText: "Record at least 2 seconds" }),
   ).toBeVisible();

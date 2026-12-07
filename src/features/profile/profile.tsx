@@ -114,7 +114,8 @@ export function ProfilePage({
     ? projectRelationship(loadedProfile, viewerId)
     : null;
   const ownProfile = loadedProfile?.profile.id === viewerId;
-  const canEditProfile = ownProfile && feed.canPost;
+  // Accounts awaiting approval can't post yet, but their profile is theirs to edit.
+  const canEditProfile = ownProfile && session?.authenticated === true && !session.needsOnboarding && !session.ban;
   const rawRepostIds = new Set(loadedProfile?.reposts.map((post) => post.id));
   const cosmetics = useCosmetics(loadedProfile?.profile.id, loadedProfile?.profile.cosmetics);
   const loadedPosts = loadedProfile
@@ -324,6 +325,7 @@ export function ProfilePage({
                   }}
                   tab={editTab}
                   onTabChange={setEditTab}
+                  showConnections={feed.canPost}
                   userId={profile.profile.id}
                   profile={profile.profile}
                   paint={

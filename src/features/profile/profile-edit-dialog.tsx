@@ -22,6 +22,7 @@ export function ProfileEditDialogContent({
   tab,
   onTabChange,
   onGithubChange,
+  showConnections = true,
 }: {
   children: ReactNode;
   /** Content of the Paint tab; the tab is shown only when given. */
@@ -30,6 +31,8 @@ export function ProfileEditDialogContent({
   tab?: ProfileEditTab;
   onTabChange?: (tab: ProfileEditTab) => void;
   onGithubChange?: ComponentProps<typeof GithubSettings>["onGithubChange"];
+  /** Linking accounts needs an approved account. */
+  showConnections?: boolean;
 }) {
   const { namePaintsDisabled: paintsDisabled } = useContext(NamePaintPreferencesContext);
 
@@ -46,9 +49,13 @@ export function ProfileEditDialogContent({
       <Tabs
         className="min-w-0 gap-5"
         defaultValue="profile"
-        value={paintsDisabled && tab === "paint" ? "profile" : tab}
+        value={
+          (paintsDisabled && tab === "paint") || (!showConnections && tab === "connections")
+            ? "profile"
+            : tab
+        }
         onValueChange={(value) => {
-          if (value === "profile" || value === "connections" || (value === "paint" && !paintsDisabled))
+          if (value === "profile" || (value === "connections" && showConnections) || (value === "paint" && !paintsDisabled))
             onTabChange?.(value);
         }}
       >
@@ -63,10 +70,12 @@ export function ProfileEditDialogContent({
               Paint
             </TabsTrigger>
           )}
-          <TabsTrigger value="connections" disabled={saving}>
-            <Link2 aria-hidden="true" />
-            Connections
-          </TabsTrigger>
+          {showConnections && (
+            <TabsTrigger value="connections" disabled={saving}>
+              <Link2 aria-hidden="true" />
+              Connections
+            </TabsTrigger>
+          )}
         </TabsList>
         <TabsContent value="profile" keepMounted className="inert:hidden">
           {children}
@@ -76,9 +85,11 @@ export function ProfileEditDialogContent({
             {paint}
           </TabsContent>
         )}
-        <TabsContent value="connections" className="inert:hidden">
-          <ConnectionsPanel returnTo="profile" onGithubChange={onGithubChange} />
-        </TabsContent>
+        {showConnections && (
+          <TabsContent value="connections" className="inert:hidden">
+            <ConnectionsPanel returnTo="profile" onGithubChange={onGithubChange} />
+          </TabsContent>
+        )}
       </Tabs>
     </DialogContent>
   );
@@ -99,6 +110,7 @@ export function EditProfileDialog({
   onSaved,
   onGithubChange,
   paint,
+  showConnections,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -109,6 +121,7 @@ export function EditProfileDialog({
   onSaved: (updated: Awaited<ReturnType<typeof api.updateProfile>>) => void;
   onGithubChange?: ComponentProps<typeof GithubSettings>["onGithubChange"];
   paint?: ReactNode;
+  showConnections?: boolean;
 }) {
   const [saving, setSaving] = useState(false);
   return (
@@ -124,6 +137,7 @@ export function EditProfileDialog({
         onTabChange={onTabChange}
         onGithubChange={onGithubChange}
         paint={paint}
+        showConnections={showConnections}
       >
         {open && (
           <ProfileForm

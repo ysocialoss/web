@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { timeAgo } from "@/lib/time-ago";
-import { ArrowUpRight, Globe, Heart, ListChecks, MessageCircle, Mic, Repeat2 } from "lucide-react";
+import { ArrowUpRight, Globe, Heart, ListChecks, MessageCircle, Mic, Music, Repeat2 } from "lucide-react";
 import { Link } from "react-router";
 import { DisplayName } from "@/components/display-name";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -142,7 +142,14 @@ export function PostCard({ postId, href }: { postId: string; href: string }) {
       )}
       {post.voice && (
         <span className="flex items-center gap-1.5 text-muted-foreground">
-          <Mic aria-hidden="true" className="size-4 shrink-0" /> Voice note
+          {post.voice.kind === "audio" ? (
+            <>
+              <Music aria-hidden="true" className="size-4 shrink-0" />
+              <span className="truncate">{post.voice.name || "Audio"}</span>
+            </>
+          ) : (
+            <><Mic aria-hidden="true" className="size-4 shrink-0" /> Voice note</>
+          )}
         </span>
       )}
       {post.gif && <img src={gifMediaUrl(post.gif.url)} alt={post.gif.title || "GIF"} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="max-h-52 max-w-full rounded-lg object-contain" />}

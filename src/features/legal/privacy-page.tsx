@@ -2,7 +2,7 @@ import { LegalLayout } from "./legal-layout";
 import { useOperator } from "./use-operator";
 import { collectedFeedData } from "./account-gates";
 
-export const privacyVersion = "2026-11-29";
+export const privacyVersion = "2026-12-02";
 
 const storageKeys = [
   { key: "theme, branding", de: "Gewähltes Farbschema und Logo", en: "Chosen colour scheme and logo" },
@@ -11,6 +11,7 @@ const storageKeys = [
   { key: "session-hint", de: "Handle, Anzeigename und Avatar des angemeldeten Kontos für einen schnellen Start; wird beim Abmelden gelöscht", en: "Handle, display name and avatar of the signed-in account for a fast start; removed when you log out" },
   { key: "ysocial:recent-searches", de: "Deine letzten Suchanfragen, nur auf deinem Gerät; in der Suche löschbar", en: "Your recent searches, only on your device; can be cleared in search" },
   { key: "trending-topics", de: "Zwischenspeicher öffentlicher Trendthemen", en: "Cache of public trending topics" },
+  { key: "ysocial:voice-volume, ysocial:voice-chat-people", de: "Lautstärke für Sprachnachrichten und Sprachchats sowie Lautstärke und Stummschaltung einzelner Personen in Sprachchats, nur auf deinem Gerät", en: "Volume for voice notes and voice chats, and the volume and muting of individual people in voice chats, only on your device" },
   { key: "IndexedDB ysocial-encrypted-dms", de: "Schlüssel für deine Ende-zu-Ende-verschlüsselten Direktnachrichten", en: "Keys for your end-to-end encrypted direct messages" },
   { key: "Cookie session", de: "Hält dich angemeldet (HttpOnly, 30 Tage)", en: "Keeps you signed in (HttpOnly, 30 days)" },
   { key: "Cookie oauth_browser", de: "Schützt den Anmeldevorgang vor Fälschung (10 Minuten)", en: "Protects the sign-in flow against forgery (10 minutes)" },
@@ -19,6 +20,7 @@ const storageKeys = [
 
 const retention = [
   { de: "Konto, Profil, Beiträge, Medien", en: "Account, profile, posts, media", value: { de: "Bis zur Löschung durch dich; danach sofort, aus Backups nach spätestens 30 Tagen", en: "Until you delete them; then immediately, from backups within 30 days" } },
+  { de: "Sprachchats (wer gestartet hat, wer beitreten darf, Beginn und Ende, Stummschaltungen und Entfernungen)", en: "Voice chats (host, who may join, start and end, mutes and removals)", value: { de: "Wie der Beitrag; Abstimmungen über das Entfernen bis zum Ende des Sprachchats. Audio wird nicht gespeichert", en: "Same as the post; votes to remove someone until the voice chat ends. Audio is never stored" } },
   { de: "Entwürfe (Text, GIF, Umfrage, Bilder)", en: "Drafts (text, GIF, poll, images)", value: { de: "12 Monate nach der letzten Speicherung, oder bis du sie löschst", en: "12 months after you last saved them, or until you delete them" } },
   { de: "Feed-Nutzungsdaten (Ansichten, Verweildauer)", en: "Feed usage data (views, dwell time)", value: { de: "180 Tage", en: "180 days" } },
   { de: "Feed-Interaktionsdaten (Likes, Follows usw. als Signal)", en: "Feed interaction signals (likes, follows etc.)", value: { de: "12 Monate", en: "12 months" } },
@@ -55,7 +57,8 @@ export function PrivacyPage() {
 
           <h2>3. Konto, Profil und Inhalte</h2>
           <p>Wir speichern Handle, Anzeigename, Bio, Pronomen, Avatar, Banner, Beiträge, Antworten, Umfragen, Sprachnachrichten, Bilder sowie Likes, Reposts, Lesezeichen, Follows und Blockierungen. Öffentliche Beiträge und Profile sind für alle sichtbar. Du musst keinen echten Namen verwenden; Pseudonyme sind ausdrücklich erlaubt (§ 19 TDDDG). Neue Konten werden manuell von einer Warteliste freigeschaltet. Die Warteliste dient dazu, Missbrauch zu verhindern und das Wachstum von ysocial in der Beta-Phase gesund zu halten. Wenn du jemanden einlädst oder über einen Einladungslink beitrittst, speichern wir, welches Konto die Einladung erstellt und welches sie eingelöst hat, bis zur Löschung des Kontos, damit das Einladungslimit nicht umgangen werden kann. Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO.</p>
-          <p>Beim Hochladen von Bildern entfernen wir alle Metadaten wie EXIF und GPS-Standort, indem jedes Bild neu kodiert wird. Sprachnachrichten werden ebenfalls ohne Metadaten neu kodiert.</p>
+          <p>Beim Hochladen von Bildern entfernen wir alle Metadaten wie EXIF und GPS-Standort, indem jedes Bild neu kodiert wird. Sprachnachrichten und hochgeladene Audiodateien (MP3, WAV, FLAC, M4A) werden ebenfalls neu kodiert, ohne Metadaten wie Titel-Angaben oder Coverbilder. Bei Audiodateien speichern wir den Dateinamen ohne Endung als Titel und zeigen ihn beim Beitrag an; benenne die Datei vorher um, wenn er nichts über dich verraten soll.</p>
+          <p>Bei Live-Sprachchats wird deine Stimme in Echtzeit über einen Medienserver an die anderen Teilnehmenden übertragen, den wir bei der 24fire GmbH in einem Rechenzentrum in der EU betreiben (siehe Abschnitt 13). Der Medienserver verarbeitet dazu deine IP-Adresse und Verbindungsdaten; die anderen Teilnehmenden erhalten deine IP-Adresse nicht. Wir zeichnen Sprachchats nicht auf und speichern keine Audioinhalte. Zum Sprachchat speichern wir, wer ihn gestartet hat, wer beitreten darf (bei Einladungen die eingeladenen Konten), Beginn und Ende, die Zahl der Teilnehmenden und wen der Gastgeber stummgeschaltet oder entfernt hat. Wer gerade in einem Sprachchat ist, sehen alle, die den Beitrag sehen können, bei öffentlichen Sprachchats also auch Personen ohne Konto. Teilnehmende sehen außerdem, wer gerade spricht, stummgeschaltet ist oder nichts hört, und wer für das Entfernen einer Person gestimmt hat. Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO.</p>
 
           <h2>4. Direktnachrichten</h2>
           <p>Direktnachrichten und ihre Anhänge sind Ende-zu-Ende-verschlüsselt. Der Server speichert nur verschlüsselte Inhalte und Metadaten (Teilnehmende, Zeitpunkte, Geräteschlüssel). Inhalte sehen wir nur, wenn du eine Nachricht meldest; dann wird der gemeldete Ausschnitt entschlüsselt mitgesendet. Optional kannst du einen Wiederherstellungsschlüssel erstellen: Das ist ein zusätzliches Gerät, dessen privater Schlüssel nur in einer Datei liegt, die du selbst herunterlädst und aufbewahrst. Wir erhalten diesen privaten Schlüssel nie und können ihn nicht wiederherstellen. Auf dem Server liegt nur der öffentliche Schlüssel mit der Kennzeichnung als Wiederherstellungsschlüssel.</p>
@@ -100,7 +103,8 @@ export function PrivacyPage() {
           <h2>13. Empfänger und Auftragsverarbeiter</h2>
           <ul>
             <li>Hosting und Login (CNS): eigene Infrastruktur des Betreibers.</li>
-            <li>Auslieferung und Schutz der Website (Content-Delivery-Netzwerk, Cloudflare Tunnel) sowie Speicherung von Avataren, Bannern, Sprachnachrichten, Beitragsbildern und verschlüsselten Anhängen von Direktnachrichten (Cloudflare R2, Speicherort EU): Cloudflare, Inc. als Auftragsverarbeiter; Standardvertragsklauseln und EU-US Data Privacy Framework.</li>
+            <li>Medienserver für Sprachchats (Weiterleitung von Audio, IP-Adressen und Verbindungsdaten, keine Speicherung von Audio): 24fire GmbH, Deutschland, als Auftragsverarbeiter; Server in der EU.</li>
+            <li>Auslieferung und Schutz der Website (Content-Delivery-Netzwerk, Cloudflare Tunnel) sowie Speicherung von Avataren, Bannern, Sprachnachrichten, Audiodateien, Beitragsbildern und verschlüsselten Anhängen von Direktnachrichten (Cloudflare R2, Speicherort EU): Cloudflare, Inc. als Auftragsverarbeiter; Standardvertragsklauseln und EU-US Data Privacy Framework.</li>
             {hashMatching && <li>Abgleich mit bekannten Missbrauchsdarstellungen: Microsoft PhotoDNA.</li>}
             <li>GIF-Suche: KLIPY (nur Suchbegriff und pseudonyme Kennung).</li>
             <li>Song-Suche, Cover und Vorschauen: Deezer (nur Suchbegriff beziehungsweise Song-Kennung, keine Nutzerdaten); Links zu Streamingdiensten: Songlink (nur öffentliche Song-Adresse).</li>
@@ -142,7 +146,8 @@ export function PrivacyPage() {
 
           <h2>3. Account, profile and content</h2>
           <p>We store your handle, display name, bio, pronouns, avatar, banner, posts, replies, polls, voice notes and images, as well as likes, reposts, bookmarks, follows and blocks. Public posts and profiles are visible to everyone. You never need to use your real name; pseudonyms are explicitly allowed (§ 19 TDDDG). New accounts are approved manually from a waitlist. The waitlist exists to prevent abuse and to support healthy growth of ysocial during its beta phase. If you invite someone or join through an invite link, we store which account created the invite and which account redeemed it, until the account is deleted; invites are kept until the account is deleted, so that the invite limit cannot be reset. Legal basis: Art. 6(1)(b) GDPR.</p>
-          <p>When you upload images, we remove all metadata such as EXIF and GPS location by re-encoding every image. Voice notes are re-encoded without metadata too.</p>
+          <p>When you upload images, we remove all metadata such as EXIF and GPS location by re-encoding every image. Voice notes and uploaded audio files (MP3, WAV, FLAC, M4A) are re-encoded too, without metadata such as title tags or cover art. For audio files we store the file name without its extension as the title and show it with the post; rename the file first if it should not reveal anything about you.</p>
+          <p>In live voice chats, your voice is relayed in real time to the other participants through a media server that we run at 24fire GmbH in a data centre in the EU (see section 13). The media server processes your IP address and connection data for this; the other participants do not receive your IP address. We do not record voice chats and do not store any audio. For each voice chat we store who started it, who may join (for invitations, the invited accounts), when it started and ended, how many people are in it, and whom the host muted or removed. Everyone who can see the post can see who is currently in a voice chat, which for public voice chats includes people without an account. Participants also see who is speaking, muted or deafened, and who voted to remove someone. Legal basis: Art. 6(1)(b) GDPR.</p>
 
           <h2>4. Direct messages</h2>
           <p>Direct messages and their attachments are end-to-end encrypted. The server only stores encrypted content and metadata (participants, timestamps, device keys). We only see content if you report a message, in which case the reported excerpt is decrypted and sent along. You can create a recovery key: an extra device whose private key lives only in a file you download and keep yourself. We never receive that private key and cannot restore it for you. The server only holds its public key, marked as a recovery key.</p>
@@ -187,7 +192,8 @@ export function PrivacyPage() {
           <h2>13. Recipients and processors</h2>
           <ul>
             <li>Hosting and login (CNS): the operator's own infrastructure.</li>
-            <li>Delivery and protection of the website (content delivery network, Cloudflare Tunnel) and storage of avatars, banners, voice notes, post images and encrypted direct message attachments (Cloudflare R2, EU data location): Cloudflare, Inc. as processor; standard contractual clauses and EU-US Data Privacy Framework.</li>
+            <li>Media server for voice chats (relaying audio, IP addresses and connection data, no audio is stored): 24fire GmbH, Germany, as processor; servers in the EU.</li>
+            <li>Delivery and protection of the website (content delivery network, Cloudflare Tunnel) and storage of avatars, banners, voice notes, audio files, post images and encrypted direct message attachments (Cloudflare R2, EU data location): Cloudflare, Inc. as processor; standard contractual clauses and EU-US Data Privacy Framework.</li>
             {hashMatching && <li>Matching against known child sexual abuse material: Microsoft PhotoDNA.</li>}
             <li>GIF search: KLIPY (search term and pseudonymous identifier only).</li>
             <li>Song search, covers and previews: Deezer (search term or song ID only, no user data); links to streaming services: Songlink (public song address only).</li>

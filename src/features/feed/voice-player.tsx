@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Slider } from "@base-ui/react/slider";
 import { AudioVisualizer, LiveAudioVisualizer } from "react-audio-visualize";
-import { LoaderCircle, Pause, Play, Square } from "lucide-react";
+import { LoaderCircle, Music, Pause, Play, Square } from "lucide-react";
 import { retryRequest } from "@/lib/api";
 import { trackFeedEvent } from "./tracking/tracker";
 import { IconButton } from "@/components/ui/icon-button";
@@ -24,7 +24,7 @@ function formatTime(seconds: number) {
 
 type Take =
   | { kind: "recording"; seconds: number; recording: MediaRecorder }
-  | { kind: "uploading"; seconds: number; recording: MediaRecorder; blob: Blob }
+  | { kind: "uploading"; seconds: number; recording?: MediaRecorder; blob: Blob }
   | {
       kind: "ready";
       url: string | null;
@@ -309,6 +309,8 @@ export function VoiceTake({
             <span>
               {formatTime(position)} / {formatTime(duration)}
             </span>
+          ) : state.kind === "uploading" && !state.recording ? (
+            <span>Processing…</span>
           ) : (
             <span role="timer">{formatTime(state.seconds)}</span>
           )}
@@ -328,10 +330,12 @@ async function readVoiceClip(response: Response) {
   const clip = await response.blob();
   if (clip.size && clip.type.startsWith("audio/")) return clip;
 
-  // The voice API serves AAC in an MP4 container. Some proxies serve those
-  // same bytes as generic binary; verify the file signature before relabeling.
+  // The voice API serves recordings as AAC in MP4 and uploaded audio as Opus in
+  // Ogg. Some proxies serve those same bytes as generic binary; verify the file
+  // signature before relabeling.
   const boxType = await clip.slice(4, 8).text();
   if (boxType === "ftyp") return clip.slice(0, clip.size, "audio/mp4");
+  if ((await clip.slice(0, 4).text()) === "OggS") return clip.slice(0, clip.size, "audio/ogg");
   throw new ApiError(502, "unexpected_response");
 }
 
@@ -342,6 +346,8 @@ export function PublishedVoicePlayer({
   pending,
   postId,
   authorName,
+  name,
+  uploaded = false,
 }: {
   url: string;
   durationMs: number;
@@ -349,6 +355,9 @@ export function PublishedVoicePlayer({
   pending: boolean;
   postId: string;
   authorName: string;
+  /** The uploaded file's name, for audio uploads. */
+  name?: string;
+  uploaded?: boolean;
 }) {
   const surface = useRef<HTMLDivElement>(null);
   const requestSource = useRef<(() => Promise<Blob | null>) | null>(null);
@@ -359,12 +368,12 @@ export function PublishedVoicePlayer({
   const track = useMemo<VoiceTrack>(
     () => ({
       id: url,
-      label: `Voice message from ${authorName}`,
+      label: uploaded ? `${name || "Audio"} from ${authorName}` : `Voice message from ${authorName}`,
       href: `/posts/${postId}`,
       onListened: (milliseconds) =>
         trackFeedEvent("voice_play", postId, { value: milliseconds }),
     }),
-    [url, postId, authorName],
+    [url, postId, authorName, name, uploaded],
   );
 
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
@@ -447,6 +456,12 @@ export function PublishedVoicePlayer({
       className="mt-2 min-w-0 rounded-xl bg-muted px-2 py-1"
       onClick={(event) => event.stopPropagation()}
     >
+      {uploaded && (
+        <p className="flex min-w-0 items-center gap-1.5 px-1 pt-1 text-xs text-muted-foreground">
+          <Music className="size-3.5 shrink-0" aria-hidden="true" />
+          <span className="truncate">{name || "Audio"}</span>
+        </p>
+      )}
       <VoiceTake
         key={url}
         track={track}
@@ -455,7 +470,7 @@ export function PublishedVoicePlayer({
         onRequestSource={() =>
           requestSource.current?.() ?? Promise.resolve(null)
         }
-        publishedLabel={`Voice message, ${Math.ceil(durationMs / 1000)} seconds`}
+        publishedLabel={`${uploaded ? name || "Audio" : "Voice message"}, ${Math.ceil(durationMs / 1000)} seconds`}
         state={{
           kind: "ready",
           url: waveform?.url === url ? url : null,

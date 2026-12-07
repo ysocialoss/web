@@ -84,7 +84,6 @@ export function ProfileCard({
     !!auth &&
     session?.authenticated &&
     !session.needsOnboarding &&
-    !session.pendingApproval &&
     !session.ban;
   return (
     <section aria-labelledby="profile-heading">
@@ -206,6 +205,7 @@ export function ProfileCard({
               </DialogTrigger>
               <ProfileEditDialogContent
                 saving={saving}
+                showConnections={!session.pendingApproval}
                 paint={
                   <PaintPicker
                     user={user}

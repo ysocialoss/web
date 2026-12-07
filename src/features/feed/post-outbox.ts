@@ -72,6 +72,7 @@ export function publishOptimistically({
     gif: gif ? { url: gif.url, title: gif.title } : null,
     song: song ?? null,
     voice: voice ?? null,
+    voiceChat: null,
     imageIds,
     images: imageIds.map(
       (id) => imageMetaFor(id) ?? { id, width: null, height: null, blurhash: null },

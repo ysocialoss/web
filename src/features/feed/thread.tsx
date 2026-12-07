@@ -298,6 +298,8 @@ export function Thread({
               connectFromPrev={ancestorItems.length > 0}
             />
           </div>
+          {!post.voiceChat && (
+          <>
           <h2 className="mb-1 text-base font-semibold">
             Replies
             {totalReplies > 0 && (
@@ -352,6 +354,8 @@ export function Thread({
               dropUp
             />
           </div>}
+          </>
+          )}
         </>
       ) : (
         <>

@@ -12,6 +12,7 @@ import {
 import { toast } from "@/components/ui/toast-manager";
 import { cn } from "@/lib/utils";
 import { scrollerOf } from "@/features/feed/feed-floaters";
+import { useVoiceChatLarge } from "@/lib/voice-chat-ui";
 import {
   ADVENT_DOORS,
   adventDay,
@@ -135,7 +136,8 @@ export function AdventGift() {
   const { giftSeason } = useCelebrations();
   const { giftHidden, opened, year } = useAdventState();
   const today = adventDay(now);
-  const visible = !giftHidden && giftSeason;
+  const voiceChatLarge = useVoiceChatLarge();
+  const visible = !giftHidden && giftSeason && !voiceChatLarge;
   const waiting =
     year === today.year &&
     today.month === 11 &&
