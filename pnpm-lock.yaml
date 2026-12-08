@@ -33,8 +33,8 @@ importers:
         specifier: ^4
         version: 4.3.5(vite@8.3.6(@types/node@24.19.2)(jiti@2.7.0))
       '@ysocialoss/shared':
-        specifier: 0.0.3
-        version: 0.0.3
+        specifier: 1.1.0
+        version: 1.1.0
       '@zriz/core':
         specifier: ^0.2.0
         version: 0.2.0
@@ -1085,8 +1085,8 @@ packages:
       oxc-transform-react:
         optional: true
 
-  '@ysocialoss/shared@0.0.3':
-    resolution: {integrity: sha512-S+N+0zJ0w93/BHjb2dbR4GUlB/S9JymEldYtVZr7OM/LcbR5r1KBcCLvBlK5r42jH5Dv78kK7z/F+5rpA1eoZQ==, tarball: https://npm.pkg.github.com/download/@ysocialoss/shared/0.0.3/7735fb4494ab54bbc5c90080285df258dc3f0d7c}
+  '@ysocialoss/shared@1.1.0':
+    resolution: {integrity: sha512-DkL3WwRW+Gh83KKHO7VDpQFEzw/C3oGD7aw3LELScY3EjQVSU6h9w2Vn2KaOLuMqJMxMLLamqQqzPrFE/Cv8aQ==, tarball: https://npm.pkg.github.com/download/@ysocialoss/shared/1.1.0/788b6275da81ec7a18ffe1c51ebd22f74d334646}
 
   '@zriz/core@0.2.0':
     resolution: {integrity: sha512-02OCX2eEXjeFAqTDa5tyGWRNYACVZJG5w4x43+jxGP43zojoIKI2WVP2/AtPPvRwXyhbdyN0S46DPdKBYY7PHg==}
@@ -3859,7 +3859,7 @@ snapshots:
       '@rolldown/pluginutils': 1.0.1
       vite: 8.3.6(@types/node@24.19.2)(jiti@2.7.0)
 
-  '@ysocialoss/shared@0.0.3':
+  '@ysocialoss/shared@1.1.0':
     dependencies:
       '@js-joda/core': 3.2.0
       format-util: 1.0.5
