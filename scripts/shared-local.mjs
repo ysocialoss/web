@@ -69,7 +69,7 @@ if (flag === "--watch") {
     { cwd: dir },
   );
 } else if (flag === "--release") {
-  run("pnpm", ["add", `${PACKAGE}@^0.0.3`]);
+  run("pnpm", ["add", `${PACKAGE}@1.0.1`]);
 } else {
   const dist = path.join(
     dir,
