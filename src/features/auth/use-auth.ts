@@ -95,7 +95,6 @@ export function useAuth() {
     if (!pendingUserId) return;
     const controller = new AbortController();
     const check = () => void reload(controller.signal, { id: pendingUserId, pendingApproval: true, bannedAt });
-    // Reconnects on its own; ends only when signed out or not onboarded, which the check picks up.
     const stop = AuthApi.watchApproval((event) => {
       if (event !== "disconnected") check();
     }, check);
