@@ -60,6 +60,8 @@ export type RowActions = {
   vote: (message: DisplayMessage, option: number | null) => Promise<unknown>;
   /** Opens who has read one of your messages. */
   info: (message: DisplayMessage) => void;
+  /** Opens [userId]'s security code. */
+  showCode: (userId: string) => void;
 };
 
 /** Readers whose latest read message is this row. */

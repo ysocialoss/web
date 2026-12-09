@@ -4,7 +4,7 @@ import {
   DeviceTrustError, decryptMessage, encryptMessage, fingerprint, formatCode, matchDevice,
   verifyDirectory, type DeviceKeys, type EncryptedMessage, type LocalDevice, type ReceivedMessage,
 } from "./dm-crypto";
-import { historicalSenderKeys, pinConversation, rememberRemovals, rootStatus, trustedRoot } from "./dm-storage";
+import { acceptRoot, historicalSenderKeys, pinConversation, rememberRemovals, rootStatus, trustedRoot } from "./dm-storage";
 import { decodePayload, type MessagePayload } from "./message-payload";
 import { ApiError } from "@ysocialoss/shared";
 
@@ -34,15 +34,17 @@ export async function readContext(id: string, device: LocalDevice, signal?: Abor
     throw new DeviceTrustError("The conversation participants could not be verified.");
   const people = await Promise.all(others.map(async (member) => {
     const directory = await verifyDirectory(member.id, devices);
-    const trusted = directory ? await trustedRoot(self.id, directory.root, true) : false;
+    // A new security code is accepted on its own; the chat shows a note that it changed.
+    const trusted = directory ? await acceptRoot(self.id, directory.root) : false;
     if (directory && trusted) await rememberRemovals(self.id, directory);
     const identity = directory && !trusted ? await rootStatus(self.id, directory.root) : undefined;
-    return { member, directory, trusted, identity };
+    const code = directory ? formatCode(await fingerprint(directory.root)) : "";
+    return { member, directory, trusted, identity, code };
   }));
   // Former members only ever send old messages, so their keys are used to read, never to encrypt.
   const departed = await Promise.all(former.map(async (person) => {
     const directory = await verifyDirectory(person.id, devices);
-    return { directory, trusted: directory ? await trustedRoot(self.id, directory.root, true) : false };
+    return { directory, trusted: directory ? await acceptRoot(self.id, directory.root) : false };
   }));
   const senderKeys = new Map<string, DeviceKeys>(own.verified);
   for (const { directory, trusted } of [...people, ...departed]) {
@@ -50,7 +52,7 @@ export async function readContext(id: string, device: LocalDevice, signal?: Abor
     for (const [key, sender] of await historicalSenderKeys(self.id, directory, devices)) senderKeys.set(key, sender);
     if (trusted) for (const [key, sender] of directory.verified) senderKeys.set(key, sender);
   }
-  // The person whose security code needs checking, else the first other member, drives the code panel.
+  // The person whose security code can't be trusted, else the first other member, drives the code panel.
   const focus = people.find(({ identity }) => identity) ?? people[0];
   const theirs = focus?.directory;
   const receiving = people.filter(({ member }) => member.receives);
@@ -103,8 +105,8 @@ export async function transmitMessage({ id, device, signal, peerId, messageId, p
     if (next.peerIdentity) {
       onStale?.();
       throw new DeviceTrustError(next.kind === "group"
-        ? `Verify @${next.peer.handle}’s new security code before sending.`
-        : "Verify the contact’s new security code before sending.");
+        ? `@${next.peer.handle}’s security code could not be verified.`
+        : "The contact’s security code could not be verified.");
     }
     if (next.kind === "direct" && next.unreachable.length) throw new Error("The other person needs a verified device to receive messages.");
     const body = await encryptMessage(id, messageId, device, [...next.own.active, ...next.recipients], payload);

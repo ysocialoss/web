@@ -140,6 +140,25 @@ export async function trustedRoot(ownerId: string, root: DeviceKeys, allowFirstU
   return true;
 }
 
+/**
+ * Whether [root] can be trusted, pinning it if it's new: on first use, or when the contact's code
+ * changed (the old one is kept so their old messages still open). Like WhatsApp, the user isn't
+ * asked; the chat shows that the code changed. A code replaced before is refused: it can only come
+ * back by replaying old keys.
+ */
+export async function acceptRoot(ownerId: string, root: DeviceKeys) {
+  if (await trustedRoot(ownerId, root, true)) return true;
+  const { known, code } = await rootStatus(ownerId, root);
+  if (known?.previous.includes(code)) return false;
+  try {
+    await confirmRoot(ownerId, root, known?.current);
+    return true;
+  } catch (error) {
+    if (!(error instanceof DeviceTrustError)) throw error;
+    return (await rootStatus(ownerId, root)).trusted;
+  }
+}
+
 export async function confirmRoot(ownerId: string, root: DeviceKeys, expected: string | undefined) {
   const [db, code] = await Promise.all([database(), fingerprint(root)]);
   await new Promise<void>((resolve, reject) => {
