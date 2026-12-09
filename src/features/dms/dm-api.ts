@@ -46,7 +46,7 @@ const context = z.extend(invite, {
 });
 /** Server-written group events; they share the message sequence but carry no ciphertext. */
 const systemEvent = z.object({
-  type: z.enum(["created", "added", "removed", "left", "renamed", "promoted", "demoted"]),
+  type: z.enum(["created", "added", "removed", "left", "renamed", "promoted", "demoted", "identity_changed"]),
   actorId: z.uuid(),
   targetIds: z.optional(z.array(z.uuid())),
   name: z.optional(z.nullable(z.string())),

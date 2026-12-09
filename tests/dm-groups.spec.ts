@@ -362,3 +362,40 @@ test("read receipts can be turned off in settings", async ({ page }) => {
   await expect.poll(() => saved).toEqual({ enabled: false });
   await expect(toggle).not.toBeChecked();
 });
+
+test("a changed security code shows a note in the chat and doesn't block sending", async ({ page, browser }) => {
+  const other = await browser.newPage();
+  const oldBob = await setupBrowser(other, bob);
+  await other.close();
+  const { state, devices } = await groupChat(page, browser);
+  // This browser saw Bob's earlier code before he reset his chat identity.
+  await page.evaluate(async ({ modulePath, ownerId, root }) => {
+    const { trustedRoot }: typeof import("../src/features/dms/dm-storage") = await import(modulePath);
+    await trustedRoot(ownerId, root, true);
+  }, { modulePath: "/src/features/dms/dm-storage.ts", ownerId: owner.id, root: oldBob });
+  await page.route(`**/api/dms/conversations/${groupId}/messages?*`, (route) => route.fulfill({ json: { more: false, messages: [{
+    id: "88888888-8888-4888-8888-888888888888", kind: "system", senderId: bob.id, senderDeviceId: devices[1]!.id, version: 0, iv: "", ciphertext: "",
+    signature: "", envelope: null, sequence: "1", createdAt, editedAt: null, reactions: [], votes: [], readBy: [],
+    system: { type: "identity_changed", actorId: bob.id },
+  }, {
+    id: "99999999-9999-4999-8999-999999999999", kind: "system", senderId: carol.id, senderDeviceId: devices[2]!.id, version: 0, iv: "", ciphertext: "",
+    signature: "", envelope: null, sequence: "2", createdAt, editedAt: null, reactions: [], votes: [], readBy: [],
+    system: { type: "identity_changed", actorId: carol.id },
+  }] } }));
+  await page.goto(`/messages/${groupId}`);
+
+  const note = page.getByRole("button", { name: "Bob’s security code changed. Tap to view." });
+  await expect(note).toBeVisible();
+  await expect(page.getByText("could not be verified")).toHaveCount(0);
+  await note.click();
+  await expect(page.getByText("Compare this security code with @bob outside this app.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Confirm/ })).toHaveCount(0);
+  // Each note opens the code of the person it's about.
+  await page.getByRole("button", { name: "Carol’s security code changed. Tap to view." }).click();
+  await expect(page.getByText("Compare this security code with @carol outside this app.")).toBeVisible();
+
+  const composer = page.getByRole("textbox", { name: "Message" });
+  await composer.fill("Still here");
+  await composer.press("Enter");
+  await expect.poll(() => state.sent && Object.keys(state.sent.envelopes).sort()).toEqual(devices.map(({ id }) => id).sort());
+});

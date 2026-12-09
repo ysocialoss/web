@@ -41,7 +41,7 @@ export function SecurityCodes({ context, trigger, open, onOpenChange }: {
                 {codes?.get(member.id)
                   ? <code className="block font-mono text-xs wrap-anywhere text-muted-foreground">{codes.get(member.id)}</code>
                   : <p className="text-xs text-muted-foreground">{codes ? "No verified device yet." : "Loading…"}</p>}
-                {identity && <p className="text-xs text-destructive">This code changed. Open the chat to confirm it.</p>}
+                {identity && <p className="text-xs text-destructive">This code could not be verified.</p>}
               </div>
             </li>
           ))}

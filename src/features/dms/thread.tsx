@@ -13,11 +13,10 @@ import { ApiError } from "@ysocialoss/shared";
 import { peekEmojiIndex, renderShortcodes } from "@/lib/emoji";
 import { dmApi, dmError, requestLimit, type DmUser, type InviteResponse, type WireMessage } from "./dm-api";
 import { decryptPage, memberById, readContext, transmitMessage, type Context, type DisplayMessage } from "./dm-context";
-import { DeviceTrustError, matchDevice, messageByteLimit, type LocalDevice } from "./dm-crypto";
+import { DeviceTrustError, messageByteLimit, type LocalDevice } from "./dm-crypto";
 import { sendTyping, subscribeDm, useDmUpdates, type DmLiveEvent } from "./dm-live";
 import { useVisibleMessageReads } from "./dm-read";
 import { useDmUnread } from "./dm-unread";
-import { confirmRoot } from "./dm-storage";
 import { encryptFile } from "./dm-files";
 import { encodePayload, type MessagePayload } from "./message-payload";
 import { AttachMenu, VoiceRecorderBar, type Recorded } from "./composer-extras";
@@ -75,7 +74,8 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
   const [newMessages, setNewMessages] = useState(0);
   const [responding, setResponding] = useState(false);
   const [showCode, setShowCode] = useState(false);
-  const [confirming, setConfirming] = useState(false);
+  /** Whose code the panel shows; unset shows the chat's main person. */
+  const [codeFor, setCodeFor] = useState<string>();
   const [replyTo, setReplyTo] = useState<DisplayMessage | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -296,25 +296,6 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
     }
   }, [id, device, refreshNotifications, refreshUnread]);
 
-  async function confirmPeer() {
-    const signal = operations.current?.signal;
-    if (!context?.theirs || !context.peerIdentity || !signal || confirming) return;
-    setConfirming(true);
-    setActionError("");
-    try {
-      const current = await readContext(id, device, signal);
-      if (!current.theirs || !matchDevice(current.theirs.root, context.theirs.root))
-        throw new DeviceTrustError("The contact’s security code changed again. Check it before continuing.");
-      signal.throwIfAborted();
-      await confirmRoot(device.userId, current.theirs.root, context.peerIdentity.known?.current);
-      refreshNow();
-    } catch (error) {
-      if (!signal.aborted) setActionError(dmError(error));
-    } finally {
-      if (!signal.aborted) setConfirming(false);
-    }
-  }
-
   async function respond(response: InviteResponse) {
     const signal = operations.current?.signal;
     if (!signal || responding || locked) return;
@@ -410,6 +391,7 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
   const requestCount = Math.max(context?.requestSent ?? 0, sentInRequest + outbox.filter(({ delivery }) => delivery !== "failed").length);
   const requestOpen = asked && requestCount < requestLimit;
   const peer = context?.peer;
+  const codePerson = context?.people.find(({ member }) => member.id === (codeFor ?? peer?.id));
   const group = context?.kind === "group";
   const people = useMemo(() => context ? memberById(context) : new Map<string, DmUser>(), [context]);
   const title = context ? group ? groupTitle(context.name, context.members, context.self.id) : nameOf(context.peer) : "";
@@ -559,6 +541,10 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
       }
     },
     info: setInfoFor,
+    showCode: (userId) => {
+      setCodeFor(userId);
+      setShowCode(true);
+    },
     jump(messageId) {
       historyWindow.current?.scrollToMessage(messageId);
       setFlashId(messageId);
@@ -636,7 +622,7 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
         <IconButton label="Search this conversation" aria-expanded={searching} onClick={() => setSearching((open) => !open)}>
           <Search aria-hidden="true" />
         </IconButton>
-        <IconButton label="Chat security code" aria-expanded={showCode} onClick={() => setShowCode((open) => !open)}>
+        <IconButton label="Chat security code" aria-expanded={showCode} onClick={() => { setCodeFor(undefined); setShowCode((open) => !open); }}>
           <LockKeyhole aria-hidden="true" />
         </IconButton>
         <ActionMenu
@@ -651,7 +637,7 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
                   onChange={() => { onChange(); refreshNow(); }} />
               ),
             }] : []),
-            { label: "Security code", icon: ShieldCheck, kind: "action", onClick: () => setShowCode(true) },
+            { label: "Security code", icon: ShieldCheck, kind: "action", onClick: () => { setCodeFor(undefined); setShowCode(true); } },
             group
               ? { label: "Leave group", icon: LogOut, kind: "action", onClick: onClose, renderInDrawer: renderCloseConfirmation, destructive: true }
               : { label: "Close conversation", icon: EyeOff, kind: "action", onClick: onClose, renderInDrawer: renderCloseConfirmation, destructive: true },
@@ -672,19 +658,16 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
       </Collapse>
       {context?.peerIdentity && (
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-2 text-sm" role="status">
-          <p>{group ? `Verify @${peer?.handle}’s new security code before sending messages.` : "Verify this contact’s new security code before sending messages."}</p>
-          {!showCode && <Button size="sm" variant="outline" onClick={() => setShowCode(true)}>View code</Button>}
+          <p>{group ? `@${peer?.handle}’s security code could not be verified, so messages can’t be sent.` : "This contact’s security code could not be verified, so messages can’t be sent."}</p>
+          {!showCode && <Button size="sm" variant="outline" onClick={() => { setCodeFor(undefined); setShowCode(true); }}>View code</Button>}
         </div>
       )}
       <Collapse open={showCode}>
         <div className="space-y-1 border-b border-border bg-muted/25 px-4 py-3 text-sm">
-          {context?.peerCode ? (
+          {codePerson?.code ? (
             <>
-              <p className="text-muted-foreground">Compare this security code with @{peer?.handle} outside this app.</p>
-              <code className="block font-mono text-xs wrap-anywhere">{context.peerCode}</code>
-              {context.peerIdentity && !context.peerIdentity.known?.previous.includes(context.peerIdentity.code) && (
-                <Button size="sm" disabled={confirming} onClick={() => void confirmPeer()}>Confirm code matches</Button>
-              )}
+              <p className="text-muted-foreground">Compare this security code with @{codePerson.member.handle} outside this app.</p>
+              <code className="block font-mono text-xs wrap-anywhere">{codePerson.code}</code>
             </>
           ) : <p className="text-muted-foreground">Security code unavailable.</p>}
         </div>
@@ -1024,7 +1007,7 @@ const MessageRows = memo(function MessageRows({
             count={rows.length} readable={sender.id !== self.id && (message.text !== null || !!system)} fading={fadingOlder?.has(message.id)}
             observe={observeRow} onFocus={setFocusedId}>
             {newDay && <div className="my-3 flex items-center gap-3 text-xs text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">{day}</div>}
-            {system ? <SystemMessage event={system} people={people} selfId={self.id} /> : <MessageRow
+            {system ? <SystemMessage event={system} people={people} selfId={self.id} group={group} onShowCode={() => actions.showCode(system.actorId)} /> : <MessageRow
               message={message}
               sender={sender}
               peer={peer}

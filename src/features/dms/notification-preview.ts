@@ -1,7 +1,7 @@
 import { z } from "zod/mini";
 import { decryptMessage, deviceAccess, matchDevice, verifyDirectory } from "./dm-crypto.ts";
 import { decodePayload, notificationLabel } from "./message-payload.ts";
-import { pinConversation, readLocalDevice, rememberRemovals, trustedRoot } from "./dm-storage.ts";
+import { acceptRoot, pinConversation, readLocalDevice, rememberRemovals, trustedRoot } from "./dm-storage.ts";
 
 const device = z.object({
   id: z.uuid(), userId: z.uuid(), encryptionKey: z.string(), signingKey: z.string(), proof: z.string(),
@@ -40,7 +40,7 @@ export async function chatNotificationPreview(userId: string, notificationId: st
     const text = notificationLabel(decodePayload(await decryptMessage(conversationId, local, sender, message))).replace(/\s+/gu, " ").trim();
     signal.throwIfAborted();
     // Group chats have many senders, so only direct chats pin theirs.
-    if ((!group && !await pinConversation(userId, conversationId, message.senderId)) || !await trustedRoot(userId, peer.root, true)) return;
+    if ((!group && !await pinConversation(userId, conversationId, message.senderId)) || !await acceptRoot(userId, peer.root)) return;
     await rememberRemovals(userId, peer);
     signal.throwIfAborted();
     const characters = Array.from(segmenter.segment(text), ({ segment }) => segment);
