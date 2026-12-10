@@ -1,13 +1,13 @@
 import { useMemo, useState, type ReactElement } from "react";
-import { Ban, Mail, Plus, ShieldCheck, X } from "lucide-react";
+import { Ban, CheckCheck, Mail, Plus, ShieldCheck, X } from "lucide-react";
 import { NavLink } from "react-router";
 import { DisplayName } from "@/components/display-name";
 import { IconButton, IconLink } from "@/components/ui/icon-button";
 import { JellyRadio } from "@/components/ui/jelly-radio";
 import { cn } from "@/lib/utils";
-import { requestLimit, type Conversation } from "./dm-api";
+import { dmApi, dmError, requestLimit, type Conversation } from "./dm-api";
 import type { LocalDevice } from "./dm-crypto";
-import { countLabel } from "./dm-unread";
+import { countLabel, useDmUnread } from "./dm-unread";
 import { nameOf, PersonAvatar } from "./message-row";
 import { ConversationListSkeleton } from "./messages-loading";
 import { GroupAvatar, groupTitle } from "./group-avatar";
@@ -70,8 +70,28 @@ export function ConversationList({
     return {
       requests: list.filter((conversation) => incoming(conversation, userId)).length,
       unread: list.filter((conversation) => unreadChat(conversation, userId)).length,
+      requestUnread: list.reduce((sum, conversation) => incoming(conversation, userId) ? sum + conversation.unread : sum, 0),
     };
   }, [conversations, userId]);
+  // The badge can also count messages that are no longer in any listed chat, such as ones sent before a
+  // chat reset or in a hidden chat, so offer "mark all read" whenever it counts more than requests do.
+  const { unread: badgeUnread, refresh: refreshUnread } = useDmUnread();
+  const canReadAll = counts.unread > 0 || badgeUnread > counts.requestUnread;
+  const [readingAll, setReadingAll] = useState(false);
+  const [readAllError, setReadAllError] = useState("");
+  const readAll = async () => {
+    setReadingAll(true);
+    setReadAllError("");
+    try {
+      await dmApi.readAll(device);
+    } catch (cause) {
+      setReadAllError(dmError(cause));
+    } finally {
+      setReadingAll(false);
+      refreshUnread();
+      onChange();
+    }
+  };
   const shown = useMemo(() => (conversations ?? []).filter((conversation) => {
     if (filter === "requests") return incoming(conversation, userId) || blockedByMe(conversation, userId);
     if (filter === "unread") return unreadChat(conversation, userId);
@@ -100,6 +120,11 @@ export function ConversationList({
                 </span>
               )}
             </span>
+            {canReadAll && (
+              <IconButton label="Mark all as read" onClick={() => void readAll()} disabled={readingAll} className="text-muted-foreground hover:text-foreground">
+                <CheckCheck aria-hidden="true" />
+              </IconButton>
+            )}
             <IconButton label="New message" onClick={onNew}>
               <Plus aria-hidden="true" />
             </IconButton>
@@ -130,6 +155,7 @@ export function ConversationList({
       </header>
       <nav aria-label="Conversations" className="min-h-0 flex-1 space-y-0.5 overflow-y-auto overscroll-contain p-2">
         {error && <p role="alert" className="px-2 py-2 text-sm text-destructive">{error}</p>}
+        {readAllError && <p role="alert" className="px-2 py-2 text-sm text-destructive">{readAllError}</p>}
         {!conversations && !error && <ConversationListSkeleton />}
         {conversations && shown.length === 0 && !error && (
           <div className="flex flex-col items-center gap-2 px-4 py-10 text-center text-sm text-muted-foreground">
