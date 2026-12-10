@@ -22,6 +22,7 @@ import {
 import { Slider } from "@/components/ui/slider";
 import { cn } from "@/lib/utils";
 import {
+  MAX_PERSON_VOLUME,
   kickFromVoiceChat,
   kickVotesNeeded,
   setHostMuted,
@@ -150,7 +151,7 @@ function PersonPanel({ person, chat, host }: { person: VoiceChatPerson; chat: Vo
               </IconButton>
               <Slider
                 min={0}
-                max={200}
+                max={MAX_PERSON_VOLUME * 100}
                 step={5}
                 value={[person.mutedForMe ? 0 : percent]}
                 thumbLabel={`Volume for ${person.name}`}

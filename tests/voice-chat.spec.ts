@@ -73,11 +73,7 @@ async function openAs(browser: Browser, user: typeof host) {
 const bar = (page: Page) => page.locator("[data-voice-chat-bar]");
 const live = (page: Page, options?: { timeout: number }) =>
   expect(bar(page)).toHaveAttribute("data-voice-chat-bar", "live", options);
-async function expand(page: Page) {
-  const bubble = bar(page).getByRole("button", { name: "Show voice chat controls" });
-  await expect(bubble).toBeVisible({ timeout: 10_000 });
-  await bubble.click();
-}
+const fullscreen = (page: Page) => page.locator("[data-voice-chat-fullscreen]");
 
 test.beforeAll(async () => {
   const reachable = await fetch(LIVEKIT_URL.replace(/^ws/, "http")).then(() => true, () => false);
@@ -116,6 +112,11 @@ test("voice chats connect, survive navigation and hidden tabs, and show who is i
     await a.page.waitForTimeout(3000);
     await live(a.page);
     await expect(bar(b.page)).toHaveAttribute("data-people", "2");
+    await a.page.evaluate(() => {
+      delete (document as unknown as Record<string, unknown>).visibilityState;
+      delete (document as unknown as Record<string, unknown>).hidden;
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
 
     // Audio actually flows: the guest receives the host's track in a playing <audio>.
     await expect.poll(() =>
@@ -124,14 +125,36 @@ test("voice chats connect, survive navigation and hidden tabs, and show who is i
         return Boolean(audio && audio.srcObject && !audio.paused);
       }), { timeout: 15_000 }).toBe(true);
 
-    await expand(a.page);
-    await expand(b.page);
+    await expect(bar(a.page).getByRole("button", { name: "Show voice chat controls" })).toHaveCount(0);
     // Muting shows up for the other side.
     await bar(b.page).getByRole("button", { name: "Show people in the voice chat" }).click();
     await bar(a.page).getByRole("button", { name: "Mute" }).click();
     await expect(bar(b.page).getByLabel("Muted")).toHaveCount(1, { timeout: 10_000 });
     await bar(a.page).getByRole("button", { name: "Unmute" }).click();
     await expect(bar(b.page).getByLabel("Muted")).toHaveCount(0, { timeout: 10_000 });
+
+    await bar(a.page).getByRole("button", { name: "Open voice chat full screen" }).click();
+    await expect(fullscreen(a.page)).toBeVisible();
+    await expect(bar(a.page)).toHaveCount(0);
+    await expect(fullscreen(a.page).locator("[data-voice-chat-tile]")).toHaveCount(2);
+    await expect(fullscreen(a.page).locator("[data-voice-chat-tile] [data-speaking]").first()).toBeVisible({ timeout: 10_000 });
+    await fullscreen(a.page).locator(`[data-voice-chat-tile="${guest.id}"]`).hover();
+    await expect(a.page.locator("[data-slot=tooltip-content]")).toContainText("@guest", { timeout: 5000 });
+    await a.page.mouse.move(5, 300);
+    await fullscreen(a.page).getByRole("button", { name: "Output settings" }).click();
+    await expect(a.page.getByText("Output volume")).toBeVisible();
+    await a.page.keyboard.press("Escape");
+    await fullscreen(a.page).getByRole("button", { name: "Input settings" }).click();
+    await expect(a.page.getByText("Input level")).toBeVisible();
+    await a.page.keyboard.press("Escape");
+    await expect(fullscreen(a.page)).toBeVisible();
+    await fullscreen(a.page).getByRole("button", { name: "Mute", exact: true }).click();
+    await expect(bar(b.page).getByLabel("Muted")).toHaveCount(1, { timeout: 10_000 });
+    await fullscreen(a.page).getByRole("button", { name: "Unmute", exact: true }).click();
+    await expect(bar(b.page).getByLabel("Muted")).toHaveCount(0, { timeout: 10_000 });
+    await fullscreen(a.page).getByRole("button", { name: "Back" }).click();
+    await expect(fullscreen(a.page)).toHaveCount(0);
+    await expect(bar(a.page)).toBeVisible();
 
     await bar(b.page).getByRole("button", { name: "Leave voice chat" }).click();
     await expect(bar(b.page)).toHaveCount(0);

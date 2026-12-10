@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type {
+  AudioProcessorOptions,
   Participant,
   RemoteParticipant,
   RemoteTrack,
@@ -10,6 +11,8 @@ import { api, errorMessage } from "./api";
 import { microphoneErrorMessage } from "./microphone";
 import { getVoiceVolume, subscribeVoiceVolume } from "./voice-volume";
 import { stopVoice } from "./voice-playback";
+import { createActivityDetector, type ActivityDetector } from "./voice-activity";
+import { getDevicePrefs, subscribeDevicePrefs } from "./voice-devices";
 
 /**
  * The one live voice chat this tab is in. It lives outside React on purpose:
@@ -29,7 +32,7 @@ export type VoiceChatPerson = {
   hostMuted: boolean;
   /** Who in the room voted to remove this person. */
   kickVoters: string[];
-  /** This tab's own playback settings for the person (0–2, where 1 is normal). */
+  /** This tab's own playback settings for the person (0-4, where 1 is normal). */
   volume: number;
   mutedForMe: boolean;
 };
@@ -46,6 +49,7 @@ export type VoiceChatSession = {
   people: VoiceChatPerson[];
   /** The browser blocked autoplay; a click on "Enable audio" fixes it. */
   audioBlocked: boolean;
+  startedAt: number | null;
   error: string;
 };
 
@@ -59,6 +63,7 @@ const idle: VoiceChatSession = {
   hostMuted: false,
   people: [],
   audioBlocked: false,
+  startedAt: null,
   error: "",
 };
 
@@ -68,6 +73,7 @@ let room: Room | null = null;
 let generation = 0;
 let audioHost: HTMLDivElement | null = null;
 let stopVolume: (() => void) | null = null;
+let detector: ActivityDetector | null = null;
 let deafened = false;
 // Whether the mic was on before deafening, so undeafening can bring it back.
 let micBeforeDeafen = false;
@@ -134,6 +140,8 @@ export function noteVoiceChatFailure(cause: unknown) {
 const isActive = (status: VoiceChatStatus) =>
   status === "connecting" || status === "live" || status === "reconnecting";
 
+export const MAX_PERSON_VOLUME = 4;
+
 // Per-person volume and "mute for me", remembered on this device across chats.
 type PersonPrefs = { volume: number; muted: boolean };
 const prefsKey = "ysocial:voice-chat-people";
@@ -148,7 +156,7 @@ let prefs: Record<string, PersonPrefs> = (() => {
 const prefsFor = (id: string): PersonPrefs => {
   const saved = prefs[id];
   return {
-    volume: typeof saved?.volume === "number" && saved.volume >= 0 && saved.volume <= 2 ? saved.volume : 1,
+    volume: typeof saved?.volume === "number" && saved.volume >= 0 && saved.volume <= MAX_PERSON_VOLUME ? saved.volume : 1,
     muted: saved?.muted === true,
   };
 };
@@ -194,7 +202,7 @@ function person(participant: Participant, local: boolean): VoiceChatPerson {
     handle,
     avatarUrl,
     local,
-    speaking: participant.isSpeaking,
+    speaking: detector ? detector.isSpeaking(participant.identity) : participant.isSpeaking,
     muted: !participant.isMicrophoneEnabled,
     deafened: local ? deafened : attributes.deafened === "1",
     hostMuted: attributes.hostMuted === "1",
@@ -238,7 +246,7 @@ function samePeople(before: VoiceChatPerson[], after: VoiceChatPerson[]) {
 
 // Everyone's loudness: the app-wide voice volume × this person's own slider, or silence.
 function applyVolume(participant: RemoteParticipant) {
-  const { level, muted } = getVoiceVolume();
+  const { level, muted } = getVoiceVolume("voice-chat");
   const mine = prefsFor(participant.identity);
   participant.setVolume(deafened || muted || mine.muted ? 0 : level * mine.volume);
 }
@@ -253,14 +261,21 @@ function ensureAudioHost() {
   audioHost.dataset.voiceChatAudio = "";
   document.body.append(audioHost);
   stopVolume = subscribeVoiceVolume(applyVolumes);
+  detector = createActivityDetector(syncPeople);
   return audioHost;
 }
 
 function teardownAudio() {
   stopVolume?.();
   stopVolume = null;
+  detector?.close();
+  detector = null;
   audioHost?.remove();
   audioHost = null;
+}
+
+function onPageHide() {
+  void room?.disconnect();
 }
 
 function onBeforeUnload(event: BeforeUnloadEvent) {
@@ -282,9 +297,10 @@ async function connect(postId: string, mine: number) {
     dynacast: true,
     // Plays everyone through one Web Audio graph, so per-person volume can go past 100%.
     webAudioMix: true,
-    // Only a real page exit leaves (after the beforeunload prompt); hidden tabs stay connected.
-    disconnectOnPageLeave: true,
+    disconnectOnPageLeave: false,
+    audioOutput: { deviceId: getDevicePrefs().output || undefined },
     audioCaptureDefaults: {
+      deviceId: getDevicePrefs().input || undefined,
       echoCancellation: true,
       noiseSuppression: true,
       autoGainControl: true,
@@ -299,15 +315,19 @@ async function connect(postId: string, mine: number) {
     },
   });
   room = next;
+  appliedInput = getDevicePrefs().input;
+  appliedOutput = getDevicePrefs().output;
   const host = ensureAudioHost();
   next
     .on(RoomEvent.TrackSubscribed, (track: RemoteTrack, _publication, participant: RemoteParticipant) => {
       if (track.kind !== Track.Kind.Audio) return;
       host.append(track.attach());
       applyVolume(participant);
+      detector?.watch(participant.identity, track.mediaStream ?? new MediaStream([track.mediaStreamTrack]));
     })
-    .on(RoomEvent.TrackUnsubscribed, (track: RemoteTrack) => {
+    .on(RoomEvent.TrackUnsubscribed, (track: RemoteTrack, _publication, participant: RemoteParticipant) => {
       for (const element of track.detach()) element.remove();
+      if (track.kind === Track.Kind.Audio) detector?.unwatch(participant.identity);
     })
     .on(RoomEvent.ParticipantConnected, (participant: RemoteParticipant) => {
       applyVolume(participant);
@@ -316,8 +336,17 @@ async function connect(postId: string, mine: number) {
     .on(RoomEvent.ParticipantDisconnected, syncPeople)
     .on(RoomEvent.TrackMuted, syncPeople)
     .on(RoomEvent.TrackUnmuted, syncPeople)
-    .on(RoomEvent.LocalTrackPublished, syncPeople)
-    .on(RoomEvent.LocalTrackUnpublished, syncPeople)
+    .on(RoomEvent.LocalTrackPublished, (publication) => {
+      const local = publication.track;
+      if (local && local.kind === Track.Kind.Audio)
+        detector?.watch(next.localParticipant.identity, local.mediaStream ?? new MediaStream([local.mediaStreamTrack]));
+      void applyInputGain();
+      syncPeople();
+    })
+    .on(RoomEvent.LocalTrackUnpublished, (publication) => {
+      if (publication.kind === Track.Kind.Audio) detector?.unwatch(next.localParticipant.identity);
+      syncPeople();
+    })
     .on(RoomEvent.ActiveSpeakersChanged, syncPeople)
     .on(RoomEvent.ParticipantAttributesChanged, syncPeople)
     .on(RoomEvent.ParticipantPermissionsChanged, (_before, participant: Participant) => {
@@ -341,6 +370,10 @@ async function connect(postId: string, mine: number) {
       if (reason === DisconnectReason.CLIENT_INITIATED) return;
       if (reason === DisconnectReason.ROOM_DELETED) {
         finish({ status: "ended", error: "" });
+        return;
+      }
+      if (reason === DisconnectReason.DUPLICATE_IDENTITY) {
+        finish({ status: "error", error: "You joined this voice chat from another tab or device." });
         return;
       }
       if (reason === DisconnectReason.PARTICIPANT_REMOVED) {
@@ -368,7 +401,8 @@ async function connect(postId: string, mine: number) {
   }
   // Join is a click, so playback is allowed; this also unlocks Safari.
   await next.startAudio().catch(() => undefined);
-  commit({ status: "live" });
+  detector?.resume();
+  commit({ status: "live", startedAt: state.startedAt ?? Date.now() });
   syncPeople();
 }
 
@@ -400,9 +434,10 @@ async function rejoin(postId: string, mine: number) {
 
 function finish(next: Partial<VoiceChatSession>) {
   window.removeEventListener("beforeunload", onBeforeUnload);
+  window.removeEventListener("pagehide", onPageHide);
   teardownAudio();
   deafened = false;
-  commit({ ...next, people: [], muted: false, deafened: false, hostMuted: false, audioBlocked: false });
+  commit({ ...next, people: [], muted: false, deafened: false, hostMuted: false, audioBlocked: false, startedAt: null });
 }
 
 export async function joinVoiceChat(chat: { postId: string; title: string; hostId: string }) {
@@ -413,6 +448,7 @@ export async function joinVoiceChat(chat: { postId: string; title: string; hostI
   state = { ...idle, status: "connecting", postId: chat.postId, title: chat.title, hostId: chat.hostId };
   for (const listener of listeners) listener();
   window.addEventListener("beforeunload", onBeforeUnload);
+  window.addEventListener("pagehide", onPageHide);
   try {
     await connect(chat.postId, mine);
   } catch (error) {
@@ -442,6 +478,86 @@ export function dismissVoiceChat() {
   if (isActive(state.status)) return;
   state = idle;
   for (const listener of listeners) listener();
+}
+
+let appliedInput = "";
+let appliedOutput = "";
+let gainProcessor: ReturnType<typeof createInputGain> | null = null;
+
+function createInputGain() {
+  let context: AudioContext | null = null;
+  let gain: GainNode | null = null;
+  let destination: MediaStreamAudioDestinationNode | null = null;
+  const processor = {
+    name: "input-gain",
+    processedTrack: undefined as MediaStreamTrack | undefined,
+    build(options: AudioProcessorOptions) {
+      context = options.audioContext;
+      const source = context.createMediaStreamSource(new MediaStream([options.track]));
+      gain = context.createGain();
+      gain.gain.value = getDevicePrefs().gain;
+      destination = context.createMediaStreamDestination();
+      source.connect(gain).connect(destination);
+      processor.processedTrack = destination.stream.getAudioTracks()[0];
+    },
+    async init(options: AudioProcessorOptions) {
+      processor.build(options);
+    },
+    async restart(options: AudioProcessorOptions) {
+      await processor.destroy();
+      processor.build(options);
+    },
+    async destroy() {
+      destination?.disconnect();
+      gain?.disconnect();
+      gain = null;
+      destination = null;
+      processor.processedTrack = undefined;
+    },
+    setGain(value: number) {
+      if (gain) gain.gain.value = value;
+    },
+  };
+  return processor;
+}
+
+async function applyInputGain() {
+  const publication = room ? [...room.localParticipant.audioTrackPublications.values()][0] : undefined;
+  const track = publication?.audioTrack;
+  if (!track) return;
+  const wanted = getDevicePrefs().gain;
+  try {
+    if (wanted === 1 && !gainProcessor) return;
+    if (!gainProcessor) {
+      gainProcessor = createInputGain();
+      await track.setProcessor(gainProcessor);
+    }
+    gainProcessor.setGain(wanted);
+  } catch {
+    gainProcessor = null;
+  }
+}
+
+function applyDevices() {
+  const target = room;
+  if (!target) return;
+  const prefs = getDevicePrefs();
+  if (prefs.input !== appliedInput) {
+    appliedInput = prefs.input;
+    void target.switchActiveDevice("audioinput", prefs.input || "default").catch(() => undefined);
+  }
+  if (prefs.output !== appliedOutput) {
+    appliedOutput = prefs.output;
+    void target.switchActiveDevice("audiooutput", prefs.output || "default").catch(() => undefined);
+  }
+  void applyInputGain();
+}
+
+subscribeDevicePrefs(applyDevices);
+
+export function currentMicTrack() {
+  const publication = room ? [...room.localParticipant.audioTrackPublications.values()][0] : undefined;
+  return publication?.audioTrack?.mediaStreamTrack ?? null;
 }
 
 async function setMic(enabled: boolean) {
@@ -485,9 +601,9 @@ export function toggleVoiceChatDeafen() {
   return setDeafened(!deafened);
 }
 
-/** This tab's loudness for one person, 0–2 (1 is normal). Remembered on this device. */
+/** This tab's loudness for one person, 0-4 (1 is normal). Remembered on this device. */
 export function setPersonVolume(id: string, volume: number) {
-  savePrefs(id, { volume: Math.min(2, Math.max(0, volume)), ...(volume > 0 ? { muted: false } : {}) });
+  savePrefs(id, { volume: Math.min(MAX_PERSON_VOLUME, Math.max(0, volume)), ...(volume > 0 ? { muted: false } : {}) });
   const participant = room?.remoteParticipants.get(id);
   if (participant) applyVolume(participant);
   syncPeople();
@@ -538,4 +654,12 @@ export function kickVotesNeeded(people: number) {
   const others = people - 1;
   const needed = Math.max(2, Math.floor(others / 2) + 1);
   return others >= needed ? needed : null;
+}
+
+if (import.meta.hot) {
+  import.meta.hot.dispose(() => {
+    generation++;
+    void room?.disconnect();
+    room = null;
+  });
 }
