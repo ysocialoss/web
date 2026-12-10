@@ -10,7 +10,7 @@ function VolumeIcon({ level }: { level: number }) {
 }
 
 export function VoiceVolumeControl({ className }: { className?: string }) {
-  const { level, muted } = useVoiceVolume();
+  const { level, muted } = useVoiceVolume("voice");
   const shown = muted ? 0 : level;
   const percent = Math.round(shown * 100);
   return (
@@ -25,7 +25,7 @@ export function VoiceVolumeControl({ className }: { className?: string }) {
         size="icon-sm"
         label={muted ? "Unmute voice messages" : "Mute voice messages"}
         className="shrink-0 rounded-full text-muted-foreground"
-        onClick={() => setVoiceVolume({ level, muted: !muted })}
+        onClick={() => setVoiceVolume("voice", { level, muted: !muted })}
       >
         <VolumeIcon level={shown} />
       </IconButton>
@@ -37,7 +37,7 @@ export function VoiceVolumeControl({ className }: { className?: string }) {
         value={[percent]}
         onValueChange={(value) => {
           const next = (Array.isArray(value) ? value[0] : value) / 100;
-          setVoiceVolume({ level: next, muted: false });
+          setVoiceVolume("voice", { level: next, muted: false });
         }}
         className="data-horizontal:w-12 sm:data-horizontal:w-16 [&_[data-slot=slider-range]]:bg-green-500 [&_[data-slot=slider-track]]:bg-foreground/20"
       />

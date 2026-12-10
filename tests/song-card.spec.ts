@@ -283,7 +283,7 @@ test("the volume button sits left of play, opens a slider and the level persists
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowRight");
-  await expect.poll(() => page.evaluate(() => localStorage.getItem("ysocial:voice-volume"))).toBe('{"level":0.03,"muted":false}');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("ysocial:song-volume"))).toBe('{"level":0.03,"muted":false}');
   await page.reload();
   await expect(card.getByRole("button", { name: "Volume" })).toBeVisible();
   await card.getByRole("button", { name: "Volume" }).click();

@@ -139,7 +139,7 @@ function PreviewButton({
       return;
     }
     playVoice({
-      track: { id: trackId, preview: true, label },
+      track: { id: trackId, preview: true, channel: "songs", label },
       src: songPreviewUrl(song.id),
     });
   }
@@ -203,7 +203,7 @@ function PreviewButton({
 }
 
 function VolumeControl() {
-  const { level, muted } = useVoiceVolume();
+  const { level, muted } = useVoiceVolume("songs");
   const shown = muted ? 0 : level;
   const percent = Math.round(shown * 100);
   const Icon = shown === 0 ? VolumeX : shown < 0.5 ? Volume1 : Volume2;
@@ -231,7 +231,7 @@ function VolumeControl() {
             <button
               type="button"
               aria-label={muted ? "Unmute" : "Mute"}
-              onClick={() => setVoiceVolume({ level, muted: !muted })}
+              onClick={() => setVoiceVolume("songs", { level, muted: !muted })}
               className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Icon aria-hidden="true" className="size-4" />
@@ -243,7 +243,7 @@ function VolumeControl() {
               step={1}
               value={[percent]}
               onValueChange={(value) =>
-                setVoiceVolume({
+                setVoiceVolume("songs", {
                   level: (Array.isArray(value) ? value[0] : value) / 100,
                   muted: false,
                 })

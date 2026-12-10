@@ -1,9 +1,14 @@
 import { useSyncExternalStore } from "react";
-import { getVoiceVolume, subscribeVoiceVolume } from "./voice-volume";
+import {
+  getVoiceVolume,
+  subscribeVoiceVolume,
+  type VolumeChannel,
+} from "./voice-volume";
 
 export type VoiceTrack = {
   id: string;
   preview?: boolean;
+  channel?: Exclude<VolumeChannel, "voice-chat">;
   label: string;
   href?: string;
   onListened?: (milliseconds: number) => void;
@@ -58,7 +63,7 @@ function endListening() {
 }
 
 function applyVolume(player: HTMLAudioElement) {
-  const { level, muted } = getVoiceVolume();
+  const { level, muted } = getVoiceVolume(state.track?.channel ?? "voice");
   player.volume = level;
   player.muted = muted;
 }
@@ -145,6 +150,7 @@ export function playVoice({
     player.src = url;
     if (startAt > 0) player.currentTime = startAt;
     state = { ...idle, id: track.id, track, position: startAt };
+    applyVolume(player);
   }
   commit({ starting: true, error: "" });
   player.play().catch((failure: unknown) => {
