@@ -7,6 +7,7 @@ import { EmojiPicker } from "./emoji-picker";
 import { IconButton } from "@/components/ui/icon-button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { MentionTextarea } from "@/features/feed/mention-textarea";
+import { findMentions } from "@/features/feed/mention-text";
 import { cn } from "@/lib/utils";
 import { DisplayName } from "@/components/display-name";
 import { UserStatusBadge } from "@/components/status-badge";
@@ -132,6 +133,8 @@ export const MessageRow = memo(function MessageRow({
   onInteraction: (id: string, active: boolean) => void;
 }) {
   const mentionable = useMemo(() => new Map([...people.values()].map((person) => [person.handle.toLowerCase(), person])), [people]);
+  const mentionsMe = sender.id !== self.id && !!message.text
+    && findMentions(message.text).some((match) => match.handle === self.handle.toLowerCase());
   const pending = "delivery" in message ? message : undefined;
   const confirmed = "delivery" in message ? undefined : message;
   const selfId = self.id;
@@ -180,6 +183,7 @@ export const MessageRow = memo(function MessageRow({
       ref={row}
       data-message-id={message.id}
       data-selected={selected || undefined}
+      data-mentions-me={mentionsMe || undefined}
       data-delivery={pending?.delivery}
       onPointerDown={(event) => {
         if (!event.currentTarget.contains(event.target as Node)) return;
@@ -275,6 +279,7 @@ export const MessageRow = memo(function MessageRow({
         "group relative isolate grid touch-pan-y touch-pinch-zoom grid-cols-[2.25rem_minmax(0,1fr)] gap-x-2.5 rounded-md px-2 transition-[translate,background-color] duration-150 ease-out active:duration-0 motion-reduce:transition-none pointer-coarse:select-none hover:bg-muted/55 data-selected:bg-muted/55",
         "translate-x-[var(--drag,0px)] data-selected:bg-accent",
         withHeader ? "mt-2 py-1.5" : "py-0.5",
+        mentionsMe && "bg-yellow-400/15 shadow-[inset_2px_0_0_var(--color-yellow-400)] hover:bg-yellow-400/20 data-selected:bg-yellow-400/25",
         seen && seenRoom,
       )}
     >
