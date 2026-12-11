@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useCallback, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { Phone, PhoneOff } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -8,13 +8,46 @@ import { SpeakerAvatar } from "@/components/speaker-avatar";
 import { DeafenControl, MicControl, Tip, controlGroup } from "@/components/voice-chat-audio-controls";
 import { PersonBadges } from "@/components/voice-chat-person";
 import { api } from "@/lib/api";
-import { startRinging, stopRinging } from "@/lib/ring-sound";
 import { cn } from "@/lib/utils";
 import { joinDmCall, leaveVoiceChat, useVoiceChat, type VoiceChatSession } from "@/lib/voice-chat";
 import { dropMyRing, useChatCall } from "./dm-calls";
 
 export const inThisCall = (session: Pick<VoiceChatSession, "dmId" | "status">, id: string) =>
   session.dmId === id && session.status !== "idle" && session.status !== "ended" && session.status !== "error";
+
+const HEIGHT_KEY = "ysocial:call-banner-height";
+const MIN_HEIGHT = 160;
+const DEFAULT_HEIGHT = 240;
+
+const maxHeight = () => Math.max(MIN_HEIGHT, Math.round(window.innerHeight * 0.7));
+const clampHeight = (value: number) => Math.min(maxHeight(), Math.max(MIN_HEIGHT, Math.round(value)));
+
+function storedHeight() {
+  try {
+    const value = Number(localStorage.getItem(HEIGHT_KEY));
+    return Number.isFinite(value) && value > 0 ? clampHeight(value) : DEFAULT_HEIGHT;
+  } catch {
+    return DEFAULT_HEIGHT;
+  }
+}
+
+function useBannerHeight() {
+  const [height, setHeight] = useState(storedHeight);
+  const latest = useRef(height);
+  const commit = useCallback((next: number) => {
+    const clamped = clampHeight(next);
+    latest.current = clamped;
+    setHeight(clamped);
+  }, []);
+  const save = useCallback(() => {
+    try {
+      localStorage.setItem(HEIGHT_KEY, String(latest.current));
+    } catch {
+      return;
+    }
+  }, []);
+  return { height, commit, save, latest };
+}
 
 const avatarSize = "size-16 ring-offset-black sm:size-20 [&_[data-slot=avatar-fallback]]:text-xl";
 
@@ -27,11 +60,27 @@ export function CallBanner({ id, title }: { id: string; title: string }) {
   const chat = useVoiceChat();
   const inCall = inThisCall(chat, id);
   const ringingMe = call?.myRingUntil != null && !inCall;
-  useEffect(() => {
-    if (!ringingMe) return;
-    startRinging();
-    return stopRinging;
-  }, [ringingMe]);
+  const size = useBannerHeight();
+  const drag = useRef<{ startY: number; startHeight: number } | null>(null);
+  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = { startY: event.clientY, startHeight: size.latest.current };
+  };
+  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (drag.current) size.commit(drag.current.startHeight + event.clientY - drag.current.startY);
+  };
+  const onPointerUp = () => {
+    if (!drag.current) return;
+    drag.current = null;
+    size.save();
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const step = event.shiftKey ? 48 : 16;
+    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+    event.preventDefault();
+    size.commit(size.latest.current + (event.key === "ArrowDown" ? step : -step));
+    size.save();
+  };
   if (!call && !inCall) return null;
   const caller = call?.participants.find((user) => user.id === call.startedBy) ?? call?.participants[0];
   const callerName = caller ? caller.displayName || caller.handle : null;
@@ -49,15 +98,10 @@ export function CallBanner({ id, title }: { id: string; title: string }) {
       role="region"
       aria-label="Call"
       data-dm-call-banner={inCall ? "joined" : ringingMe ? "ringing" : "live"}
-      className="dark flex h-60 shrink-0 flex-col bg-black text-white sm:h-72"
+      style={{ height: size.height }}
+      className="dark relative flex shrink-0 flex-col bg-black text-white"
     >
       <div className="flex items-center gap-2 px-4 pt-3 text-sm" aria-live="polite">
-        {ringingMe && (
-          <span className="relative grid size-2 place-items-center">
-            <span aria-hidden="true" className="absolute inline-flex size-full animate-ping rounded-full bg-green-500/70 motion-reduce:animate-none" />
-            <span className="relative size-2 rounded-full bg-green-500" />
-          </span>
-        )}
         <span className="font-medium">{heading}</span>
         <span className="min-w-0 truncate text-white/60">{title}</span>
       </div>
@@ -101,10 +145,12 @@ export function CallBanner({ id, title }: { id: string; title: string }) {
         <p role="alert" className="px-4 pb-1 text-center text-xs text-red-300">{chat.error}</p>
       )}
       <div role="toolbar" aria-label="Call controls" className="flex flex-wrap items-center justify-center gap-2 px-4 pt-1 pb-4">
-        <div inert={!inCall} className={cn(controlGroup, "bg-white/10", !inCall && "opacity-50")}>
-          <MicControl chat={chat} />
-          <DeafenControl chat={chat} />
-        </div>
+        {inCall && (
+          <div className={cn(controlGroup, "bg-white/10")}>
+            <MicControl chat={chat} />
+            <DeafenControl chat={chat} />
+          </div>
+        )}
         {inCall ? (
           <Tip label="Leave the call">
             <Button
@@ -144,6 +190,22 @@ export function CallBanner({ id, title }: { id: string; title: string }) {
           </>
         )}
       </div>
+      <div
+        role="separator"
+        aria-orientation="horizontal"
+        aria-label="Resize the call"
+        aria-valuemin={MIN_HEIGHT}
+        aria-valuemax={maxHeight()}
+        aria-valuenow={size.height}
+        tabIndex={0}
+        data-call-banner-resize=""
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        onKeyDown={onKeyDown}
+        className="absolute inset-x-0 -bottom-1.5 z-10 flex h-3 cursor-row-resize touch-none items-center justify-center outline-none after:h-1 after:w-10 after:rounded-full after:bg-white/25 hover:after:bg-white/50 focus-visible:after:bg-white/70"
+      />
     </section>
   );
 }
