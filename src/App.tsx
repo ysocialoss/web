@@ -65,6 +65,7 @@ import { NamePaintPreferencesContext } from "@/features/profile/paint-visibility
 import { DmUnreadProvider } from "@/features/dms/dm-unread";
 import { usePresenceSync } from "@/lib/presence";
 import { useChatCallSync, useIncomingRing } from "@/features/dms/dm-calls";
+import { useMessageSound } from "@/features/dms/message-sound";
 import { ActivityPage, NotificationsPage } from "@/features/notifications/notifications";
 import { ChangelogDialog } from "@/features/changelog/changelog-dialog";
 import { UpdateBanner } from "@/features/changelog/update-banner";
@@ -135,6 +136,7 @@ function AppShell() {
   usePresenceSync(chatEnabled ? viewerId : null);
   useChatCallSync(chatEnabled ? viewerId : null);
   useIncomingRing();
+  useMessageSound(chatEnabled ? viewerId : null, viewer?.handle ?? null);
   useEffect(() => stopVoice, [viewerId]);
   // A voice chat belongs to the account that joined it.
   useEffect(() => () => void leaveVoiceChat(), [viewerId]);
