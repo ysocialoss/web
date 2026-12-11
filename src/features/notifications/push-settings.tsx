@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { BellRing } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { api, errorMessage } from "@/lib/api";
 
-import { enablePush, registerPushWorker, supportsPush as supported } from "./enable-push";
+import { disablePush, enablePush, registerPushWorker, supportsPush as supported } from "./enable-push";
 type PushState =
   | "loading"
   | "unsupported"
@@ -57,20 +57,25 @@ export function PushSettings() {
       window.removeEventListener("push-settings-updated", reload);
     };
   }, []);
-  async function toggle() {
+  async function change(next: boolean) {
     setBusy(true);
     setError("");
     try {
-      const result = await enablePush();
-      setState(
-        result === "granted"
-          ? "enabled"
-          : result === "denied"
-            ? "blocked"
-            : result === "unconfigured"
-              ? "unconfigured"
-              : "disabled",
-      );
+      if (next) {
+        const result = await enablePush();
+        setState(
+          result === "granted"
+            ? "enabled"
+            : result === "denied"
+              ? "blocked"
+              : result === "unconfigured"
+                ? "unconfigured"
+                : "disabled",
+        );
+      } else {
+        await disablePush();
+        setState("disabled");
+      }
     } catch (reason) {
       setError(
         reason instanceof DOMException ? reason.message : errorMessage(reason),
@@ -79,14 +84,6 @@ export function PushSettings() {
       setBusy(false);
     }
   }
-  const status = {
-    loading: "Loading…",
-    unsupported: "Unavailable",
-    unconfigured: "Unavailable",
-    blocked: "Blocked",
-    enabled: "On",
-    disabled: "Allow",
-  }[state];
   return (
     <div>
       <div className="flex items-center gap-3">
@@ -94,24 +91,20 @@ export function PushSettings() {
           aria-hidden="true"
           className="size-4 shrink-0 text-muted-foreground"
         />
-        <p className="min-w-0 flex-1 text-sm font-medium">
+        <p id="push-switch-label" className="min-w-0 flex-1 text-sm font-medium">
           {state === "blocked"
             ? "Enable notifications in your browser settings."
-            : state === "enabled"
-              ? "Notifications are on"
-              : state === "unsupported" || state === "unconfigured"
-                ? "Not available in this browser"
-                : "Allow notifications"}
+            : state === "unsupported" || state === "unconfigured"
+              ? "Not available in this browser"
+              : "Push notifications on this device"}
         </p>
         {!["blocked", "unsupported", "unconfigured"].includes(state) && (
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={busy || state !== "disabled"}
-            onClick={() => void toggle()}
-          >
-            {busy ? "Saving…" : status}
-          </Button>
+          <Switch
+            aria-labelledby="push-switch-label"
+            checked={state === "enabled"}
+            disabled={busy || state === "loading"}
+            onCheckedChange={(checked) => void change(checked)}
+          />
         )}
       </div>
       {error && (
