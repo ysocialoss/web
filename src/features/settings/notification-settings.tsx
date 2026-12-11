@@ -115,14 +115,6 @@ export function NotificationSettings({ userId }: { userId: string }) {
           <dd>{status.config.publicKey ? "Configured" : "Not configured"}</dd>
           <dt>This browser subscribed</dt>
           <dd>{status.config.subscribed ? "Yes" : "No"}</dd>
-          <dt>Muted until</dt>
-          <dd>
-            {status.config.mutedForever
-              ? "Forever"
-              : status.config.mutedUntil
-                ? new Date(status.config.mutedUntil).toLocaleString()
-                : "Not muted"}
-          </dd>
           <dt>Recommendation dismissed</dt>
           <dd>{status.config.promptDismissed ? "Yes, permanently" : "No"}</dd>
           <dt>Unread notifications</dt>
@@ -132,21 +124,6 @@ export function NotificationSettings({ userId }: { userId: string }) {
         <p role="status">Loading notification settings…</p>
       )}
       <div className="flex flex-wrap gap-2">
-        {(["1h", "8h", "forever", "off"] as const).map((duration) => (
-          <Button
-            key={duration}
-            variant="outline"
-            disabled={busy || !status?.config.subscribed}
-            onClick={() => {
-              const endpoint = status?.endpoint;
-              if (endpoint) void act(() => api.mutePush(endpoint, duration));
-            }}
-          >
-            {duration === "off"
-              ? "Unmute"
-              : `Mute ${duration === "forever" ? "Forever" : duration}`}
-          </Button>
-        ))}
         <Button
           variant="outline"
           disabled={busy || !status || status.config.promptDismissed}

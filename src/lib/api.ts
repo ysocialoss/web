@@ -605,8 +605,6 @@ const notificationsSchema = z.object({
   nextCursor: z.nullable(z.string()),
 });
 
-export type MuteDuration = "1h" | "8h" | "24h" | "1w" | "forever" | "off";
-
 export function waitForRetry(delay: number, signal?: AbortSignal) {
   signal?.throwIfAborted();
   return new Promise<void>((resolve, reject) => {
@@ -1089,8 +1087,6 @@ export const api = {
         subscribed: z.boolean(),
         promptDismissed: z.boolean(),
         hideContent: z._default(z.boolean(), false),
-        mutedUntil: z.nullable(z.string()),
-        mutedForever: z.boolean(),
       }),
       "GET",
       undefined,
@@ -1106,16 +1102,6 @@ export const api = {
     request("/api/notifications/preferences", notificationPreferences, "GET", undefined, signal),
   setNotificationPreference: (kind: NotificationPreferenceKind, enabled: boolean) =>
     request("/api/notifications/preferences", notificationPreferences, "PATCH", { kind, enabled }),
-  mutePush: (endpoint: string, duration: MuteDuration) =>
-    request(
-      "/api/notifications/push/mute",
-      z.object({
-        mutedUntil: z.nullable(z.string()),
-        mutedForever: z.boolean(),
-      }),
-      "PATCH",
-      { endpoint, duration },
-    ),
   unsubscribePush: (endpoint: string) =>
     request("/api/notifications/push", z.undefined(), "DELETE", { endpoint }),
   handleAvailability: (handle: string, signal?: AbortSignal) =>
