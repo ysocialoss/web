@@ -15,8 +15,7 @@ import {
 } from "./dm-crypto";
 
 const requiredKey = (userId: string) => `ysocial:recovery-required:${userId}`;
-const snoozeKey = "ysocial:recovery-banner-snoozed";
-const snoozeMs = 7 * 86_400_000;
+const dismissedKey = "ysocial:recovery-banner-dismissed";
 
 function storage() {
   try {
@@ -285,8 +284,7 @@ export function RecoveryBanner({ signedIn }: { signedIn: boolean }) {
   useEffect(() => {
     if (!signedIn) return;
     try {
-      const snoozed = Number(storage()?.getItem(snoozeKey) ?? 0);
-      if (snoozed && Date.now() - snoozed < snoozeMs) return;
+      if (storage()?.getItem(dismissedKey)) return;
     } catch {
       return;
     }
@@ -316,9 +314,9 @@ export function RecoveryBanner({ signedIn }: { signedIn: boolean }) {
       </p>
       <button
         type="button"
-        aria-label="Remind me later"
+        aria-label="Dismiss"
         onClick={() => {
-          try { storage()?.setItem(snoozeKey, String(Date.now())); } catch { return; } finally { setNeeded(false); }
+          try { storage()?.setItem(dismissedKey, "1"); } catch { return; } finally { setNeeded(false); }
         }}
         className="absolute right-2 rounded p-1 text-muted-foreground hover:bg-primary/10 hover:text-foreground"
       >
