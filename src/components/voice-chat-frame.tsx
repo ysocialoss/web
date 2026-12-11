@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Suspense, lazy, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { Link, useLocation } from "react-router";
 import { AnimatePresence } from "motion/react";
@@ -15,6 +15,7 @@ import { api } from "@/lib/api";
 import { setVoiceChatLarge, useVoiceChatDock, useVoiceChatFullscreenRequests, useVoiceChatListDock } from "@/lib/voice-chat-ui";
 import { CallerAvatar, RingingAvatar } from "./ringing-tile";
 import { SpeakerAvatar } from "./speaker-avatar";
+import { ScreenShareControl, loadGoLiveDialog } from "./screen-share-control";
 import { DeafenControl, MicControl, controlGroup } from "./voice-chat-audio-controls";
 import { VoiceChatFullscreen } from "./voice-chat-fullscreen";
 import { PersonBadges, PersonPopover } from "./voice-chat-person";
@@ -28,6 +29,8 @@ import {
   useVoiceChat,
   type VoiceChatSession,
 } from "@/lib/voice-chat";
+
+const GoLiveDialog = lazy(loadGoLiveDialog);
 
 const wideQuery = "(min-width: 1024px)";
 const subscribeWide = (listener: () => void) => {
@@ -319,6 +322,7 @@ export function VoiceChatFrame({ viewerId }: { viewerId: string | null }) {
               <MicControl chat={chat} compact />
               <DeafenControl chat={chat} compact />
             </div>
+            <ScreenShareControl chat={chat} compact />
             <IconButton
               label="Leave voice chat"
               type="button"
@@ -361,6 +365,11 @@ export function VoiceChatFrame({ viewerId }: { viewerId: string | null }) {
 
   return (
     <>
+      {chat.pendingShare && (
+        <Suspense fallback={null}>
+          <GoLiveDialog stream={chat.pendingShare} />
+        </Suspense>
+      )}
       <AnimatePresence>
         {fullscreen && (
           <VoiceChatFullscreen key="voice-chat-fullscreen" chat={chat} viewerId={viewerId} onClose={closeFullscreen} />

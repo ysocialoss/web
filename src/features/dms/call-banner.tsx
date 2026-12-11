@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { CallerAvatar, RingingAvatar } from "@/components/ringing-tile";
 import { SpeakerAvatar } from "@/components/speaker-avatar";
+import { ScreenShareControl } from "@/components/screen-share-control";
 import { DeafenControl, MicControl, Tip, controlGroup } from "@/components/voice-chat-audio-controls";
 import { PersonBadges, PersonPopover } from "@/components/voice-chat-person";
 import { api } from "@/lib/api";
@@ -189,6 +190,7 @@ export function CallBanner({ id, title, showTitle }: { id: string; title: string
             <DeafenControl chat={chat} />
           </div>
         )}
+        {inCall && <ScreenShareControl chat={chat} className="bg-white/10" />}
         {inCall ? (
           <Tip label="Leave the call">
             <Button

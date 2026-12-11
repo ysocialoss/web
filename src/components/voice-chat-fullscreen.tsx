@@ -19,6 +19,7 @@ import {
   type VoiceChatSession,
 } from "@/lib/voice-chat";
 import { SpeakerAvatar } from "./speaker-avatar";
+import { ScreenShareControl } from "./screen-share-control";
 import { DeafenControl, MicControl, Tip, controlGroup } from "./voice-chat-audio-controls";
 import { PersonBadges, PersonPopover } from "./voice-chat-person";
 import { RingingTile } from "./ringing-tile";
@@ -269,6 +270,7 @@ export function VoiceChatFullscreen({
             <MicControl chat={chat} />
             <DeafenControl chat={chat} />
           </div>
+          <ScreenShareControl chat={chat} />
           {host && live && (
             <div className={cn(controlGroup, "hidden sm:flex")}>
               <Button

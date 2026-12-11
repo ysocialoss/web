@@ -73,6 +73,7 @@ export type VoiceChatSession = {
   sharing: boolean;
   streams: VoiceChatStream[];
   watching: string[];
+  pendingShare: MediaStream | null;
 };
 
 const idle: VoiceChatSession = {
@@ -91,6 +92,7 @@ const idle: VoiceChatSession = {
   sharing: false,
   streams: [],
   watching: [],
+  pendingShare: null,
 };
 
 let state = idle;
@@ -592,6 +594,7 @@ function finish(next: Partial<VoiceChatSession>) {
   watchingSync = null;
   watching = [];
   stopCapture();
+  if (state.pendingShare) discardScreenCapture(state.pendingShare);
   deafened = false;
   commit({
     ...next,
@@ -604,6 +607,7 @@ function finish(next: Partial<VoiceChatSession>) {
     sharing: false,
     streams: [],
     watching: [],
+    pendingShare: null,
   });
 }
 
@@ -855,8 +859,7 @@ export function canShareScreen() {
   return typeof navigator !== "undefined" && typeof navigator.mediaDevices?.getDisplayMedia === "function";
 }
 
-/** Opens the browser's picker. Call it straight from a click, so the browser allows it. */
-export async function pickScreenShare(): Promise<MediaStream | null> {
+async function pickScreenShare(): Promise<MediaStream | null> {
   const options: DisplayCaptureOptions = {
     video: { width: { max: 1920 }, height: { max: 1080 }, frameRate: { max: 60 } },
     audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
@@ -873,7 +876,7 @@ export async function pickScreenShare(): Promise<MediaStream | null> {
   }
 }
 
-export function discardScreenCapture(stream: MediaStream) {
+function discardScreenCapture(stream: MediaStream) {
   for (const track of stream.getTracks()) track.stop();
 }
 
@@ -883,7 +886,35 @@ function stopCapture() {
   screen = null;
 }
 
-export async function startScreenShare(stream: MediaStream, options: { quality: ScreenShareQualityId; audio: boolean }) {
+/** Opens the browser's picker. Call it straight from a click, so the browser allows it. */
+export async function requestScreenShare() {
+  const mine = generation;
+  const stream = await pickScreenShare();
+  if (!stream) return;
+  if (mine !== generation || state.status !== "live") {
+    discardScreenCapture(stream);
+    return;
+  }
+  if (state.pendingShare) discardScreenCapture(state.pendingShare);
+  stream.getVideoTracks()[0]?.addEventListener("ended", () => {
+    if (state.pendingShare === stream) cancelScreenShare();
+  });
+  commit({ pendingShare: stream });
+}
+
+export function cancelScreenShare() {
+  if (state.pendingShare) discardScreenCapture(state.pendingShare);
+  commit({ pendingShare: null });
+}
+
+export function confirmScreenShare(options: { quality: ScreenShareQualityId; audio: boolean }) {
+  const stream = state.pendingShare;
+  if (!stream) return Promise.resolve(false);
+  commit({ pendingShare: null });
+  return startScreenShare(stream, options);
+}
+
+async function startScreenShare(stream: MediaStream, options: { quality: ScreenShareQualityId; audio: boolean }) {
   const target = room;
   const livekit = kit;
   const mine = generation;
