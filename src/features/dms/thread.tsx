@@ -406,6 +406,7 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
   const needsDevice = !!context && !group && context.unreachable.length > 0;
   const paused = !!context && (context.peerOptedOut || context.selfOptedOut);
   const canSend = (accepted || requestOpen) && !needsDevice && !paused && !context?.peerIdentity && !locked;
+  const mentionPeople = useMemo(() => (group ? [...people.values()].filter((person) => person.id !== device.userId) : []), [group, people, device.userId]);
   const focusedFor = useRef<string | null>(null);
   useEffect(() => {
     if (!canSend || focusedFor.current === id) return;
@@ -876,6 +877,7 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
                     disabled={!canSend}
                     rows={1}
                     dropUp
+                    localPeople={mentionPeople}
                     wrapperClassName="relative min-w-0 flex-1"
                     className="max-h-40 min-h-9 resize-none rounded-lg border-0 bg-transparent px-2 py-[7px] shadow-none focus-visible:ring-0 disabled:bg-transparent dark:bg-transparent dark:disabled:bg-transparent"
                     onKeyDown={(event) => {

@@ -121,6 +121,12 @@ test("a group chat shows its members, system events, receipts and message info",
   const info = page.getByRole("dialog", { name: "Message info" });
   await expect(info.getByRole("region", { name: "Read by" })).toContainText("Bob");
   await expect(info.getByRole("region", { name: "Not read yet" })).toContainText("Carol");
+  await page.keyboard.press("Escape");
+  await composer.fill("ping @bob and @nobody");
+  await composer.press("Enter");
+  const ping = page.locator("[data-message-id]").filter({ hasText: "ping" });
+  await expect(ping.getByRole("link", { name: "@bob" })).toHaveClass(/mention/);
+  await expect(ping.getByRole("link", { name: "@nobody" })).toHaveCount(0);
 });
 
 test("people who left keep their name on system events and their messages", async ({ page, browser }) => {

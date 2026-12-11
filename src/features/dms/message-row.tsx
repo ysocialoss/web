@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { CornerUpLeft, Flag, Info, Pencil, SmilePlus, Trash2 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -131,6 +131,7 @@ export const MessageRow = memo(function MessageRow({
   sending?: boolean;
   onInteraction: (id: string, active: boolean) => void;
 }) {
+  const mentionable = useMemo(() => new Map([...people.values()].map((person) => [person.handle.toLowerCase(), person])), [people]);
   const pending = "delivery" in message ? message : undefined;
   const confirmed = "delivery" in message ? undefined : message;
   const selfId = self.id;
@@ -323,7 +324,7 @@ export const MessageRow = memo(function MessageRow({
         <div data-message-body className="col-start-2 min-w-0">
           {readable ? (
             <div className={cn("space-y-1.5 transition-opacity duration-150 motion-reduce:transition-none", pending?.delivery === "sending" && "opacity-65")}>
-              {message.text && <MessageBody text={message.text} />}
+              {message.text && <MessageBody text={message.text} mentions={mentionable} />}
               {message.gif && (
                 <img
                   src={gifMediaUrl(message.gif.url)}
