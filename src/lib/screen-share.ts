@@ -24,6 +24,7 @@ export const DEFAULT_SCREEN_SHARE_QUALITY: ScreenShareQualityId = "720p30";
 export const PREVIEW_LAYER = { width: 640, height: 360, fps: 3, bitrate: 200_000 };
 export const MAX_PREVIEW_STREAMS = 6;
 export const MAX_WATCHED_STREAMS = 25;
+export const WATCH_GRACE_MS = 15_000;
 
 const qualityKey = "ysocial:screen-share-quality";
 
@@ -83,4 +84,19 @@ export function gridLayout(count: number, width: number, height: number, gap: nu
     if (tileWidth > best.tileWidth) best = { columns, rows, tileWidth, tileHeight: Math.floor(tileWidth / aspect) };
   }
   return best;
+}
+
+export function pruneWatching(
+  watching: readonly string[],
+  live: ReadonlySet<string>,
+  missing: Map<string, number>,
+  now: number,
+  grace = WATCH_GRACE_MS,
+) {
+  for (const id of [...missing.keys()]) if (live.has(id) || !watching.includes(id)) missing.delete(id);
+  for (const id of watching) if (!live.has(id) && !missing.has(id)) missing.set(id, now);
+  const kept = watching.filter((id) => live.has(id) || now - (missing.get(id) ?? now) < grace);
+  for (const id of [...missing.keys()]) if (!kept.includes(id)) missing.delete(id);
+  const since = [...missing.values()];
+  return { kept, recheckIn: since.length ? Math.max(0, Math.min(...since) + grace - now) : null };
 }

@@ -23,6 +23,7 @@ import {
   PREVIEW_LAYER,
   hasPreviewLayer,
   parseWatching,
+  pruneWatching,
   sameIds,
   saveScreenShareQuality,
   screenShareQuality,
@@ -110,6 +111,8 @@ let sessionAbort = new AbortController();
 let deafenSync: AttributeSync | null = null;
 let watchingSync: AttributeSync | null = null;
 let watching: string[] = [];
+const missingStreams = new Map<string, number>();
+let watchGrace: ReturnType<typeof setTimeout> | undefined;
 let screen: { video: MediaStreamTrack; audio: MediaStreamTrack | null } | null = null;
 const listeners = new Set<() => void>();
 
@@ -274,7 +277,9 @@ function syncPeople() {
     (stream): stream is VoiceChatStream => stream !== null,
   );
   const live = new Set(streams.filter((stream) => !stream.local).map((stream) => stream.ownerId));
-  const kept = watching.filter((id) => live.has(id));
+  const { kept, recheckIn } = pruneWatching(watching, live, missingStreams, Date.now());
+  clearTimeout(watchGrace);
+  watchGrace = recheckIn === null ? undefined : setTimeout(syncPeople, recheckIn + 50);
   if (!sameIds(kept, watching)) {
     watching = kept;
     applySubscriptions();
@@ -596,6 +601,8 @@ function finish(next: Partial<VoiceChatSession>) {
   watchingSync?.stop();
   watchingSync = null;
   watching = [];
+  missingStreams.clear();
+  clearTimeout(watchGrace);
   stopCapture();
   if (state.pendingShare) discardScreenCapture(state.pendingShare);
   deafened = false;

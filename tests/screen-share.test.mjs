@@ -7,6 +7,7 @@ import {
   gridLayout,
   hasPreviewLayer,
   parseWatching,
+  pruneWatching,
   sameIds,
   saveScreenShareQuality,
   savedScreenShareQuality,
@@ -91,4 +92,22 @@ test("an empty or collapsed stage gives empty tiles", () => {
   assert.deepEqual(gridLayout(0, 1600, 900, 8), { columns: 1, rows: 0, tileWidth: 0, tileHeight: 0 });
   assert.equal(gridLayout(3, 0, 900, 8).tileWidth, 0);
   assert.equal(gridLayout(3, 1600, 0, 8).tileWidth, 0);
+});
+
+test("a watched stream survives a short drop but not a real end", () => {
+  const missing = new Map();
+  assert.deepEqual(pruneWatching(["a", "b"], new Set(["a", "b"]), missing, 0, 1000), { kept: ["a", "b"], recheckIn: null });
+  assert.deepEqual(pruneWatching(["a", "b"], new Set(["a"]), missing, 100, 1000), { kept: ["a", "b"], recheckIn: 1000 });
+  assert.deepEqual(pruneWatching(["a", "b"], new Set(["a"]), missing, 600, 1000), { kept: ["a", "b"], recheckIn: 500 });
+  assert.deepEqual(pruneWatching(["a", "b"], new Set(["a", "b"]), missing, 700, 1000), { kept: ["a", "b"], recheckIn: null });
+  assert.equal(missing.size, 0);
+  pruneWatching(["a", "b"], new Set(["a"]), missing, 2000, 1000);
+  assert.deepEqual(pruneWatching(["a", "b"], new Set(["a"]), missing, 3000, 1000), { kept: ["a"], recheckIn: null });
+  assert.equal(missing.size, 0);
+});
+
+test("unwatched streams leave no grace timers behind", () => {
+  const missing = new Map([["gone", 0]]);
+  assert.deepEqual(pruneWatching(["a"], new Set(), missing, 10, 1000), { kept: ["a"], recheckIn: 1000 });
+  assert.deepEqual([...missing.keys()], ["a"]);
 });
