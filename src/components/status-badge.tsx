@@ -1,9 +1,9 @@
 import { StatusIndicator, statusLabels } from "@/components/status-indicator";
-import { useUserStatus } from "@/lib/user-status";
+import { useUserStatus, type StatusScope } from "@/lib/user-status";
 import { cn } from "@/lib/utils";
 
-export function UserStatusBadge({ userId, className }: { userId: string; className?: string }) {
-  const status = useUserStatus(userId);
+export function UserStatusBadge({ userId, scope, className }: { userId: string; scope?: StatusScope; className?: string }) {
+  const status = useUserStatus(userId, scope);
   if (!status) return null;
   return (
     <span

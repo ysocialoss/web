@@ -44,7 +44,7 @@ export function PersonAvatar({ user, size, className, status = false }: { user: 
       {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" referrerPolicy="no-referrer" />}
       {/* Initials scale with the avatar, so tiny ones (receipts, typing, stacks) stay legible. */}
       <AvatarFallback className="text-[length:38cqw]! leading-none">{nameOf(user).slice(0, 2)}</AvatarFallback>
-      {status && <UserStatusBadge userId={user.id} />}
+      {status && <UserStatusBadge userId={user.id} scope="chat" />}
     </Avatar>
   );
 }

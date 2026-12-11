@@ -6,7 +6,10 @@ import { useShownStatus } from "./presence";
 const REFRESH_MS = 60_000;
 const BATCH = 100;
 
+export type StatusScope = "chat" | undefined;
+
 const statuses = new Map<string, PresenceStatus | null>();
+const keyOf = (scope: StatusScope, id: string) => `${scope ?? "public"}:${id}`;
 const watchers = new Map<string, number>();
 const listeners = new Set<() => void>();
 let interval: ReturnType<typeof setInterval> | undefined;
@@ -17,21 +20,25 @@ function notify() {
 }
 
 async function refresh() {
-  const ids = [...watchers.keys()];
   let changed = false;
-  for (let index = 0; index < ids.length; index += BATCH) {
-    const batch = ids.slice(index, index + BATCH);
-    try {
-      const { statuses: next } = await api.presenceUsers(batch);
-      for (const id of batch) {
-        const status = next[id] ?? null;
-        if (statuses.get(id) !== status) {
-          statuses.set(id, status);
-          changed = true;
+  for (const scope of [undefined, "chat"] as const) {
+    const prefix = keyOf(scope, "");
+    const ids = [...watchers.keys()].filter((key) => key.startsWith(prefix)).map((key) => key.slice(prefix.length));
+    for (let index = 0; index < ids.length; index += BATCH) {
+      const batch = ids.slice(index, index + BATCH);
+      try {
+        const { statuses: next } = await api.presenceUsers(batch, scope);
+        for (const id of batch) {
+          const status = next[id] ?? null;
+          const key = keyOf(scope, id);
+          if (statuses.get(key) !== status) {
+            statuses.set(key, status);
+            changed = true;
+          }
         }
+      } catch {
+        continue;
       }
-    } catch {
-      continue;
     }
   }
   if (changed) notify();
@@ -66,20 +73,20 @@ function stop() {
   window.removeEventListener("focus", onVisible);
 }
 
-function watch(id: string) {
-  const count = watchers.get(id) ?? 0;
-  watchers.set(id, count + 1);
+function watch(key: string) {
+  const count = watchers.get(key) ?? 0;
+  watchers.set(key, count + 1);
   if (count === 0) {
     if (watchers.size === 1) start();
-    if (!statuses.has(id)) queue();
+    if (!statuses.has(key)) queue();
   }
   return () => {
-    const left = (watchers.get(id) ?? 1) - 1;
+    const left = (watchers.get(key) ?? 1) - 1;
     if (left > 0) {
-      watchers.set(id, left);
+      watchers.set(key, left);
       return;
     }
-    watchers.delete(id);
+    watchers.delete(key);
     if (watchers.size === 0) stop();
   };
 }
@@ -91,11 +98,12 @@ function subscribe(listener: () => void) {
   };
 }
 
-export function useUserStatus(userId: string): PresenceStatus | undefined {
+export function useUserStatus(userId: string, scope?: StatusScope): PresenceStatus | undefined {
   const viewerId = useContext(ViewerIdContext);
   const own = useShownStatus();
   const isViewer = userId === viewerId;
-  useEffect(() => (isViewer ? undefined : watch(userId)), [userId, isViewer]);
-  const other = useSyncExternalStore(subscribe, () => statuses.get(userId) ?? undefined, () => undefined);
+  const key = keyOf(scope, userId);
+  useEffect(() => (isViewer ? undefined : watch(key)), [key, isViewer]);
+  const other = useSyncExternalStore(subscribe, () => statuses.get(key) ?? undefined, () => undefined);
   return isViewer ? own : other;
 }
