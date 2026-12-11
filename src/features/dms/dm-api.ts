@@ -46,11 +46,18 @@ const context = z.extend(invite, {
   selfOptedOut: z._default(z.boolean(), false), peerOptedOut: z._default(z.boolean(), false),
 });
 /** Server-written group events; they share the message sequence but carry no ciphertext. */
+const callStatus = z.object({
+  startedAt: z.iso.datetime(),
+  endedAt: z.nullable(z.iso.datetime()),
+  joinedIds: z.array(z.uuid()),
+});
 const systemEvent = z.object({
-  type: z.enum(["created", "added", "removed", "left", "renamed", "promoted", "demoted", "identity_changed"]),
+  type: z.enum(["created", "added", "removed", "left", "renamed", "promoted", "demoted", "identity_changed", "call"]),
   actorId: z.uuid(),
   targetIds: z.optional(z.array(z.uuid())),
   name: z.optional(z.nullable(z.string())),
+  callId: z.optional(z.uuid()),
+  call: z.optional(callStatus),
 });
 export type InviteResponse = Exclude<z.infer<typeof invite>["inviteStatus"], "pending">;
 const message = z.object({
@@ -63,6 +70,7 @@ const message = z.object({
   signature: z.string(),
   kind: z._default(z.enum(["user", "system"]), "user"),
   system: z._default(z.nullable(systemEvent), null),
+  call: z.optional(callStatus),
   envelope: z._default(z.nullable(z.string()), null),
   sequence: z.string().check(z.regex(/^[1-9][0-9]{0,18}$/)),
   createdAt: z.iso.datetime(),
