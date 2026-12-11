@@ -2,12 +2,12 @@ import { useEffect, useRef, type RefObject } from "react";
 
 type Acknowledge = (ids: string[], signal: AbortSignal) => Promise<unknown>;
 
-export function useVisibleMessageReads(list: RefObject<HTMLOListElement | null>, read: Acknowledge) {
+export function useVisibleMessageReads(list: RefObject<HTMLOListElement | null>, read: Acknowledge, held: ReadonlySet<string>, ready: boolean) {
   const acknowledged = useRef(new Set<string>());
   const pending = useRef(new Set<string>());
 
   useEffect(() => {
-    if (!list.current || typeof IntersectionObserver === "undefined") return;
+    if (!ready || !list.current || typeof IntersectionObserver === "undefined") return;
     const element = list.current;
     const controller = new AbortController();
     const seen = acknowledged.current;
@@ -50,7 +50,7 @@ export function useVisibleMessageReads(list: RefObject<HTMLOListElement | null>,
       if (document.hidden) return;
       for (const { isIntersecting, target } of entries) {
         const id = target.getAttribute("data-readable-message");
-        if (isIntersecting && id && !seen.has(id)) queued.add(id);
+        if (isIntersecting && id && !seen.has(id) && !held.has(id)) queued.add(id);
       }
       schedule();
     });
@@ -94,5 +94,60 @@ export function useVisibleMessageReads(list: RefObject<HTMLOListElement | null>,
       mutations.disconnect();
       document.removeEventListener("visibilitychange", observeVisible);
     };
-  }, [list, read]);
+  }, [list, read, held, ready]);
+}
+
+const VIEWED_RATIO = 0.5;
+const BOTTOM_SLACK = 64;
+const POLL_MS = 300;
+const BATCH = 40;
+
+export function useHeldReads(
+  list: RefObject<HTMLOListElement | null>,
+  scroller: HTMLElement,
+  held: Set<string>,
+  commit: (ids: string[]) => Promise<unknown>,
+) {
+  useEffect(() => {
+    if (!held.size) return;
+    const viewed = new Set<string>();
+    let busy = false;
+    const release = async (ids: string[]) => {
+      for (let index = 0; index < ids.length; index += BATCH) {
+        const batch = ids.slice(index, index + BATCH);
+        try {
+          await commit(batch);
+          for (const id of batch) {
+            held.delete(id);
+            viewed.delete(id);
+          }
+        } catch {
+          return;
+        }
+      }
+    };
+    const check = async () => {
+      const element = list.current;
+      if (busy || !element || document.hidden || !held.size) return;
+      const frame = scroller.getBoundingClientRect();
+      for (const row of element.children) {
+        const id = row.getAttribute("data-readable-message");
+        if (!id || !held.has(id)) continue;
+        const box = row.getBoundingClientRect();
+        const shown = Math.min(box.bottom, frame.bottom) - Math.max(box.top, frame.top);
+        if (box.height > 0 && shown / box.height >= VIEWED_RATIO) viewed.add(id);
+      }
+      if (scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop < BOTTOM_SLACK) {
+        busy = true;
+        await release([...held]);
+        busy = false;
+      }
+    };
+    const timer = setInterval(() => void check(), POLL_MS);
+    return () => {
+      clearInterval(timer);
+      const leaving = [...viewed].filter((id) => held.has(id));
+      if (leaving.length) void release(leaving);
+    };
+  }, [list, scroller, held, commit]);
 }

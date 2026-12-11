@@ -166,6 +166,8 @@ export const dmApi = {
   setMessaging: (device: LocalDevice, enabled: boolean) =>
     request("/preferences", z.undefined(), { method: "PUT", body: { deviceId: device.id, enabled }, device, binding: enabled ? "on" : "off" }),
   mutedIds: (signal?: AbortSignal) => request("/muted", z.object({ ids: z.array(z.uuid()) }), { signal }),
+  unreadMessages: (id: string, signal?: AbortSignal) =>
+    request(`${conversationPath(id)}/unread-messages`, z.object({ ids: z.array(z.string()) }), { signal }),
   mute: (id: string, muted: boolean) =>
     request(`${conversationPath(id)}/mute`, z.undefined(), { method: "PUT", body: { muted } }),
   unread: (signal?: AbortSignal) => request("/unread", z.object({ unread: z.number(), requests: z.number() }), { signal }),
