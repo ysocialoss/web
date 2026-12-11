@@ -63,6 +63,7 @@ import { useGoBack } from "@/hooks/use-go-back";
 import { NotificationsProvider } from "@/features/notifications/notifications-context";
 import { NamePaintPreferencesContext } from "@/features/profile/paint-visibility";
 import { DmUnreadProvider } from "@/features/dms/dm-unread";
+import { usePresenceSync } from "@/lib/presence";
 import { ActivityPage, NotificationsPage } from "@/features/notifications/notifications";
 import { ChangelogDialog } from "@/features/changelog/changelog-dialog";
 import { UpdateBanner } from "@/features/changelog/update-banner";
@@ -129,6 +130,8 @@ function AppShell() {
     [namePaintsDisabled, namePaintAnimationsDisabled],
   );
   useSearchShortcut();
+  const chatEnabled = !!auth.session?.authenticated && !auth.session.needsOnboarding && !auth.session.pendingApproval && !auth.session.ban;
+  usePresenceSync(chatEnabled ? viewerId : null);
   useEffect(() => stopVoice, [viewerId]);
   // A voice chat belongs to the account that joined it.
   useEffect(() => () => void leaveVoiceChat(), [viewerId]);

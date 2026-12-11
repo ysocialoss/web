@@ -8,6 +8,8 @@ const eventSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("typing"), id: z.uuid(), userId: z.uuid() }),
   z.object({ type: z.literal("notifications") }),
   z.object({ type: z.literal("previews"), hidden: z.boolean() }),
+  z.object({ type: z.literal("status"), status: z.enum(["online", "idle", "dnd", "offline"]) }),
+  z.object({ type: z.literal("call"), id: z.uuid() }),
 ]);
 export type DmLiveEvent = z.infer<typeof eventSchema> | { type: "offline" };
 type Listener = (event: DmLiveEvent) => void;
