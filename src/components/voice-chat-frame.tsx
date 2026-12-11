@@ -4,12 +4,14 @@ import { Link, useLocation } from "react-router";
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 import NumberFlow from "@number-flow/react";
-import { ChevronUp, Maximize2, Mic, PhoneOff, Volume2, X } from "lucide-react";
+import { ChevronUp, Maximize2, Mic, Phone, PhoneOff, Volume2, X } from "lucide-react";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
-import { useChatCall } from "@/features/dms/dm-calls";
+import { dropMyRing, useChatCall, useChatCalls, type ChatCall } from "@/features/dms/dm-calls";
+import { api } from "@/lib/api";
 import { setVoiceChatLarge, useVoiceChatDock, useVoiceChatFullscreenRequests, useVoiceChatListDock } from "@/lib/voice-chat-ui";
 import { RingingAvatar } from "./ringing-tile";
 import { SpeakerAvatar } from "./speaker-avatar";
@@ -21,6 +23,7 @@ import {
   enableVoiceChatAudio,
   endVoiceChat,
   leaveVoiceChat,
+  joinDmCall,
   kickVotesNeeded,
   useVoiceChat,
   type VoiceChatSession,
@@ -53,6 +56,50 @@ function statusLine(chat: VoiceChatSession) {
   }
 }
 
+function IncomingCallBar({ call }: { call: ChatCall }) {
+  const caller = call.participants.find((user) => user.id === call.startedBy) ?? call.participants[0];
+  const title = caller ? caller.displayName || caller.handle : "Call";
+  return (
+    <div className="flex items-center gap-2 py-2 pr-2 pl-3">
+      <span className="flex shrink-0 -space-x-2" aria-hidden="true">
+        {call.participants.slice(0, 5).map((user) => (
+          <Avatar key={user.id} userId={user.id} hatless className="size-7 ring-2 ring-card">
+            {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" referrerPolicy="no-referrer" />}
+            <AvatarFallback className="text-[0.6rem]">{(user.displayName || user.handle).slice(0, 2)}</AvatarFallback>
+          </Avatar>
+        ))}
+      </span>
+      <span className="sr-only" aria-live="polite">{title} is calling</span>
+      <span className="min-w-0 flex-1" />
+      <IconButton
+        label="Decline the call"
+        type="button"
+        variant="destructive"
+        size="icon-lg"
+        className="h-auto min-h-10 w-12 rounded-lg bg-destructive text-white hover:bg-destructive/85"
+        onClick={() => {
+          dropMyRing(call.conversationId);
+          void api.declineDmCall(call.conversationId).catch(() => undefined);
+        }}
+      >
+        <PhoneOff />
+      </IconButton>
+      <IconButton
+        label="Accept the call"
+        type="button"
+        size="icon-lg"
+        className="h-auto min-h-10 w-12 rounded-lg bg-green-600 text-black hover:bg-green-600/85"
+        onClick={() => {
+          dropMyRing(call.conversationId);
+          void joinDmCall({ conversationId: call.conversationId, title }, false);
+        }}
+      >
+        <Phone />
+      </IconButton>
+    </div>
+  );
+}
+
 /**
  * While in a voice chat, a floating bar holds the controls and the avatar stack opens the
  * full-screen call view. Mounted once in the app shell, outside the routes, so navigating
@@ -75,6 +122,9 @@ export function VoiceChatFrame({ viewerId }: { viewerId: string | null }) {
   const inline = chat.dmId !== null && pathname === `/messages/${chat.dmId}`;
   const barRef = useRef<HTMLDivElement>(null);
   const active = isActive(chat.status);
+  const calls = useChatCalls();
+  const incoming = calls.find((call) => call.myRingUntil !== null && pathname !== `/messages/${call.conversationId}` && !(active && chat.dmId === call.conversationId));
+  const direct = chat.dmId !== null;
   const shown = chat.status !== "idle";
   const fullscreen =
     shown && fullscreenState !== null && fullscreenState.postId === callKey && fullscreenState.path === pathname;
@@ -201,7 +251,7 @@ export function VoiceChatFrame({ viewerId }: { viewerId: string | null }) {
           className="group/open relative shrink-0 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span className="flex shrink-0 -space-x-2">
-            {chat.people.slice(0, 3).map((person) => (
+            {chat.people.slice(0, direct ? 5 : 3).map((person) => (
               <SpeakerAvatar key={person.id} person={person} className="size-7" />
             ))}
             {!chat.people.length && (
@@ -227,7 +277,7 @@ export function VoiceChatFrame({ viewerId }: { viewerId: string | null }) {
           onClick={() => setExpanded((open) => !open)}
           className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <span className="min-w-0 flex-1">
+          <span className={cn("min-w-0 flex-1", direct && "sr-only")}>
             <span className="block truncate text-sm font-medium">{chat.title || "Voice chat"}</span>
             <span className="flex items-center gap-1.5 text-xs text-muted-foreground" aria-live="polite">
               {chat.status === "live" ? (
@@ -317,9 +367,24 @@ export function VoiceChatFrame({ viewerId }: { viewerId: string | null }) {
       </AnimatePresence>
       <div
         style={reading ? { left: reading.left, width: reading.width, right: "auto" } : undefined}
-        className="pointer-events-none fixed inset-x-0 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-[45] flex justify-center px-4 md:bottom-6"
+        className="pointer-events-none fixed inset-x-0 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-[45] flex flex-col items-center gap-2 px-4 md:bottom-6"
       >
         <AnimatePresence onExitComplete={() => setExpanded(false)}>
+          {incoming && !fullscreen && !docked && (
+            <m.div
+              key="incoming-call"
+              role="region"
+              aria-label="Incoming call"
+              data-incoming-call=""
+              initial={{ opacity: 0, scale: 0.96 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.96 }}
+              transition={spring}
+              className="pointer-events-auto relative w-full max-w-sm rounded-2xl border bg-card/95 text-card-foreground shadow-lg backdrop-blur-xl"
+            >
+              <IncomingCallBar call={incoming} />
+            </m.div>
+          )}
           {shown && !fullscreen && !docked && !inline && (
             <m.div
               key="voice-chat-bar"
@@ -339,6 +404,13 @@ export function VoiceChatFrame({ viewerId }: { viewerId: string | null }) {
           )}
         </AnimatePresence>
       </div>
+      {docked && incoming && !fullscreen &&
+        createPortal(
+          <div role="region" aria-label="Incoming call" data-incoming-call="" className="mt-3 border-t pt-3 text-card-foreground">
+            <IncomingCallBar call={incoming} />
+          </div>,
+          dock,
+        )}
       {docked &&
         shown &&
         !fullscreen &&

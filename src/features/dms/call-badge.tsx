@@ -1,15 +1,21 @@
 import type { ReactNode } from "react";
-import { Volume2 } from "lucide-react";
+import { Phone, Volume2 } from "lucide-react";
 import { useVoiceChatSelector } from "@/lib/voice-chat";
 import { cn } from "@/lib/utils";
 import { useChatCalls } from "./dm-calls";
 
+export function RingingPhone({ className }: { className?: string }) {
+  return <Phone aria-hidden="true" className={cn("animate-[phone-shake_1.4s_ease-in-out_infinite] fill-current motion-reduce:animate-none", className)} />;
+}
+
 export function useCallBadgeState() {
-  const live = useChatCalls().length > 0;
+  const calls = useChatCalls();
+  const live = calls.length > 0;
+  const ringing = calls.some((call) => call.myRingUntil !== null);
   const joined = useVoiceChatSelector(
     (session) => session.dmId !== null && (session.status === "live" || session.status === "connecting" || session.status === "reconnecting"),
   );
-  return joined ? "joined" : live ? "live" : null;
+  return joined ? "joined" : ringing ? "ringing" : live ? "live" : null;
 }
 
 export function CallBadge({ className }: { className?: string }) {
@@ -18,15 +24,15 @@ export function CallBadge({ className }: { className?: string }) {
   return (
     <span
       role="img"
-      aria-label={state === "joined" ? "You are in a call" : "A call is in progress"}
+      aria-label={state === "joined" ? "You are in a call" : state === "ringing" ? "Incoming call" : "A call is in progress"}
       data-call-badge={state}
       className={cn(
         "grid h-4 min-w-4 place-items-center rounded-full ring-2 ring-background",
-        state === "joined" ? "bg-green-600 text-black" : "bg-foreground text-background",
+        state === "joined" ? "bg-green-600 text-black" : state === "ringing" ? "bg-background text-green-500" : "bg-foreground text-background",
         className,
       )}
     >
-      <Volume2 aria-hidden="true" className="size-2.5" />
+      {state === "ringing" ? <RingingPhone className="size-2.5" /> : <Volume2 aria-hidden="true" className="size-2.5" />}
     </span>
   );
 }

@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { Phone, PhoneOff } from "lucide-react";
+import { Maximize2, Phone, PhoneOff } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -9,6 +9,7 @@ import { DeafenControl, MicControl, Tip, controlGroup } from "@/components/voice
 import { PersonBadges } from "@/components/voice-chat-person";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { requestVoiceChatFullscreen } from "@/lib/voice-chat-ui";
 import { joinDmCall, leaveVoiceChat, useVoiceChat, type VoiceChatSession } from "@/lib/voice-chat";
 import { dropMyRing, useChatCall } from "./dm-calls";
 import { UserHover } from "./message-row";
@@ -112,6 +113,21 @@ export function CallBanner({ id, title, showTitle }: { id: string; title: string
       <div className="flex items-center gap-2 px-4 pt-3 text-sm" aria-live="polite">
         <span className="font-medium">{heading}</span>
         {showTitle && <span className="min-w-0 truncate text-white/60">{title}</span>}
+        {inCall && (
+          <Tip label="Full screen">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Open the call full screen"
+              data-call-banner-fullscreen=""
+              className="ml-auto text-white/70 hover:bg-white/10 hover:text-white"
+              onClick={requestVoiceChatFullscreen}
+            >
+              <Maximize2 aria-hidden="true" />
+            </Button>
+          </Tip>
+        )}
       </div>
       <ul aria-label="In this call" className="my-auto flex flex-wrap items-start justify-center gap-5 px-4 sm:gap-7">
         {inCall

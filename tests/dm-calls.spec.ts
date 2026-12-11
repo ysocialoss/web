@@ -67,11 +67,15 @@ test("a called person sees the speaker icon, a join prompt and can decline", asy
 
   calls = [call({ myRingMs: 30_000 })];
   live().send(JSON.stringify({ type: "call", id: callId }));
-  await expect(row.locator("[data-dm-call-indicator=live]")).toBeVisible();
-  await expect(page.locator("[data-call-badge=live]:visible").first()).toBeVisible();
+  await expect(row.locator("[data-dm-call-indicator=ringing]")).toBeVisible();
+  await expect(page.locator("[data-call-badge=ringing]:visible").first()).toBeVisible();
   await expect(row.getByText(/unread/)).toHaveCount(0);
 
+  const incoming = page.getByRole("region", { name: "Incoming call" }).first();
+  await expect(incoming.getByRole("button", { name: "Accept the call" })).toBeVisible();
+  await expect(incoming.getByRole("button", { name: "Decline the call" })).toBeVisible();
   await row.click();
+  await expect(page.getByRole("region", { name: "Incoming call" })).toHaveCount(0);
   const banner = page.getByRole("region", { name: "Call" });
   await expect(banner).toContainText("Bob is calling");
   await banner.getByRole("button", { name: "Decline" }).click();

@@ -15,7 +15,7 @@ import { ChatActionsDrawer, useLongPress } from "./chat-actions-drawer";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useVoiceChatSelector } from "@/lib/voice-chat";
 import { useChatCalls } from "./dm-calls";
-import { BadgeCycle } from "./call-badge";
+import { BadgeCycle, RingingPhone } from "./call-badge";
 import { setVoiceChatListDock } from "@/lib/voice-chat-ui";
 
 type Filter = "all" | "requests" | "unread";
@@ -181,8 +181,19 @@ export function ConversationList({
                 <span className="flex shrink-0 flex-col items-end gap-1">
                   {lastMessageAt && <time dateTime={lastMessageAt} className="text-[0.65rem] text-muted-foreground group-hover:invisible group-focus-within:invisible">{shortTime(lastMessageAt)}</time>}
                   {(() => {
-                    const inCall = calls.some((call) => call.conversationId === id);
-                    const indicator = inCall ? (
+                    const own = calls.find((call) => call.conversationId === id);
+                    const inCall = own !== undefined;
+                    const ringing = own?.myRingUntil != null && joined !== id;
+                    const indicator = ringing ? (
+                      <span
+                        role="img"
+                        aria-label="Incoming call"
+                        data-dm-call-indicator="ringing"
+                        className="grid size-5 place-items-center rounded-full bg-muted text-green-500"
+                      >
+                        <RingingPhone className="size-3" />
+                      </span>
+                    ) : inCall ? (
                       <span
                         role="img"
                         aria-label={joined === id ? "You are in the call" : "Call in progress"}

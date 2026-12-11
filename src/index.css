@@ -124,6 +124,12 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+@keyframes phone-shake {
+  0%, 55%, 100% { transform: rotate(0); }
+  5%, 15%, 25%, 35%, 45% { transform: rotate(-16deg); }
+  10%, 20%, 30%, 40%, 50% { transform: rotate(16deg); }
+}
+
 @keyframes badge-swap {
   0%,
   40% {
