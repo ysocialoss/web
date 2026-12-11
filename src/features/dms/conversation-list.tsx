@@ -1,11 +1,12 @@
-import { useMemo, useState, type ReactElement } from "react";
-import { Ban, Mail, Plus, ShieldCheck, Volume2, X } from "lucide-react";
+import { useMemo, useState, type ReactElement, type ReactNode } from "react";
+import { Ban, Bell, BellOff, Mail, Plus, ShieldCheck, Volume2, X } from "lucide-react";
 import { NavLink } from "react-router";
 import { DisplayName } from "@/components/display-name";
 import { IconButton, IconLink } from "@/components/ui/icon-button";
 import { JellyRadio } from "@/components/ui/jelly-radio";
 import { cn } from "@/lib/utils";
-import { requestLimit, type Conversation } from "./dm-api";
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
+import { dmApi, requestLimit, type Conversation } from "./dm-api";
 import type { LocalDevice } from "./dm-crypto";
 import { countLabel } from "./dm-unread";
 import { nameOf, PersonAvatar } from "./message-row";
@@ -38,6 +39,21 @@ const blockedByMe = (conversation: Conversation, userId: string) =>
 // Requests and group invites wait under Requests, so Unread only counts chats you're in.
 const unreadChat = (conversation: Conversation, userId: string) =>
   conversation.unread > 0 && !blockedByMe(conversation, userId) && !incoming(conversation, userId);
+
+function RowMenu({ enabled, muted, onToggle, children }: { enabled: boolean; muted: boolean; onToggle: () => void; children: ReactNode }) {
+  if (!enabled) return <div className="group relative">{children}</div>;
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger render={<div className="group relative" />}>{children}</ContextMenuTrigger>
+      <ContextMenuContent>
+        <ContextMenuItem onClick={onToggle}>
+          {muted ? <Bell aria-hidden="true" /> : <BellOff aria-hidden="true" />}
+          {muted ? "Unmute conversation" : "Mute conversation"}
+        </ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
+  );
+}
 
 export function ConversationList({
   conversations, error, userId, device, typing, pendingDevices, onNew, onClose, onChange, renderCloseConfirmation,
@@ -162,7 +178,7 @@ export function ConversationList({
             : group ? `${conversation.members.length} people`
             : `@${peer.handle}`;
           return (
-            <div key={id} className="group relative">
+            <RowMenu key={id} enabled={!mobile} muted={conversation.muted} onToggle={() => void dmApi.mute(id, !conversation.muted).then(onChange).catch(() => undefined)}>
               <NavLink
                 to={`/messages/${id}`}
                 {...longPress(conversation)}
@@ -172,6 +188,7 @@ export function ConversationList({
                 <span className="min-w-0 flex-1">
                   <span className={cn("block truncate text-sm", unread > 0 ? "font-semibold" : "font-medium")}>
                     {group ? groupTitle(conversation.name, conversation.members, userId) : <DisplayName user={peer} name={nameOf(peer)} />}
+                    {conversation.muted && <BellOff aria-label="Muted" className="ml-1.5 inline size-3 align-[-1px] text-muted-foreground" />}
                   </span>
                   <span className={cn("flex items-center gap-1 truncate text-xs", unread > 0 || isTyping ? "text-foreground" : "text-muted-foreground", isTyping && "italic")}>
                     {blocked && <Ban aria-hidden="true" className="size-3 shrink-0" />}
@@ -217,7 +234,7 @@ export function ConversationList({
                   <X aria-hidden="true" />
                 </IconButton>
               </div>
-            </div>
+            </RowMenu>
           );
         })}
       </nav>

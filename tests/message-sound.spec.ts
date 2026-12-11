@@ -58,3 +58,17 @@ test("a new message outside the open chat is looked up for the sound", async ({ 
   live().send(JSON.stringify({ type: "conversation", id: groupId, roster: false }));
   await expect.poll(() => lookups).toBeGreaterThan(before);
 });
+
+test("right-clicking a chat offers to mute it", async ({ page }) => {
+  await setup(page);
+  let body: unknown;
+  await page.route(`**/api/dms/conversations/${groupId}/mute`, (route) => {
+    body = route.request().postDataJSON();
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto("/messages");
+  const row = page.getByRole("link", { name: /Crew/ });
+  await row.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Mute conversation" }).click();
+  await expect.poll(() => body).toEqual({ muted: true });
+});

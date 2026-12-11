@@ -33,6 +33,7 @@ const conversation = z.extend(invite, {
   peer: z._default(z.nullable(user), null), members: z._default(z.array(member), []),
   lastMessageAt: z.nullable(z.iso.datetime()),
   unread: z._default(z.int().check(z.nonnegative()), 0), requestSent: z._default(z.int().check(z.nonnegative()), 0),
+  muted: z._default(z.boolean(), false),
 });
 const contextMember = z.extend(member, {
   joinedSequence: z._default(z.string(), "0"), receives: z._default(z.boolean(), true),
@@ -164,6 +165,9 @@ export const dmApi = {
     request("/preferences/read-receipts", z.undefined(), { method: "PUT", body: { enabled } }),
   setMessaging: (device: LocalDevice, enabled: boolean) =>
     request("/preferences", z.undefined(), { method: "PUT", body: { deviceId: device.id, enabled }, device, binding: enabled ? "on" : "off" }),
+  mutedIds: (signal?: AbortSignal) => request("/muted", z.object({ ids: z.array(z.uuid()) }), { signal }),
+  mute: (id: string, muted: boolean) =>
+    request(`${conversationPath(id)}/mute`, z.undefined(), { method: "PUT", body: { muted } }),
   unread: (signal?: AbortSignal) => request("/unread", z.object({ unread: z.number(), requests: z.number() }), { signal }),
   open: (handle: string, device: LocalDevice) =>
     request("/conversations", z.object({ id: z.uuid(), peerId: z.uuid() }), {

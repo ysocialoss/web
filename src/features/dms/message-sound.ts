@@ -20,6 +20,10 @@ export function useMessageSound(userId: string | null, handle: string | null) {
     const controller = new AbortController();
     const seen = new Set<string>();
     const wanted = handle?.toLowerCase() ?? null;
+    let muted = new Set<string>();
+    const loadMuted = () => {
+      dmApi.mutedIds(controller.signal).then(({ ids }) => { muted = new Set(ids); }).catch(() => undefined);
+    };
     async function consider(conversationId: string) {
       const signal = controller.signal;
       const local = await readLocalDevice(userId!);
@@ -41,9 +45,11 @@ export function useMessageSound(userId: string | null, handle: string | null) {
       }
       if (!signal.aborted) playMessageSound();
     }
+    loadMuted();
     const unsubscribe = subscribeDm(userId, (event) => {
+      if (event.type === "ready" || (event.type === "conversation" && event.roster)) loadMuted();
       if (event.type !== "conversation" || event.message || event.read || event.receipts || event.roster) return;
-      if (watching(event.id) || isDoNotDisturb()) return;
+      if (muted.has(event.id) || watching(event.id) || isDoNotDisturb()) return;
       void consider(event.id).catch(() => undefined);
     });
     return () => {
