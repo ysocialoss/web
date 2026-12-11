@@ -649,15 +649,17 @@ export const setHostMuted = (userId: string, muted: boolean) =>
 export const voteToKick = (userId: string, vote: boolean) =>
   act((postId) => api.voteToKickFromVoiceChat(postId, userId, vote));
 
-/** How many votes remove someone: more than half of the others, and at least two. */
+/** How many votes remove someone: three quarters of the others, and at least two. */
 export function kickVotesNeeded(people: number) {
   const others = people - 1;
-  const needed = Math.max(2, Math.floor(others / 2) + 1);
+  const needed = Math.max(2, Math.ceil(others * 0.75));
   return others >= needed ? needed : null;
 }
 
 if (import.meta.hot) {
   import.meta.hot.dispose(() => {
+    window.removeEventListener("beforeunload", onBeforeUnload);
+    window.removeEventListener("pagehide", onPageHide);
     generation++;
     void room?.disconnect();
     room = null;
