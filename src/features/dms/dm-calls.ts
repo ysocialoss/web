@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { api, type DmCall } from "@/lib/api";
-import { startRinging, stopRinging } from "@/lib/ring-sound";
+import { startRinging, stopRinging, unlockRingtone } from "@/lib/ring-sound";
 import { useVoiceChatSelector } from "@/lib/voice-chat";
 import { subscribeDm } from "./dm-live";
 
@@ -106,6 +106,7 @@ export function useIncomingRing() {
   const calls = useChatCalls();
   const joined = useVoiceChatSelector((session) => (session.status === "idle" || session.status === "ended" || session.status === "error" ? null : session.dmId));
   const ringing = calls.some((call) => call.myRingUntil !== null && call.conversationId !== joined);
+  useEffect(() => unlockRingtone(), []);
   useEffect(() => {
     if (!ringing) return;
     startRinging();

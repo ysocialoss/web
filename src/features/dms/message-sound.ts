@@ -10,35 +10,41 @@ import { readLocalDevice } from "./dm-storage";
 const FRESH_MS = 60_000;
 const REMEMBERED = 200;
 
+function watching(conversationId: string) {
+  return location.pathname === `/messages/${conversationId}` && document.hasFocus() && !document.hidden;
+}
+
 export function useMessageSound(userId: string | null, handle: string | null) {
   useEffect(() => {
     if (!userId) return;
     const controller = new AbortController();
     const seen = new Set<string>();
     const wanted = handle?.toLowerCase() ?? null;
-    let device: ReturnType<typeof readLocalDevice> | undefined;
-    async function consider(conversationId: string, messageId: string) {
+    async function consider(conversationId: string) {
       const signal = controller.signal;
-      device ??= readLocalDevice(userId!);
-      const local = await device;
+      const local = await readLocalDevice(userId!);
       if (!local || signal.aborted) return;
-      const { message } = await dmApi.message(conversationId, messageId, local, signal);
-      if (message.senderId === userId || message.kind === "system" || message.system || message.editedAt) return;
-      if (Date.now() - Date.parse(message.createdAt) > FRESH_MS) return;
-      const watching = location.pathname === `/messages/${conversationId}` && document.hasFocus() && !document.hidden;
-      if (watching || isDoNotDisturb()) return;
+      const { messages } = await dmApi.messages(conversationId, local, undefined, signal);
+      const newest = messages.reduce<(typeof messages)[number] | undefined>(
+        (best, message) => !best || BigInt(message.sequence) > BigInt(best.sequence) ? message : best, undefined);
+      if (!newest || seen.has(newest.id)) return;
+      seen.add(newest.id);
+      if (seen.size > REMEMBERED) seen.delete(seen.values().next().value!);
+      if (newest.senderId === userId || newest.kind === "system" || newest.system) return;
+      if (Date.now() - Date.parse(newest.createdAt) > FRESH_MS) return;
+      if (newest.readBy.some((receipt) => receipt.userId === userId)) return;
+      if (watching(conversationId) || isDoNotDisturb()) return;
       const context = await readContext(conversationId, local, signal);
       if (context.kind === "group") {
-        const [opened] = await decryptPage(conversationId, local, context, [message]);
+        const [opened] = await decryptPage(conversationId, local, context, [newest]);
         if (!wanted || !opened?.text || !findMentions(opened.text).some((match) => match.handle === wanted)) return;
       }
       if (!signal.aborted) playMessageSound();
     }
     const unsubscribe = subscribeDm(userId, (event) => {
-      if (event.type !== "conversation" || !event.message || seen.has(event.message)) return;
-      seen.add(event.message);
-      if (seen.size > REMEMBERED) seen.delete(seen.values().next().value!);
-      void consider(event.id, event.message).catch(() => undefined);
+      if (event.type !== "conversation" || event.message || event.read || event.receipts || event.roster) return;
+      if (watching(event.id) || isDoNotDisturb()) return;
+      void consider(event.id).catch(() => undefined);
     });
     return () => {
       controller.abort();
