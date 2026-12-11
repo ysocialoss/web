@@ -67,8 +67,12 @@ function toDevices(list: MediaDeviceInfo[], kind: MediaDeviceKind, fallback: str
 }
 
 function defaultName(list: MediaDeviceInfo[], kind: MediaDeviceKind) {
+  const real = list.filter((device) => device.kind === kind && device.deviceId !== "default" && device.deviceId !== "communications");
   const found = list.find((device) => device.kind === kind && device.deviceId === "default");
-  return found?.label.replace(/^default\s*-\s*/i, "") ?? "";
+  const named = found?.label.replace(/^default\s*(-\s*)?/i, "").trim();
+  if (named) return named;
+  const sibling = found?.groupId ? real.find((device) => device.groupId === found.groupId) : undefined;
+  return (sibling ?? real[0])?.label ?? "";
 }
 
 export function useAudioDevices() {
