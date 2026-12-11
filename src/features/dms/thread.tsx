@@ -673,42 +673,6 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
         </div>
       </Collapse>
 
-      {group && context?.inviteStatus === "pending" && !locked && (
-        <div className="flex shrink-0 flex-col gap-3 border-b border-border bg-muted/30 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0 text-sm">
-            <p className="font-medium">{inviter ? `${nameOf(inviter)} added you to this group` : "You were added to this group"}</p>
-            <p className="text-xs text-muted-foreground">Accept to send messages. Declining leaves the group.</p>
-          </div>
-          <div className="flex shrink-0 gap-2">
-            <Button size="sm" disabled={responding} onClick={() => void respond("accepted")}>Accept</Button>
-            <Button size="sm" variant="outline" disabled={responding} onClick={() => void respond("declined")}>Decline</Button>
-          </div>
-        </div>
-      )}
-      {!group && context?.inviteStatus === "pending" && !locked && context.invitedBy !== device.userId && (
-        <div className="flex shrink-0 flex-col gap-3 border-b border-border bg-muted/30 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0 text-sm">
-            <p className="font-medium">@{context.peer.handle} wants to message you</p>
-            <p className="text-xs text-muted-foreground">They can send up to {requestLimit} messages until you accept. Declining blocks messages between you two.</p>
-          </div>
-          <div className="flex shrink-0 gap-2">
-            <Button size="sm" disabled={responding} onClick={() => void respond("accepted")}>Accept</Button>
-            <Button size="sm" variant="outline" disabled={responding} onClick={() => void respond("declined")}>
-              <Ban aria-hidden="true" /> Decline
-            </Button>
-          </div>
-        </div>
-      )}
-      {blocker && !locked && (
-        <div className="flex shrink-0 flex-col gap-3 border-b border-border bg-muted/30 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0 text-sm">
-            <p className="font-medium">You blocked messages from @{context.peer.handle}</p>
-            <p className="text-xs text-muted-foreground">Neither of you can send messages. Unblock to talk again.</p>
-          </div>
-          <Button size="sm" variant="outline" disabled={responding} onClick={() => void unblock()}>Unblock</Button>
-        </div>
-      )}
-
       <div className="relative flex min-h-0 flex-1 flex-col">
         <div ref={setScroller} onScroll={(event) => {
           const element = event.currentTarget;
@@ -766,6 +730,42 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
         <Button type="button" variant="ghost" size="sm" onClick={() => refreshNow()}>Retry</Button>
       </div>}
       {actionError && <p role="alert" className="shrink-0 px-4 py-1 text-xs text-destructive">{actionError}</p>}
+
+      {group && context?.inviteStatus === "pending" && !locked && (
+        <div className="flex shrink-0 flex-col gap-3 border-t border-border bg-muted/30 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 text-sm">
+            <p className="font-medium">{inviter ? `${nameOf(inviter)} added you to this group` : "You were added to this group"}</p>
+            <p className="text-xs text-muted-foreground">Accept to send messages. Declining leaves the group.</p>
+          </div>
+          <div className="flex shrink-0 gap-2">
+            <Button size="sm" disabled={responding} onClick={() => void respond("accepted")}>Accept</Button>
+            <Button size="sm" variant="outline" disabled={responding} onClick={() => void respond("declined")}>Decline</Button>
+          </div>
+        </div>
+      )}
+      {!group && context?.inviteStatus === "pending" && !locked && context.invitedBy !== device.userId && (
+        <div className="flex shrink-0 flex-col gap-3 border-t border-border bg-muted/30 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 text-sm">
+            <p className="font-medium">@{context.peer.handle} wants to message you</p>
+            <p className="text-xs text-muted-foreground">They can send up to {requestLimit} messages until you accept. Declining blocks messages between you two.</p>
+          </div>
+          <div className="flex shrink-0 gap-2">
+            <Button size="sm" disabled={responding} onClick={() => void respond("accepted")}>Accept</Button>
+            <Button size="sm" variant="outline" disabled={responding} onClick={() => void respond("declined")}>
+              <Ban aria-hidden="true" /> Decline
+            </Button>
+          </div>
+        </div>
+      )}
+      {blocker && !locked && (
+        <div className="flex shrink-0 flex-col gap-3 border-t border-border bg-muted/30 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 text-sm">
+            <p className="font-medium">You blocked messages from @{context.peer.handle}</p>
+            <p className="text-xs text-muted-foreground">Neither of you can send messages. Unblock to talk again.</p>
+          </div>
+          <Button size="sm" variant="outline" disabled={responding} onClick={() => void unblock()}>Unblock</Button>
+        </div>
+      )}
 
       {asked && !needsDevice && !paused && (
         <div role="status" className="mb-2 flex shrink-0 items-start gap-3 border-y border-border bg-muted px-3 py-3 sm:px-4">
