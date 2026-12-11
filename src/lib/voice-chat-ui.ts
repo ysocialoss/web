@@ -44,6 +44,28 @@ export function useVoiceChatDock() {
   );
 }
 
+let listDock: HTMLElement | null = null;
+const listDockListeners = new Set<() => void>();
+
+export function setVoiceChatListDock(next: HTMLElement | null) {
+  if (listDock === next) return;
+  listDock = next;
+  for (const listener of listDockListeners) listener();
+}
+
+export function useVoiceChatListDock() {
+  return useSyncExternalStore(
+    (listener) => {
+      listDockListeners.add(listener);
+      return () => {
+        listDockListeners.delete(listener);
+      };
+    },
+    () => listDock,
+    () => null,
+  );
+}
+
 let fullscreenRequests = 0;
 const fullscreenListeners = new Set<() => void>();
 
