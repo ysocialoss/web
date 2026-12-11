@@ -170,6 +170,19 @@ const voiceChatStateSchema = z.object({
 });
 export type VoiceChatState = z.infer<typeof voiceChatStateSchema>;
 const voiceChatTokenSchema = z.object({ url: z.string(), token: z.string(), expiresAt: z.string() });
+const dmCallTicketSchema = z.object({ url: z.string(), token: z.string(), expiresAt: z.string(), callId: z.string() });
+const dmCallSchema = z.object({
+  id: z.string(),
+  conversationId: z.string(),
+  startedBy: z.string(),
+  startedAt: z.string(),
+  participants: z.array(userSchema),
+  ringing: z.array(z.object({ user: userSchema, ringMs: z.number() })),
+  myRingMs: z.nullable(z.number()),
+});
+export type DmCall = z.infer<typeof dmCallSchema>;
+export const presenceStatusSchema = z.enum(["online", "idle", "dnd", "offline"]);
+export type PresenceStatus = z.infer<typeof presenceStatusSchema>;
 export type VoiceChatInput = { audience: VoiceChatAudience; inviteeIds: string[] };
 const basePostSchema = z.object({
   mentions: z._default(z
@@ -705,6 +718,9 @@ function friendlyMessage(error: unknown) {
     if (error.message === "voice_too_short") return "Record at least 2 seconds.";
     if (error.message === "voice_chats_unavailable") return "Voice chats are not available right now.";
     if (error.message === "voice_chat_ended") return "This voice chat has ended.";
+    if (error.message === "dm_call_ended") return "This call has ended.";
+    if (error.message === "dm_call_nobody") return "Nobody in this chat can be called right now.";
+    if (error.message === "dm_recipient_opted_out") return "This person has turned messages off.";
     if (error.message === "voice_chat_full") return "This voice chat is full.";
     if (error.message === "voice_chat_removed") return "The host removed you from this voice chat.";
     if (error.message === "voice_chat_not_found") return "This voice chat is not available.";
@@ -1463,6 +1479,18 @@ export const api = {
     }, attemptSignal(voiceToken ? 15_000 : 20_000, signal), quotedPostId ? feedContextHeader(quotedPostId) : undefined),
   voiceChatsAvailable: () =>
     request("/api/voice-chats", z.object({ available: z.boolean() }), "GET", undefined, attemptSignal(10_000)),
+  dmCalls: (signal?: AbortSignal) =>
+    request("/api/dms/calls", z.object({ calls: z.array(dmCallSchema) }), "GET", undefined, signal),
+  dmCallJoin: (conversationId: string, start: boolean, signal?: AbortSignal) =>
+    request(`/api/dms/conversations/${conversationId}/call`, dmCallTicketSchema, "POST", { start }, attemptSignal(15_000, signal)),
+  declineDmCall: (conversationId: string) =>
+    request(`/api/dms/conversations/${conversationId}/call/decline`, z.undefined(), "POST", {}, attemptSignal(15_000)),
+  setDmCallDeafened: (conversationId: string, deafened: boolean) =>
+    request(`/api/dms/conversations/${conversationId}/call/deafen`, z.undefined(), "POST", { deafened }, attemptSignal(15_000)),
+  presenceStatus: (signal?: AbortSignal) =>
+    request("/api/presence", z.object({ status: presenceStatusSchema }), "GET", undefined, signal),
+  setPresenceStatus: (status: PresenceStatus) =>
+    request("/api/presence", z.object({ status: presenceStatusSchema }), "PUT", { status }),
   voiceChat: (postId: string, signal?: AbortSignal) =>
     request(`/api/voice-chats/${postId}`, voiceChatStateSchema, "GET", undefined, signal),
   voiceChatToken: (postId: string, signal?: AbortSignal) =>

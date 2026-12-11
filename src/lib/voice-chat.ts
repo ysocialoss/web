@@ -13,6 +13,7 @@ import { getVoiceVolume, subscribeVoiceVolume } from "./voice-volume";
 import { stopVoice } from "./voice-playback";
 import { createActivityDetector, type ActivityDetector } from "./voice-activity";
 import { getDevicePrefs, subscribeDevicePrefs } from "./voice-devices";
+import { playCallSound } from "./call-sounds";
 
 /**
  * The one live voice chat this tab is in. It lives outside React on purpose:
@@ -40,6 +41,7 @@ export type VoiceChatStatus = "idle" | "connecting" | "live" | "reconnecting" | 
 export type VoiceChatSession = {
   status: VoiceChatStatus;
   postId: string | null;
+  dmId: string | null;
   title: string;
   hostId: string | null;
   muted: boolean;
@@ -56,6 +58,7 @@ export type VoiceChatSession = {
 const idle: VoiceChatSession = {
   status: "idle",
   postId: null,
+  dmId: null,
   title: "",
   hostId: null,
   muted: false,
@@ -285,11 +288,17 @@ function onBeforeUnload(event: BeforeUnloadEvent) {
   event.returnValue = "";
 }
 
-async function connect(postId: string, mine: number) {
+type Target = { postId: string } | { dmId: string };
+
+function fetchTicket(target: Target, start: boolean) {
+  return "dmId" in target ? api.dmCallJoin(target.dmId, start) : api.voiceChatToken(target.postId);
+}
+
+async function connect(target: Target, mine: number, start = false) {
   const [{ Room, RoomEvent, AudioPresets, DisconnectReason, Track }, ticket] = await Promise.all([
     // Loaded on first join only, so the main bundle stays small.
     import("livekit-client"),
-    api.voiceChatToken(postId),
+    fetchTicket(target, start),
   ]);
   if (mine !== generation) return;
   const next = new Room({
@@ -331,9 +340,13 @@ async function connect(postId: string, mine: number) {
     })
     .on(RoomEvent.ParticipantConnected, (participant: RemoteParticipant) => {
       applyVolume(participant);
+      if (state.status === "live") playCallSound("join");
       syncPeople();
     })
-    .on(RoomEvent.ParticipantDisconnected, syncPeople)
+    .on(RoomEvent.ParticipantDisconnected, () => {
+      if (state.status === "live") playCallSound("leave");
+      syncPeople();
+    })
     .on(RoomEvent.TrackMuted, syncPeople)
     .on(RoomEvent.TrackUnmuted, syncPeople)
     .on(RoomEvent.LocalTrackPublished, (publication) => {
@@ -381,7 +394,7 @@ async function connect(postId: string, mine: number) {
         return;
       }
       // LiveKit gave up on its own reconnects (long network loss). Try again with a fresh token.
-      void rejoin(postId, mine);
+      void rejoin(target, mine);
     });
   await next.prepareConnection(ticket.url, ticket.token).catch(() => undefined);
   await next.connect(ticket.url, ticket.token);
@@ -390,7 +403,7 @@ async function connect(postId: string, mine: number) {
     return;
   }
   // A rejoin keeps our deafen state; the server needs to hear about it again.
-  if (deafened) void api.setVoiceChatDeafened(postId, true).catch(() => undefined);
+  if (deafened) void sendDeafened(true);
   if (!deafened && next.localParticipant.permissions?.canPublish !== false) {
     try {
       await next.localParticipant.setMicrophoneEnabled(true);
@@ -402,11 +415,19 @@ async function connect(postId: string, mine: number) {
   // Join is a click, so playback is allowed; this also unlocks Safari.
   await next.startAudio().catch(() => undefined);
   detector?.resume();
+  const first = state.startedAt === null;
   commit({ status: "live", startedAt: state.startedAt ?? Date.now() });
+  if (first) playCallSound("join");
   syncPeople();
 }
 
-async function rejoin(postId: string, mine: number) {
+function sendDeafened(next: boolean) {
+  if (state.dmId) return api.setDmCallDeafened(state.dmId, next).catch(() => undefined);
+  if (state.postId) return api.setVoiceChatDeafened(state.postId, next).catch(() => undefined);
+  return Promise.resolve();
+}
+
+async function rejoin(target: Target, mine: number) {
   commit({ status: "reconnecting" });
   for (let attempt = 0; attempt < 6; attempt++) {
     await new Promise((resolve) => setTimeout(resolve, Math.min(1000 * 2 ** attempt, 15_000)));
@@ -417,7 +438,7 @@ async function rejoin(postId: string, mine: number) {
       continue;
     }
     try {
-      await connect(postId, mine);
+      await connect(target, mine);
       return;
     } catch (error) {
       const failed = room;
@@ -433,6 +454,7 @@ async function rejoin(postId: string, mine: number) {
 }
 
 function finish(next: Partial<VoiceChatSession>) {
+  if (state.startedAt !== null) playCallSound("leave");
   window.removeEventListener("beforeunload", onBeforeUnload);
   window.removeEventListener("pagehide", onPageHide);
   teardownAudio();
@@ -440,17 +462,27 @@ function finish(next: Partial<VoiceChatSession>) {
   commit({ ...next, people: [], muted: false, deafened: false, hostMuted: false, audioBlocked: false, startedAt: null });
 }
 
-export async function joinVoiceChat(chat: { postId: string; title: string; hostId: string }) {
-  if (state.postId === chat.postId && isActive(state.status)) return;
+export function joinVoiceChat(chat: { postId: string; title: string; hostId: string }) {
+  return enter({ postId: chat.postId }, { title: chat.title, hostId: chat.hostId }, false);
+}
+
+export function joinDmCall(call: { conversationId: string; title: string }, start: boolean) {
+  return enter({ dmId: call.conversationId }, { title: call.title, hostId: null }, start);
+}
+
+async function enter(target: Target, info: { title: string; hostId: string | null }, start: boolean) {
+  const postId = "postId" in target ? target.postId : null;
+  const dmId = "dmId" in target ? target.dmId : null;
+  if (isActive(state.status) && state.postId === postId && state.dmId === dmId) return;
   await leaveVoiceChat();
   const mine = ++generation;
   stopVoice();
-  state = { ...idle, status: "connecting", postId: chat.postId, title: chat.title, hostId: chat.hostId };
+  state = { ...idle, status: "connecting", postId, dmId, title: info.title, hostId: info.hostId };
   for (const listener of listeners) listener();
   window.addEventListener("beforeunload", onBeforeUnload);
   window.addEventListener("pagehide", onPageHide);
   try {
-    await connect(chat.postId, mine);
+    await connect(target, mine, start);
   } catch (error) {
     if (mine !== generation) return;
     const current = room;
@@ -578,8 +610,10 @@ export async function toggleVoiceChatMute() {
     return;
   }
   // Talking means hearing again, like in any voice app.
-  if (!enabled && deafened) await setDeafened(false);
+  const undeafened = !enabled && deafened;
+  if (undeafened) await setDeafened(false);
   await setMic(!enabled);
+  if (!undeafened && room && room.localParticipant.isMicrophoneEnabled !== enabled) playCallSound(enabled ? "mute" : "unmute");
   syncPeople();
 }
 
@@ -594,7 +628,8 @@ async function setDeafened(next: boolean) {
     await setMic(true);
   }
   syncPeople();
-  if (state.postId) void api.setVoiceChatDeafened(state.postId, next).catch(() => undefined);
+  playCallSound(next ? "deafen" : "undeafen");
+  void sendDeafened(next);
 }
 
 export function toggleVoiceChatDeafen() {
