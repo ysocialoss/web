@@ -7,13 +7,10 @@ import { setPresencePreference, usePresencePreference, useShownStatus } from "@/
 import { cn } from "@/lib/utils";
 
 const options: { value: PresenceStatus; description: string }[] = [
-  {
-    value: "online",
-    description: "Changes on its own: Idle after a few minutes away from this window, Offline when you disconnect.",
-  },
-  { value: "idle", description: "Show as away, even while you are here." },
-  { value: "dnd", description: "No push notifications and no call ringing. Counters still update." },
-  { value: "offline", description: "Show as offline while you keep using ysocial." },
+  { value: "online", description: "Switches to Idle or Offline on its own." },
+  { value: "idle", description: "Show as away." },
+  { value: "dnd", description: "No pushes or ringing." },
+  { value: "offline", description: "Appear offline." },
 ];
 
 export function StatusMenu() {
@@ -30,10 +27,10 @@ export function StatusMenu() {
         aria-label={`Status: ${statusLabels[shown]}`}
         className="grid w-8 shrink-0 place-items-center self-stretch rounded-lg outline-none transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 data-popup-open:bg-muted max-md:w-10"
       >
-        <StatusIndicator status={shown} className="size-3.5" />
+        <StatusIndicator status={shown} className="size-4" />
       </PopoverTrigger>
       <PopoverContent side="left" align="start" sideOffset={8} className="w-72 gap-1 p-2" aria-label="Status">
-        <PopoverTitle className="px-2 pt-1 pb-0.5 text-xs font-semibold text-muted-foreground uppercase">Status</PopoverTitle>
+        <PopoverTitle className="sr-only">Status</PopoverTitle>
         <PopoverDescription className="sr-only">Choose how you appear and whether you get notifications.</PopoverDescription>
         {options.map(({ value, description }) => (
           <button
@@ -53,7 +50,7 @@ export function StatusMenu() {
             )}
           >
             <span className="mt-1 grid size-4 shrink-0 place-items-center">
-              <StatusIndicator status={value} className="size-3.5" />
+              <StatusIndicator status={value} className="size-4" />
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-medium">{statusLabels[value]}</span>

@@ -40,7 +40,7 @@ test("the status menu changes the status and tells the server", async ({ page })
   const trigger = page.getByRole("button", { name: "Status: Online" });
   await expect(trigger).toBeVisible();
   await trigger.click();
-  await expect(page.getByText("Changes on its own")).toBeVisible();
+  await expect(page.getByText("Switches to Idle")).toBeVisible();
   await page.getByRole("menuitemradio", { name: /Do Not Disturb/ }).click();
   await expect.poll(() => saved).toEqual(["dnd"]);
   await expect(page.getByRole("button", { name: "Status: Do Not Disturb" })).toBeVisible();
