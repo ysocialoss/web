@@ -27,8 +27,9 @@ export const MAX_WATCHED_STREAMS = 25;
 
 const qualityKey = "ysocial:screen-share-quality";
 
-export function screenShareQuality(id: string | null | undefined) {
-  return SCREEN_SHARE_QUALITIES.find((quality) => quality.id === id) ?? screenShareQuality(DEFAULT_SCREEN_SHARE_QUALITY)!;
+export function screenShareQuality(id: string | null | undefined): ScreenShareQuality {
+  const find = (want: string | null | undefined) => SCREEN_SHARE_QUALITIES.find((quality) => quality.id === want);
+  return find(id) ?? find(DEFAULT_SCREEN_SHARE_QUALITY) ?? SCREEN_SHARE_QUALITIES[0];
 }
 
 export function hasPreviewLayer(quality: ScreenShareQuality) {
