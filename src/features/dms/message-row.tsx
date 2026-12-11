@@ -279,7 +279,7 @@ export const MessageRow = memo(function MessageRow({
         "group relative isolate grid touch-pan-y touch-pinch-zoom grid-cols-[2.25rem_minmax(0,1fr)] gap-x-2.5 rounded-md px-2 transition-[translate,background-color] duration-150 ease-out active:duration-0 motion-reduce:transition-none pointer-coarse:select-none hover:bg-muted/55 data-selected:bg-muted/55",
         "translate-x-[var(--drag,0px)] data-selected:bg-accent",
         withHeader ? "mt-2 py-1.5" : "py-0.5",
-        mentionsMe && "bg-yellow-400/15 shadow-[inset_2px_0_0_var(--color-yellow-400)] hover:bg-yellow-400/20 data-selected:bg-yellow-400/25",
+        mentionsMe && "rounded-none bg-yellow-400/15 shadow-[inset_2px_0_0_var(--color-yellow-400)] hover:bg-yellow-400/20 data-selected:bg-yellow-400/25",
         seen && seenRoom,
       )}
     >
