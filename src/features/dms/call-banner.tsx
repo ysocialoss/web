@@ -3,7 +3,7 @@ import { Maximize2, Phone, PhoneOff } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { RingingAvatar } from "@/components/ringing-tile";
+import { CallerAvatar, RingingAvatar } from "@/components/ringing-tile";
 import { SpeakerAvatar } from "@/components/speaker-avatar";
 import { DeafenControl, MicControl, Tip, controlGroup } from "@/components/voice-chat-audio-controls";
 import { PersonBadges, PersonPopover } from "@/components/voice-chat-person";
@@ -153,10 +153,14 @@ export function CallBanner({ id, title, showTitle }: { id: string; title: string
           : (call?.participants ?? []).map((user) => (
               <li key={user.id} className="flex flex-col items-center gap-1.5" data-call-person={user.id}>
                 <UserHover user={user}>
-                  <Avatar userId={user.id} hatless className={cn("ring-2 ring-transparent ring-offset-2", avatarSize)}>
-                    {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" referrerPolicy="no-referrer" />}
-                    <AvatarFallback className="text-xs">{(user.displayName || user.handle).slice(0, 2)}</AvatarFallback>
-                  </Avatar>
+                  {ringingMe && user.id === caller?.id ? (
+                    <CallerAvatar user={user} className={cn(avatarSize, "ring-offset-black")} />
+                  ) : (
+                    <Avatar userId={user.id} hatless className={cn("ring-2 ring-transparent ring-offset-2", avatarSize)}>
+                      {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" referrerPolicy="no-referrer" />}
+                      <AvatarFallback className="text-xs">{(user.displayName || user.handle).slice(0, 2)}</AvatarFallback>
+                    </Avatar>
+                  )}
                 </UserHover>
                 <Name>{user.displayName || user.handle}</Name>
               </li>

@@ -2,6 +2,7 @@ import { isDoNotDisturb } from "./presence";
 
 const RING = "/sounds/ringtone_loop.wav";
 const LEVEL = 0.7;
+const CYCLE = 4;
 let audio: HTMLAudioElement | null = null;
 
 export function preloadRingtone() {
@@ -47,4 +48,8 @@ export function stopRinging() {
   if (!audio) return;
   audio.pause();
   audio.currentTime = 0;
+}
+
+export function ringPhase() {
+  return audio && !audio.paused ? audio.currentTime % CYCLE : 0;
 }

@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 import { dropMyRing, useChatCall, useChatCalls, type ChatCall } from "@/features/dms/dm-calls";
 import { api } from "@/lib/api";
 import { setVoiceChatLarge, useVoiceChatDock, useVoiceChatFullscreenRequests, useVoiceChatListDock } from "@/lib/voice-chat-ui";
-import { RingingAvatar } from "./ringing-tile";
+import { CallerAvatar, RingingAvatar } from "./ringing-tile";
 import { SpeakerAvatar } from "./speaker-avatar";
 import { DeafenControl, MicControl, controlGroup } from "./voice-chat-audio-controls";
 import { VoiceChatFullscreen } from "./voice-chat-fullscreen";
@@ -62,7 +62,8 @@ function IncomingCallBar({ call }: { call: ChatCall }) {
   return (
     <div className="flex items-center gap-2 py-2 pr-2 pl-3">
       <span className="flex shrink-0 -space-x-2" aria-hidden="true">
-        {call.participants.slice(0, 5).map((user) => (
+        {caller && <CallerAvatar user={caller} className="size-8" />}
+        {call.participants.filter((user) => user.id !== caller?.id).slice(0, 4).map((user) => (
           <Avatar key={user.id} userId={user.id} hatless className="size-7 ring-2 ring-card">
             {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" referrerPolicy="no-referrer" />}
             <AvatarFallback className="text-[0.6rem]">{(user.displayName || user.handle).slice(0, 2)}</AvatarFallback>
