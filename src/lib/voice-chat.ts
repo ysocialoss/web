@@ -7,7 +7,8 @@ import type {
   Room,
 } from "livekit-client";
 import { ApiError } from "@ysocialoss/shared";
-import { api, errorMessage } from "./api";
+import { api, errorMessage, retryRequest } from "./api";
+import { createAttributeSync, type AttributeSync } from "./attribute-sync";
 import { microphoneErrorMessage } from "./microphone";
 import { getVoiceVolume, subscribeVoiceVolume } from "./voice-volume";
 import { stopVoice } from "./voice-playback";
@@ -80,6 +81,8 @@ let detector: ActivityDetector | null = null;
 let deafened = false;
 // Whether the mic was on before deafening, so undeafening can bring it back.
 let micBeforeDeafen = false;
+let sessionAbort = new AbortController();
+let deafenSync: AttributeSync | null = null;
 const listeners = new Set<() => void>();
 
 function commit(next: Partial<VoiceChatSession>) {
@@ -290,15 +293,27 @@ function onBeforeUnload(event: BeforeUnloadEvent) {
 
 type Target = { postId: string } | { dmId: string };
 
-function fetchTicket(target: Target, start: boolean) {
-  return "dmId" in target ? api.dmCallJoin(target.dmId, start) : api.voiceChatToken(target.postId);
+const TICKET_TIMEOUT_MS = 20_000;
+const RETRYABLE_STATUSES = new Set([0, 408, 409, 425, 429, 500, 502, 503, 504]);
+const retryableVoiceWrite = (error: unknown) => error instanceof ApiError && RETRYABLE_STATUSES.has(error.status);
+
+function fetchTicket(target: Target, start: boolean, session: AbortSignal) {
+  const signal = AbortSignal.any([session, AbortSignal.timeout(TICKET_TIMEOUT_MS)]);
+  return retryRequest(
+    () => ("dmId" in target ? api.dmCallJoin(target.dmId, start, signal) : api.voiceChatToken(target.postId, signal)),
+    { context: "voice-chat-ticket", signal, maxDelayMs: 4000 },
+  );
+}
+
+function sendDeafened(target: Target, next: boolean) {
+  return "dmId" in target ? api.setDmCallDeafened(target.dmId, next) : api.setVoiceChatDeafened(target.postId, next);
 }
 
 async function connect(target: Target, mine: number, start = false) {
   const [{ Room, RoomEvent, AudioPresets, DisconnectReason, Track }, ticket] = await Promise.all([
     // Loaded on first join only, so the main bundle stays small.
     import("livekit-client"),
-    fetchTicket(target, start),
+    fetchTicket(target, start, sessionAbort.signal),
   ]);
   if (mine !== generation) return;
   const next = new Room({
@@ -373,6 +388,8 @@ async function connect(target: Target, mine: number, start = false) {
     .on(RoomEvent.Reconnecting, () => commit({ status: "reconnecting" }))
     .on(RoomEvent.Reconnected, () => {
       commit({ status: "live" });
+      // A full reconnect makes a new participant from the token, without our server-set attributes.
+      deafenSync?.reset();
       syncPeople();
     })
     .on(RoomEvent.MediaDevicesError, (error: Error) => commit({ error: microphoneErrorMessage(error) }))
@@ -402,8 +419,7 @@ async function connect(target: Target, mine: number, start = false) {
     await next.disconnect();
     return;
   }
-  // A rejoin keeps our deafen state; the server needs to hear about it again.
-  if (deafened) void sendDeafened(true);
+  deafenSync?.reset();
   if (!deafened && next.localParticipant.permissions?.canPublish !== false) {
     try {
       await next.localParticipant.setMicrophoneEnabled(true);
@@ -419,12 +435,6 @@ async function connect(target: Target, mine: number, start = false) {
   commit({ status: "live", startedAt: state.startedAt ?? Date.now() });
   if (first) playCallSound("join");
   syncPeople();
-}
-
-function sendDeafened(next: boolean) {
-  if (state.dmId) return api.setDmCallDeafened(state.dmId, next).catch(() => undefined);
-  if (state.postId) return api.setVoiceChatDeafened(state.postId, next).catch(() => undefined);
-  return Promise.resolve();
 }
 
 async function rejoin(target: Target, mine: number) {
@@ -458,6 +468,8 @@ function finish(next: Partial<VoiceChatSession>) {
   window.removeEventListener("beforeunload", onBeforeUnload);
   window.removeEventListener("pagehide", onPageHide);
   teardownAudio();
+  deafenSync?.stop();
+  deafenSync = null;
   deafened = false;
   commit({ ...next, people: [], muted: false, deafened: false, hostMuted: false, audioBlocked: false, startedAt: null });
 }
@@ -476,6 +488,12 @@ async function enter(target: Target, info: { title: string; hostId: string | nul
   if (isActive(state.status) && state.postId === postId && state.dmId === dmId) return;
   await leaveVoiceChat();
   const mine = ++generation;
+  deafenSync = createAttributeSync({
+    read: () => deafened,
+    send: (next) => sendDeafened(target, next),
+    initial: false,
+    retryable: retryableVoiceWrite,
+  });
   stopVoice();
   state = { ...idle, status: "connecting", postId, dmId, title: info.title, hostId: info.hostId };
   for (const listener of listeners) listener();
@@ -497,6 +515,8 @@ async function enter(target: Target, info: { title: string; hostId: string | nul
 
 export async function leaveVoiceChat() {
   generation++;
+  sessionAbort.abort();
+  sessionAbort = new AbortController();
   const current = room;
   room = null;
   finish({});
@@ -630,7 +650,7 @@ async function setDeafened(next: boolean) {
     await setMic(true);
   }
   syncPeople();
-  void sendDeafened(next);
+  void deafenSync?.flush();
 }
 
 export function toggleVoiceChatDeafen() {
