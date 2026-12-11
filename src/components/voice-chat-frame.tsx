@@ -214,6 +214,11 @@ export function VoiceChatFrame({ viewerId }: { viewerId: string | null }) {
                           )}
                         </span>
                       </span>
+                      {person.streaming && (
+                        <span data-person-live={person.id} className="rounded-sm bg-red-600 px-1 text-[0.625rem] leading-4 font-bold tracking-wide text-white">
+                          LIVE
+                        </span>
+                      )}
                       <PersonBadges person={person} />
                     </button>
                   </PersonPopover>

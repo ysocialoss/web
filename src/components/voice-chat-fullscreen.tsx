@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import * as m from "motion/react-m";
 import NumberFlow from "@number-flow/react";
 import { ChevronLeft, Mic, PhoneOff, Volume2 } from "lucide-react";
@@ -24,6 +24,8 @@ import { DeafenControl, MicControl, Tip, controlGroup } from "./voice-chat-audio
 import { PersonBadges, PersonPopover } from "./voice-chat-person";
 import { RingingTile } from "./ringing-tile";
 import { useChatCall } from "@/features/dms/dm-calls";
+
+const CallStage = lazy(() => import("./call-stage"));
 
 function clock(totalSeconds: number) {
   const hours = Math.floor(totalSeconds / 3600);
@@ -180,7 +182,11 @@ export function VoiceChatFullscreen({
       </header>
 
       <main className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 py-2 sm:px-8">
-        {chat.people.length > 0 || ringing.length > 0 ? (
+        {chat.streams.length > 0 ? (
+          <Suspense fallback={null}>
+            <CallStage chat={chat} host={host} ringing={ringing.map((entry) => entry.user)} className="py-2" />
+          </Suspense>
+        ) : chat.people.length > 0 || ringing.length > 0 ? (
           <ul
             aria-label="In this voice chat"
             data-people={chat.people.length}
