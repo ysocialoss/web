@@ -12,6 +12,7 @@ import { ApiError } from "@ysocialoss/shared";
 
 import { peekEmojiIndex, renderShortcodes } from "@/lib/emoji";
 import { dmApi, dmError, requestLimit, type DmUser, type InviteResponse, type WireMessage } from "./dm-api";
+import { useGroupHistoryShare } from "./group-history";
 import { decryptPage, memberById, readContext, transmitMessage, type Context, type DisplayMessage } from "./dm-context";
 import { DeviceTrustError, messageByteLimit, type LocalDevice } from "./dm-crypto";
 import { sendTyping, subscribeDm, useDmUpdates, type DmLiveEvent } from "./dm-live";
@@ -298,6 +299,8 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
       refreshUnread();
     }
   }, [id, device, refreshNotifications, refreshUnread]);
+
+  useGroupHistoryShare(device, context);
 
   const [unread, setUnread] = useState<{ id: string; ids: string[] } | null>(null);
   useEffect(() => {

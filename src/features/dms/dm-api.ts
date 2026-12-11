@@ -157,6 +157,13 @@ export const dmApi = {
     request(`/devices/${encodeURIComponent(targetId)}/envelopes`, z.object({ stored: z.number() }), {
       method: "POST", body: { deviceId: actor.id, items }, device: actor, binding: await envelopeBinding(items), signal,
     }),
+  groupBackfill: (actor: LocalDevice, conversationId: string, targetId: string, after: string | undefined, signal?: AbortSignal) =>
+    request(`${conversationPath(conversationId)}/devices/${encodeURIComponent(targetId)}/backfill?${new URLSearchParams({ device: actor.id, ...(after ? { after } : {}) })}`,
+      backfillPage, { device: actor, signal }),
+  uploadGroupEnvelopes: async (actor: LocalDevice, conversationId: string, targetId: string, items: { messageId: string; envelope: string }[], signal?: AbortSignal) =>
+    request(`${conversationPath(conversationId)}/devices/${encodeURIComponent(targetId)}/envelopes`, z.object({ stored: z.number() }), {
+      method: "POST", body: { deviceId: actor.id, items }, device: actor, binding: await envelopeBinding(items), signal,
+    }),
   conversations: (device: LocalDevice, signal?: AbortSignal) =>
     request(`/conversations?${new URLSearchParams({ device: device.id })}`, z.object({ conversations: z.array(conversation) }), { device, signal }),
   preferences: (signal?: AbortSignal) =>

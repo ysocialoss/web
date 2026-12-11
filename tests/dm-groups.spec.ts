@@ -129,6 +129,18 @@ test("a group chat shows its members, system events, receipts and message info",
   await expect(ping.getByRole("link", { name: "@nobody" })).toHaveCount(0);
 });
 
+test("opening a group offers its history to the other members' devices", async ({ page, browser }) => {
+  const { devices } = await groupChat(page, browser);
+  const asked: string[] = [];
+  await page.route(`**/api/dms/conversations/${groupId}/devices/*/backfill?*`, (route) => {
+    asked.push(new URL(route.request().url()).pathname.split("/").at(-2)!);
+    return route.fulfill({ json: { messages: [], more: false } });
+  });
+  await page.goto(`/messages/${groupId}`);
+  await expect(page.getByText("You created “Crew” with Bob and Carol")).toBeVisible();
+  await expect.poll(() => [...asked].sort()).toEqual(devices.slice(1).map(({ id }) => id).sort());
+});
+
 test("people who left keep their name on system events and their messages", async ({ page, browser }) => {
   const { devices } = await groupChat(page, browser);
   const remaining = [
