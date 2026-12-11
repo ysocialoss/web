@@ -28,7 +28,7 @@ export function AccountSidebar({ auth }: { auth: AuthState }) {
         </div>
       )}
       {session !== null && (
-        <div className="min-h-0 flex-1 overflow-hidden">
+        <div className="min-h-0 flex-1">
           {/* Small desktop: avatar on top, bell and menu below it. Large: one row. */}
           <div className="mb-4 flex flex-col items-center gap-1 lg:flex-row lg:justify-end lg:gap-2">
             <div className="lg:order-3">
