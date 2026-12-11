@@ -6,7 +6,7 @@ import { useShownStatus } from "./presence";
 const REFRESH_MS = 60_000;
 const BATCH = 100;
 
-const statuses = new Map<string, PresenceStatus>();
+const statuses = new Map<string, PresenceStatus | null>();
 const watchers = new Map<string, number>();
 const listeners = new Set<() => void>();
 let interval: ReturnType<typeof setInterval> | undefined;
@@ -24,7 +24,7 @@ async function refresh() {
     try {
       const { statuses: next } = await api.presenceUsers(batch);
       for (const id of batch) {
-        const status = next[id] ?? "offline";
+        const status = next[id] ?? null;
         if (statuses.get(id) !== status) {
           statuses.set(id, status);
           changed = true;
@@ -96,6 +96,6 @@ export function useUserStatus(userId: string): PresenceStatus | undefined {
   const own = useShownStatus();
   const isViewer = userId === viewerId;
   useEffect(() => (isViewer ? undefined : watch(userId)), [userId, isViewer]);
-  const other = useSyncExternalStore(subscribe, () => statuses.get(userId), () => undefined);
+  const other = useSyncExternalStore(subscribe, () => statuses.get(userId) ?? undefined, () => undefined);
   return isViewer ? own : other;
 }
