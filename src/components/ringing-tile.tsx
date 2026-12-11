@@ -10,13 +10,13 @@ export function RingingAvatar({ user, className }: { user: Ringing; className?: 
     <span className="relative inline-grid shrink-0 place-items-center" data-ringing-avatar={user.id}>
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 rounded-[30%] border-2 border-muted-foreground/60 [corner-shape:squircle] animate-[ring-out_1.8s_ease-out_infinite] motion-reduce:animate-none"
+        className="pointer-events-none absolute inset-0 rounded-[30%] border-2 border-green-500 [corner-shape:squircle] animate-[ring-out_1.8s_ease-out_infinite] motion-reduce:animate-none"
       />
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 rounded-[30%] border-2 border-muted-foreground/60 [corner-shape:squircle] animate-[ring-out_1.8s_ease-out_0.9s_infinite] motion-reduce:animate-none"
+        className="pointer-events-none absolute inset-0 rounded-[30%] border-2 border-green-500 [corner-shape:squircle] animate-[ring-out_1.8s_ease-out_0.9s_infinite] motion-reduce:animate-none"
       />
-      <Avatar userId={user.id} hatless className={cn("ring-2 ring-muted-foreground/40 ring-offset-2 ring-offset-card grayscale", className)}>
+      <Avatar userId={user.id} hatless className={cn("ring-2 ring-green-500/60 ring-offset-2 ring-offset-card grayscale", className)}>
         {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" referrerPolicy="no-referrer" className="opacity-60" />}
         <AvatarFallback className="text-[0.6rem] opacity-60">{name(user).slice(0, 2)}</AvatarFallback>
       </Avatar>
