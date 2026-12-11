@@ -567,7 +567,7 @@ export function ProfilePage({
                     <AvatarFallback className="text-lg">
                       {profile.profile.displayName.slice(0, 2)}
                     </AvatarFallback>
-                    <UserStatusBadge userId={profile.profile.id} className="size-[30%] min-h-4 min-w-4" />
+                    <UserStatusBadge userId={profile.profile.id} className="size-[25%] min-h-3.5 min-w-3.5" />
                     <span className="absolute inset-0 flex items-center justify-center rounded-[inherit] bg-black/60 text-white opacity-0 transition-opacity [corner-shape:inherit] group-hover:opacity-100 group-focus-visible:opacity-100">
                       <Camera className="size-6" aria-hidden="true" />
                     </span>
@@ -608,7 +608,7 @@ export function ProfilePage({
                     <AvatarFallback className="text-lg">
                       {profile.profile.displayName.slice(0, 2)}
                     </AvatarFallback>
-                    <UserStatusBadge userId={profile.profile.id} className="size-[30%] min-h-4 min-w-4" />
+                    <UserStatusBadge userId={profile.profile.id} className="size-[25%] min-h-3.5 min-w-3.5" />
                   </Avatar>
                 </button>
                 {profile.profile.avatarUrl && (

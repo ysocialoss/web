@@ -27,7 +27,7 @@ export function StatusMenu() {
         aria-label={`Status: ${statusLabels[shown]}`}
         className="grid w-8 shrink-0 place-items-center self-stretch rounded-lg outline-none transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 data-popup-open:bg-muted max-md:w-10"
       >
-        <StatusIndicator status={shown} className="size-4" />
+        <StatusIndicator status={shown} className="size-[0.85rem]" />
       </PopoverTrigger>
       <PopoverContent side="left" align="start" sideOffset={8} className="w-72 gap-1 p-2" aria-label="Status">
         <PopoverTitle className="sr-only">Status</PopoverTitle>
@@ -49,8 +49,8 @@ export function StatusMenu() {
               preference === value && "bg-muted",
             )}
           >
-            <span className="mt-1 grid size-4 shrink-0 place-items-center">
-              <StatusIndicator status={value} className="size-4" />
+            <span className="mt-1 grid size-[0.85rem] shrink-0 place-items-center">
+              <StatusIndicator status={value} className="size-[0.85rem]" />
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-medium">{statusLabels[value]}</span>

@@ -10,7 +10,7 @@ export function UserStatusBadge({ userId, className }: { userId: string; classNa
       role="img"
       aria-label={statusLabels[status]}
       data-user-status={status}
-      className={cn("absolute -right-[6%] -bottom-[6%] z-10 grid size-[44%] min-h-2.5 min-w-2.5 place-items-center rounded-full bg-background p-[5.5%]", className)}
+      className={cn("absolute -right-[6%] -bottom-[6%] z-10 grid size-[37%] min-h-2 min-w-2 place-items-center rounded-full bg-background p-[5.5%]", className)}
     >
       <StatusIndicator status={status} className="size-full" />
     </span>

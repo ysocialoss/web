@@ -16,12 +16,12 @@ export function StatusIndicator({ status, className }: { status: PresenceStatus;
     status === "online"
       ? "text-green-500"
       : status === "idle"
-        ? "text-orange-400"
+        ? "text-amber-300"
         : status === "dnd"
-          ? "text-red-600"
+          ? "text-[#b9484a]"
           : "text-zinc-400 dark:text-zinc-500";
   return (
-    <svg aria-hidden="true" viewBox="0 0 10 10" className={cn("size-3.5 shrink-0", color, className)}>
+    <svg aria-hidden="true" viewBox="0 0 10 10" className={cn("size-3 shrink-0", color, className)}>
       {status === "idle" ? (
         <>
           <mask id={maskId}>
