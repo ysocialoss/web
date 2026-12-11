@@ -6,7 +6,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { RingingAvatar } from "@/components/ringing-tile";
 import { SpeakerAvatar } from "@/components/speaker-avatar";
 import { DeafenControl, MicControl, Tip, controlGroup } from "@/components/voice-chat-audio-controls";
-import { PersonBadges } from "@/components/voice-chat-person";
+import { PersonBadges, PersonPopover } from "@/components/voice-chat-person";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { requestVoiceChatFullscreen } from "@/lib/voice-chat-ui";
@@ -133,14 +133,20 @@ export function CallBanner({ id, title, showTitle }: { id: string; title: string
         {inCall
           ? chat.people.map((person) => (
               <li key={person.id} className="flex flex-col items-center gap-1.5" data-call-person={person.id}>
-                <UserHover user={person} className="relative">
-                  <SpeakerAvatar person={person} className={avatarSize} />
-                  {(person.muted || person.deafened || person.hostMuted) && (
-                    <span className="absolute -right-1.5 -bottom-1.5 rounded-md border border-white/15 bg-black p-1 [&_svg]:size-3.5">
-                      <PersonBadges person={person} />
-                    </span>
-                  )}
-                </UserHover>
+                <PersonPopover person={person} chat={chat} host={false}>
+                  <button
+                    type="button"
+                    aria-label={person.local ? "You" : person.name}
+                    className="relative rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+                  >
+                    <SpeakerAvatar person={person} className={avatarSize} />
+                    {(person.muted || person.deafened || person.hostMuted) && (
+                      <span className="absolute -right-1.5 -bottom-1.5 rounded-md border border-white/15 bg-black p-1 [&_svg]:size-3.5">
+                        <PersonBadges person={person} />
+                      </span>
+                    )}
+                  </button>
+                </PersonPopover>
                 <Name>{person.local ? "You" : person.name}</Name>
               </li>
             ))
