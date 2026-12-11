@@ -95,25 +95,11 @@ export function useAuth() {
     if (!pendingUserId) return;
     const controller = new AbortController();
     const check = () => void reload(controller.signal, { id: pendingUserId, pendingApproval: true, bannedAt });
-    let source: EventSource;
-    let retry: number | undefined;
-    function connect() {
-      source = new EventSource("/auth/approval/live");
-      source.addEventListener("open", check);
-      source.addEventListener("approval", check);
-      source.addEventListener("account", check);
-      source.addEventListener("resync", check);
-      source.addEventListener("error", () => {
-        if (source.readyState === EventSource.CLOSED) {
-          check();
-          retry = window.setTimeout(connect, 5000);
-        }
-      });
-    }
-    connect();
+    const stop = AuthApi.watchApproval((event) => {
+      if (event !== "disconnected") check();
+    }, check);
     return () => {
-      source.close();
-      window.clearTimeout(retry);
+      stop();
       controller.abort();
     };
   }, [pendingUserId, bannedAt, reload]);

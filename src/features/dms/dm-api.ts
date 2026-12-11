@@ -214,6 +214,8 @@ export const dmApi = {
     request(`${conversationPath(id)}/read`, z.undefined(), {
       method: "PUT", body: { deviceId: device.id, messageIds }, device, binding: JSON.stringify(messageIds), signal,
     }),
+  /** Marks every chat you're in as read, even messages this device can't open. Sends no read receipts. */
+  readAll: (device: LocalDevice) => signed("/read", z.undefined(), "PUT", device, {}),
   message: (id: string, messageId: string, device: LocalDevice, signal?: AbortSignal) =>
     request(`${conversationPath(id)}/messages/${encodeURIComponent(messageId)}?${new URLSearchParams({ device: device.id })}`,
       z.object({ message }), { device, signal }),

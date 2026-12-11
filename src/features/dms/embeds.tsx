@@ -209,10 +209,12 @@ export function ProfileCard({ handle }: { handle: string }) {
             <AvatarFallback>{(name || handle).slice(0, 2)}</AvatarFallback>
           </Avatar>
           <span className="min-w-0 flex-1 leading-tight">
-            {profile && name && (
+            {loading ? (
+              <TextPlaceholder className="font-semibold">Display name</TextPlaceholder>
+            ) : profile && name && (
               <bdi className="block truncate font-semibold"><DisplayName user={profile} name={name} /></bdi>
             )}
-            <span className={cn("block truncate", name ? "text-xs text-muted-foreground" : "font-semibold")}>
+            <span className={cn("block truncate", name || loading ? "text-xs text-muted-foreground" : "font-semibold")}>
               @{handle}
             </span>
             {(card === null || failed) && (
@@ -221,9 +223,47 @@ export function ProfileCard({ handle }: { handle: string }) {
           </span>
           <ArrowUpRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
         </span>
-        {bio && <span dir="auto" className="line-clamp-2 wrap-anywhere">{bio}</span>}
+        {/* The bio always takes two lines, so the card is as tall as its skeleton. */}
+        {profile && <span dir="auto" className="line-clamp-2 min-h-[2lh] wrap-anywhere">{bio}</span>}
+        {loading && (
+          <span className="block">
+            <TextPlaceholder>A short bio that fills a whole line</TextPlaceholder>
+            <TextPlaceholder>and a bit more</TextPlaceholder>
+          </span>
+        )}
+        {loading ? (
+          <span className="flex gap-4 text-xs">
+            <TextPlaceholder>00 Followers</TextPlaceholder>
+            <TextPlaceholder>00 Following</TextPlaceholder>
+            <TextPlaceholder>000 Posts</TextPlaceholder>
+          </span>
+        ) : profile && (
+          <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+            <ProfileStat label="Followers" value={profile.followerCount} />
+            <ProfileStat label="Following" value={profile.followingCount} />
+            <ProfileStat label="Posts" value={profile.postCount} />
+          </span>
+        )}
       </Link>
     </div>
+  );
+}
+
+/** A grey bar exactly as tall (and about as wide) as its text in the surrounding style. */
+function TextPlaceholder({ className, children }: { className?: string; children: string }) {
+  return (
+    <span aria-hidden="true" className={cn("block w-fit animate-pulse rounded bg-muted text-transparent motion-reduce:animate-none", className)}>
+      {children}
+    </span>
+  );
+}
+
+function ProfileStat({ label, value }: { label: string; value: number }) {
+  return (
+    <span className="flex items-baseline gap-1">
+      <span className="font-semibold tabular-nums" title={value.toLocaleString()}>{compact.format(value)}</span>
+      <span className="text-muted-foreground">{label}</span>
+    </span>
   );
 }
 
@@ -231,6 +271,7 @@ export function LinkCard({ href }: { href: string }) {
   const [ref, visible] = useVisible<HTMLDivElement>();
   const [preview, setPreview] = useState<LinkPreview | null | undefined>(undefined);
   const [imageFailed, setImageFailed] = useState(false);
+  const [iconFailed, setIconFailed] = useState(false);
   useEffect(() => {
     if (!visible) return;
     const controller = new AbortController();
@@ -259,7 +300,7 @@ export function LinkCard({ href }: { href: string }) {
       </div>
     ) : <div ref={ref} />;
   }
-  const icon = preview.iconKey ? dmApi.linkPreviewAsset("icon", href, preview.iconKey) : undefined;
+  const icon = preview.iconKey && !iconFailed ? dmApi.linkPreviewAsset("icon", href, preview.iconKey) : undefined;
   return (
     <div ref={ref} className="w-full max-w-md">
       <ExternalLink
@@ -269,7 +310,7 @@ export function LinkCard({ href }: { href: string }) {
         {image && <img src={image} alt="" loading="lazy" decoding="async" onError={() => setImageFailed(true)} className="aspect-[1200/630] w-full bg-muted object-cover" />}
         <span className="block space-y-1 px-3.5 py-3">
           <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            {icon ? <img src={icon} alt="" width={14} height={14} className="size-3.5 rounded-sm" /> : <Globe aria-hidden="true" className="size-3.5" />}
+            {icon ? <img src={icon} alt="" width={14} height={14} onError={() => setIconFailed(true)} className="size-3.5 rounded-sm" /> : <Globe aria-hidden="true" className="size-3.5" />}
             <span className="truncate">{preview.siteName || host}</span>
           </span>
           <span dir="auto" className="line-clamp-2 font-medium wrap-anywhere">{preview.title}</span>
