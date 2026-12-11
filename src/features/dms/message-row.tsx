@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { memo, useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { CornerUpLeft, Flag, Info, Pencil, SmilePlus, Trash2 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,8 @@ import { MentionTextarea } from "@/features/feed/mention-textarea";
 import { cn } from "@/lib/utils";
 import { DisplayName } from "@/components/display-name";
 import { UserStatusBadge } from "@/components/status-badge";
+import { ProfileHoverLink } from "@/features/profile/profile-hover-link";
+import { useCanHover } from "@/hooks/use-can-hover";
 import type { DmUser, WireReceipt } from "./dm-api";
 import { messageByteLimit } from "./dm-crypto";
 import type { DisplayMessage } from "./dm-context";
@@ -28,6 +30,12 @@ export type OutgoingMessage = MessagePayload & Pick<DisplayMessage, "id" | "send
 );
 
 export const nameOf = (user: DmUser) => user.displayName.trim() || user.handle;
+
+export function UserHover({ user, className, children }: { user: Pick<DmUser, "handle">; className?: string; children: ReactNode }) {
+  const canHover = useCanHover();
+  if (!canHover || !user.handle) return <span className={className}>{children}</span>;
+  return <ProfileHoverLink handle={user.handle} className={className}>{children}</ProfileHoverLink>;
+}
 
 export function PersonAvatar({ user, size, className, status = false }: { user: DmUser; size?: "sm" | "default" | "lg"; className?: string; status?: boolean }) {
   return (
@@ -85,8 +93,12 @@ function SeenBy({ marker, people }: { marker: SeenMarker; people: ReadonlyMap<st
   }
   const label = `Seen by ${readers.map(({ user }) => nameOf(user)).join(", ")}`;
   return (
-    <span role="img" aria-label={label} title={label} className={cn(seenPlacement, "flex h-4 items-center -space-x-1")}>
-      {readers.slice(0, 6).map(({ user }) => <PersonAvatar key={user.id} user={user} className="size-4 ring-1 ring-background" />)}
+    <span role="group" aria-label={label} className={cn(seenPlacement, "flex h-4 items-center -space-x-1")}>
+      {readers.slice(0, 6).map(({ user }) => (
+        <UserHover key={user.id} user={user} className="rounded-[30%]">
+          <PersonAvatar user={user} className="size-4 ring-1 ring-background" />
+        </UserHover>
+      ))}
       {readers.length > 6 && <span className="pl-1.5 text-[0.65rem] text-muted-foreground">+{readers.length - 6}</span>}
     </span>
   );
@@ -269,14 +281,14 @@ export const MessageRow = memo(function MessageRow({
         <CornerUpLeft className="size-4" />
       </span>
       <span aria-hidden="true" className={cn("pointer-events-none absolute inset-0 -z-10 rounded-md bg-accent transition-opacity motion-reduce:transition-none", flash ? "opacity-100 duration-100" : "opacity-0 duration-700")} />
-      {withHeader ? <PersonAvatar user={sender} status className="row-span-2 size-9" /> : (
+      {withHeader ? <UserHover user={sender} className="row-span-2 self-start"><PersonAvatar user={sender} status className="size-9" /></UserHover> : (
         <Stamp iso={message.createdAt} className="select-none self-start pt-1 text-center text-[0.6rem] text-muted-foreground opacity-0 group-hover:opacity-100 group-data-selected:opacity-100">
           {time}
         </Stamp>
       )}
       {withHeader && (
         <div className="flex flex-wrap items-baseline gap-x-2">
-          <DisplayName user={sender} name={nameOf(sender)} className="text-sm font-semibold" />
+          <UserHover user={sender}><DisplayName user={sender} name={nameOf(sender)} className="text-sm font-semibold" /></UserHover>
           <Stamp iso={message.createdAt} className="text-xs text-muted-foreground">{time}</Stamp>
         </div>
       )}

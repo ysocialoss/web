@@ -110,10 +110,10 @@ test("a group chat shows its members, system events, receipts and message info",
   await expect.poll(() => state.sent && Object.keys(state.sent.envelopes).sort()).toEqual(devices.map(({ id }) => id).sort());
 
   const message = page.locator("[data-message-id]").filter({ hasText: "Hello crew" });
-  await expect(message.getByRole("img", { name: "Seen by Bob" })).toBeVisible();
+  await expect(message.getByRole("group", { name: "Seen by Bob" })).toBeVisible();
   // The marker shares the message's last line instead of adding a row under it.
   const body = (await message.locator("[data-message-body]").first().boundingBox())!;
-  const marker = (await message.getByRole("img", { name: "Seen by Bob" }).boundingBox())!;
+  const marker = (await message.getByRole("group", { name: "Seen by Bob" }).boundingBox())!;
   expect(marker.y < body.y + body.height && marker.y + marker.height > body.y).toBe(true);
   await message.hover();
   await message.getByRole("button", { name: "Message info" }).click();
@@ -265,7 +265,7 @@ test("long-pressing your message on a phone offers Info", async ({ browser }) =>
     await composer.fill("Phone hello");
     await page.getByRole("button", { name: "Send message" }).click();
     const message = page.locator("[data-message-id]").filter({ hasText: "Phone hello" });
-    await expect(message.getByRole("img", { name: "Seen by Bob" })).toBeVisible();
+    await expect(message.getByRole("group", { name: "Seen by Bob" })).toBeVisible();
     const box = (await message.locator("[data-message-body]").first().boundingBox())!;
     const point = { pointerType: "touch", isPrimary: true, pointerId: 7, clientX: box.x + 10, clientY: box.y + 5, bubbles: true };
     await message.dispatchEvent("pointerdown", point);

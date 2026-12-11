@@ -11,6 +11,7 @@ import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { joinDmCall, leaveVoiceChat, useVoiceChat, type VoiceChatSession } from "@/lib/voice-chat";
 import { dropMyRing, useChatCall } from "./dm-calls";
+import { UserHover } from "./message-row";
 
 export const inThisCall = (session: Pick<VoiceChatSession, "dmId" | "status">, id: string) =>
   session.dmId === id && session.status !== "idle" && session.status !== "ended" && session.status !== "error";
@@ -109,29 +110,33 @@ export function CallBanner({ id, title }: { id: string; title: string }) {
         {inCall
           ? chat.people.map((person) => (
               <li key={person.id} className="flex flex-col items-center gap-1.5" data-call-person={person.id}>
-                <span className="relative">
+                <UserHover user={person} className="relative">
                   <SpeakerAvatar person={person} className={avatarSize} />
                   {(person.muted || person.deafened || person.hostMuted) && (
                     <span className="absolute -right-1.5 -bottom-1.5 rounded-md border border-white/15 bg-black p-1 [&_svg]:size-3.5">
                       <PersonBadges person={person} />
                     </span>
                   )}
-                </span>
+                </UserHover>
                 <Name>{person.local ? "You" : person.name}</Name>
               </li>
             ))
           : (call?.participants ?? []).map((user) => (
               <li key={user.id} className="flex flex-col items-center gap-1.5" data-call-person={user.id}>
-                <Avatar userId={user.id} hatless className={cn("ring-2 ring-transparent ring-offset-2", avatarSize)}>
-                  {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" referrerPolicy="no-referrer" />}
-                  <AvatarFallback className="text-xs">{(user.displayName || user.handle).slice(0, 2)}</AvatarFallback>
-                </Avatar>
+                <UserHover user={user}>
+                  <Avatar userId={user.id} hatless className={cn("ring-2 ring-transparent ring-offset-2", avatarSize)}>
+                    {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" referrerPolicy="no-referrer" />}
+                    <AvatarFallback className="text-xs">{(user.displayName || user.handle).slice(0, 2)}</AvatarFallback>
+                  </Avatar>
+                </UserHover>
                 <Name>{user.displayName || user.handle}</Name>
               </li>
             ))}
         {ringing.map((entry) => (
           <li key={entry.user.id} className="flex flex-col items-center gap-1.5" data-voice-chat-ringing={entry.user.id}>
-            <RingingAvatar user={entry.user} className={cn(avatarSize, "ring-offset-black")} />
+            <UserHover user={entry.user}>
+              <RingingAvatar user={entry.user} className={cn(avatarSize, "ring-offset-black")} />
+            </UserHover>
             <Name>{entry.user.displayName || entry.user.handle}</Name>
           </li>
         ))}

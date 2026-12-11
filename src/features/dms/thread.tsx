@@ -26,6 +26,7 @@ import { TypingBubble } from "./typing-bubble";
 import { Collapse } from "@/components/ui/collapse";
 import { ThreadSearch } from "./thread-search";
 import { CallBanner } from "./call-banner";
+import { seenPositions } from "./seen-markers";
 import { CallButton } from "./call-controls";
 import { MessageRow, nameOf, PersonAvatar, reportText, type RowActions, type OutgoingMessage, type SeenMarker } from "./message-row";
 import { GroupAvatar, groupTitle } from "./group-avatar";
@@ -954,15 +955,9 @@ const MessageRows = memo(function MessageRows({
       return { id: message.id, estimatedHeight: system ? 36 + (newDay ? 38 : 0) : estimatedHeight, message, day, newDay, withHeader, sender, system };
     });
   }, [messages, outbox, self, peer, people]);
-  // Each reader's marker sits under the newest message they've read. Direct chats only mark your own messages.
+  // Each person's marker sits on the newest message they have read or sent, whichever is later.
   const seen = useMemo(() => {
-    const latest = new Map<string, { messageId: string; receipt: DisplayMessage["readBy"][number] }>();
-    for (const message of messages) {
-      if (message.system || (!group && message.senderId !== self.id)) continue;
-      for (const receipt of message.readBy) {
-        if (receipt.userId !== self.id && receipt.userId !== message.senderId) latest.set(receipt.userId, { messageId: message.id, receipt });
-      }
-    }
+    const latest = seenPositions(messages, self.id);
     const markers = new Map<string, SeenMarker>();
     for (const { messageId, receipt } of latest.values()) {
       const marker = markers.get(messageId) ?? { receipts: [], group };
