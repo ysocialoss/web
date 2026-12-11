@@ -101,6 +101,7 @@ test("a group chat shows its members, system events, receipts and message info",
 
   await row.click();
   await expect(page.getByText("You created “Crew” with Bob and Carol")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Message" })).toBeFocused();
   for (const user of [bob, carol]) live!.send(JSON.stringify({ type: "typing", id: groupId, userId: user.id }));
   await expect(page.getByRole("status").filter({ hasText: "Bob and Carol are typing" })).toBeAttached();
   await expect(page.getByRole("img", { name: "2 people" }).last()).toBeVisible();

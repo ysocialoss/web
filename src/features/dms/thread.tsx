@@ -406,6 +406,20 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
   const needsDevice = !!context && !group && context.unreachable.length > 0;
   const paused = !!context && (context.peerOptedOut || context.selfOptedOut);
   const canSend = (accepted || requestOpen) && !needsDevice && !paused && !context?.peerIdentity && !locked;
+  const focusedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!canSend || focusedFor.current === id) return;
+    focusedFor.current = id;
+    if (window.matchMedia("(pointer: coarse)").matches) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && !active.closest("nav, [data-conversation-list]")) return;
+    composer.current?.focus();
+  }, [canSend, id]);
+  const previousEditing = useRef<string | null>(null);
+  useEffect(() => {
+    if (previousEditing.current && !editingId && !window.matchMedia("(pointer: coarse)").matches) composer.current?.focus();
+    previousEditing.current = editingId;
+  }, [editingId]);
   const payload = encodePayload({ text: withEmoji(draft.trim()), reply: replyTo?.id });
   const replyAuthor = context && replyTo ? people.get(replyTo.senderId) ?? (replyTo.senderId === device.userId ? context.self : context.peer) : null;
   const tooLong = new TextEncoder().encode(payload).length > messageByteLimit;
