@@ -21,7 +21,7 @@ const MIN_HEIGHT = 160;
 const DEFAULT_HEIGHT = 240;
 
 const maxHeight = () => Math.max(MIN_HEIGHT, Math.round(window.innerHeight * 0.7));
-const clampHeight = (value: number) => Math.min(maxHeight(), Math.max(MIN_HEIGHT, Math.round(value)));
+const clampHeight = (value: number, floor = MIN_HEIGHT) => Math.min(Math.max(maxHeight(), floor), Math.max(floor, Math.round(value)));
 
 function storedHeight() {
   try {
@@ -35,8 +35,8 @@ function storedHeight() {
 function useBannerHeight() {
   const [height, setHeight] = useState(storedHeight);
   const latest = useRef(height);
-  const commit = useCallback((next: number) => {
-    const clamped = clampHeight(next);
+  const commit = useCallback((next: number, floor = MIN_HEIGHT) => {
+    const clamped = clampHeight(next, floor);
     latest.current = clamped;
     setHeight(clamped);
   }, []);
@@ -56,19 +56,25 @@ function Name({ children }: { children: string }) {
   return <span className="max-w-24 truncate text-xs text-white/70">{children}</span>;
 }
 
-export function CallBanner({ id, title }: { id: string; title: string }) {
+export function CallBanner({ id, title, showTitle }: { id: string; title: string; showTitle: boolean }) {
   const call = useChatCall(id);
   const chat = useVoiceChat();
   const inCall = inThisCall(chat, id);
   const ringingMe = call?.myRingUntil != null && !inCall;
   const size = useBannerHeight();
-  const drag = useRef<{ startY: number; startHeight: number } | null>(null);
+  const section = useRef<HTMLElement>(null);
+  const drag = useRef<{ startY: number; startHeight: number; floor: number } | null>(null);
+  const contentFloor = () =>
+    Array.from(section.current?.children ?? []).reduce(
+      (total, child) => total + (child.hasAttribute("data-call-banner-resize") ? 0 : (child as HTMLElement).offsetHeight),
+      0,
+    ) + 8;
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     event.currentTarget.setPointerCapture(event.pointerId);
-    drag.current = { startY: event.clientY, startHeight: size.latest.current };
+    drag.current = { startY: event.clientY, startHeight: section.current?.offsetHeight ?? size.latest.current, floor: Math.max(MIN_HEIGHT, contentFloor()) };
   };
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    if (drag.current) size.commit(drag.current.startHeight + event.clientY - drag.current.startY);
+    if (drag.current) size.commit(drag.current.startHeight + event.clientY - drag.current.startY, drag.current.floor);
   };
   const onPointerUp = () => {
     if (!drag.current) return;
@@ -79,10 +85,10 @@ export function CallBanner({ id, title }: { id: string; title: string }) {
     const step = event.shiftKey ? 48 : 16;
     if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
     event.preventDefault();
-    size.commit(size.latest.current + (event.key === "ArrowDown" ? step : -step));
+    size.commit((section.current?.offsetHeight ?? size.latest.current) + (event.key === "ArrowDown" ? step : -step), Math.max(MIN_HEIGHT, contentFloor()));
     size.save();
   };
-  if (!call && !inCall) return null;
+  if (!inCall && (!call || (call.participants.length === 0 && call.ringing.length === 0))) return null;
   const caller = call?.participants.find((user) => user.id === call.startedBy) ?? call?.participants[0];
   const callerName = caller ? caller.displayName || caller.handle : null;
   const waiting = chat.status === "connecting" || chat.status === "reconnecting";
@@ -99,12 +105,13 @@ export function CallBanner({ id, title }: { id: string; title: string }) {
       role="region"
       aria-label="Call"
       data-dm-call-banner={inCall ? "joined" : ringingMe ? "ringing" : "live"}
-      style={{ height: size.height }}
-      className="dark relative flex shrink-0 flex-col bg-black text-white"
+      ref={section}
+      style={{ height: size.height, minHeight: "min-content" }}
+      className="dark relative flex shrink-0 flex-col overflow-hidden bg-black text-white"
     >
       <div className="flex items-center gap-2 px-4 pt-3 text-sm" aria-live="polite">
         <span className="font-medium">{heading}</span>
-        <span className="min-w-0 truncate text-white/60">{title}</span>
+        {showTitle && <span className="min-w-0 truncate text-white/60">{title}</span>}
       </div>
       <ul aria-label="In this call" className="my-auto flex flex-wrap items-start justify-center gap-5 px-4 sm:gap-7">
         {inCall
@@ -209,7 +216,7 @@ export function CallBanner({ id, title }: { id: string; title: string }) {
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
         onKeyDown={onKeyDown}
-        className="absolute inset-x-0 -bottom-1.5 z-10 flex h-3 cursor-row-resize touch-none items-center justify-center outline-none after:h-1 after:w-10 after:rounded-full after:bg-white/25 hover:after:bg-white/50 focus-visible:after:bg-white/70"
+        className="absolute inset-x-0 bottom-0 z-10 flex h-3 cursor-row-resize touch-none items-center justify-center outline-none after:h-1 after:w-10 after:rounded-full after:bg-white/25 hover:after:bg-white/50 focus-visible:after:bg-white/70"
       />
     </section>
   );

@@ -648,7 +648,7 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
           ]}
         />
       </header>
-      {context && <CallBanner id={id} title={title} />}
+      {context && <CallBanner id={id} title={title} showTitle={group} />}
       <Collapse open={searching && !!context}>
         {context && <ThreadSearch
           device={device}
