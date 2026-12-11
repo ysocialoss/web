@@ -1493,9 +1493,9 @@ export const api = {
     request("/api/presence", z.object({ status: presenceStatusSchema }), "PUT", { status }),
   presenceSeen: (away: boolean) =>
     request("/api/presence/seen", z.undefined(), "POST", { away }, attemptSignal(10_000)),
-  presenceUsers: (ids: string[], scope?: "chat", signal?: AbortSignal) =>
+  presenceUsers: (ids: string[], signal?: AbortSignal) =>
     request(
-      `/api/presence/users?ids=${ids.join(",")}${scope ? `&scope=${scope}` : ""}`,
+      `/api/presence/users?ids=${ids.join(",")}`,
       z.object({ statuses: z.record(z.string(), presenceStatusSchema) }),
       "GET",
       undefined,

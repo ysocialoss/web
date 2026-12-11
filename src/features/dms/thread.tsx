@@ -644,7 +644,7 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
           </button>
         ) : peer ? (
           <Link to={`/@${peer.handle}`} className="group/profile flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1 py-0.5 outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">
-            <PersonAvatar user={peer} status />
+            <PersonAvatar user={peer} />
             <span className="min-w-0 flex-1">
               <h2 className="truncate text-sm font-semibold group-hover/profile:underline">
                 <DisplayName user={peer} name={nameOf(peer)} />
