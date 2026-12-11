@@ -486,7 +486,8 @@ async function connect(target: Target, mine: number, start = false) {
     })
     .on(RoomEvent.LocalTrackUnpublished, (publication: LocalTrackPublication) => {
       if (publication.source === Track.Source.Microphone) detector?.unwatch(next.localParticipant.identity);
-      if (publication.source === Track.Source.ScreenShare && screen && room === next) void stopScreenShare();
+      if (publication.source === Track.Source.ScreenShare && screen?.video.readyState === "ended" && room === next)
+        void stopScreenShare();
       syncPeople();
     })
     .on(RoomEvent.ActiveSpeakersChanged, syncPeople)
@@ -507,6 +508,8 @@ async function connect(target: Target, mine: number, start = false) {
       // A full reconnect makes a new participant from the token, without our server-set attributes.
       deafenSync?.reset();
       watchingSync?.reset();
+      if (screen && room === next && !next.localParticipant.getTrackPublication(Track.Source.ScreenShare)?.track)
+        void stopScreenShare();
       applySubscriptions();
       syncPeople();
     })
