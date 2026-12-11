@@ -15,6 +15,7 @@ import { ChatActionsDrawer, useLongPress } from "./chat-actions-drawer";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useVoiceChatSelector } from "@/lib/voice-chat";
 import { useChatCalls } from "./dm-calls";
+import { BadgeCycle } from "./call-badge";
 import { setVoiceChatListDock } from "@/lib/voice-chat-ui";
 
 type Filter = "all" | "requests" | "unread";
@@ -179,21 +180,25 @@ export function ConversationList({
                 </span>
                 <span className="flex shrink-0 flex-col items-end gap-1">
                   {lastMessageAt && <time dateTime={lastMessageAt} className="text-[0.65rem] text-muted-foreground group-hover:invisible group-focus-within:invisible">{shortTime(lastMessageAt)}</time>}
-                  {calls.some((call) => call.conversationId === id) && (
-                    <span
-                      role="img"
-                      aria-label={joined === id ? "You are in the call" : "Call in progress"}
-                      data-dm-call-indicator={joined === id ? "joined" : "live"}
-                      className={cn("grid size-5 place-items-center rounded-full", joined === id ? "bg-green-600 text-white" : "bg-muted text-muted-foreground")}
-                    >
-                      <Volume2 aria-hidden="true" className="size-3" />
-                    </span>
-                  )}
-                  {unread > 0 && (
-                    <span aria-label={`${unread} unread`} className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-[0.7rem] leading-none font-semibold text-primary-foreground">
-                      {countLabel(unread)}
-                    </span>
-                  )}
+                  {(() => {
+                    const inCall = calls.some((call) => call.conversationId === id);
+                    const indicator = inCall ? (
+                      <span
+                        role="img"
+                        aria-label={joined === id ? "You are in the call" : "Call in progress"}
+                        data-dm-call-indicator={joined === id ? "joined" : "live"}
+                        className={cn("grid size-5 place-items-center rounded-full", joined === id ? "bg-green-600 text-black" : "bg-muted text-muted-foreground")}
+                      >
+                        <Volume2 aria-hidden="true" className="size-3" />
+                      </span>
+                    ) : null;
+                    const counter = unread > 0 ? (
+                      <span aria-label={`${unread} unread`} className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-[0.7rem] leading-none font-semibold text-primary-foreground">
+                        {countLabel(unread)}
+                      </span>
+                    ) : null;
+                    return indicator && counter ? <BadgeCycle first={counter} second={indicator} /> : (indicator ?? counter);
+                  })()}
                 </span>
               </NavLink>
               <div className="absolute top-1.5 right-1.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:hidden">

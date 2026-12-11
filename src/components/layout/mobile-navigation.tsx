@@ -9,8 +9,8 @@ import { NotificationsBell } from "@/features/notifications/notifications";
 import { FloatingNavigation } from "@/components/ui/floating-navigation";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useNewPostTarget } from "@/features/feed/new-post-target";
-import { useDmUnread } from "@/features/dms/dm-unread";
-import { CallBadge } from "@/features/dms/call-badge";
+import { countLabel, useDmUnread } from "@/features/dms/dm-unread";
+import { MessagesBadge } from "@/features/dms/call-badge";
 import { useNotifications } from "@/features/notifications/notifications-context";
 import { cn } from "@/lib/utils";
 import { SiteLogoLink, SiteWordmark } from "./site-wordmark";
@@ -144,7 +144,15 @@ export function MobileNavigation({ auth }: { auth: AuthState }) {
         icon: id === "profile" ? profileIcon : <Icon aria-hidden="true" />,
         disabled,
         badge: id === "messages" ? unread : id === "activity" ? unreadCount : undefined,
-        indicator: id === "messages" ? <CallBadge className="h-[1.125rem] min-w-[1.125rem] bg-white text-zinc-950 ring-zinc-950" /> : undefined,
+        indicator:
+          id === "messages" ? (
+            <MessagesBadge
+              count={unread}
+              label={countLabel(unread)}
+              countClassName="grid h-[1.125rem] min-w-[1.125rem] place-items-center rounded-full bg-primary px-1 text-[0.65rem] leading-none font-bold text-primary-foreground ring-2 ring-zinc-950"
+              callClassName="h-[1.125rem] min-w-[1.125rem] bg-white text-zinc-950 ring-zinc-950"
+            />
+          ) : undefined,
       };
     });
   const activeTo = pathname.startsWith("/posts/")
