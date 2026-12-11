@@ -1,4 +1,4 @@
-import { useState, type ReactElement } from "react";
+import { useState, type MouseEvent, type ReactElement } from "react";
 import { Link } from "react-router";
 import {
   Gavel,
@@ -189,7 +189,7 @@ function PersonPanel({ person, chat, host }: { person: VoiceChatPerson; chat: Vo
                 <ActionRow
                   icon={Gavel}
                   label={voted ? "Take back your vote" : "Vote to kick"}
-                  hint={`${votes} of ${needed} votes · more than half the room must agree`}
+                  hint={`${votes} of ${needed} votes · three quarters of the room must agree`}
                   active={voted}
                   destructive={!voted}
                   onClick={() => void voteToKick(person.id, !voted)}
@@ -215,9 +215,16 @@ export function PersonPopover({
   host: boolean;
   children: ReactElement;
 }) {
+  const [open, setOpen] = useState(false);
   return (
-    <Popover>
-      <PopoverTrigger render={children} />
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
+        render={children}
+        onContextMenu={(event: MouseEvent) => {
+          event.preventDefault();
+          setOpen(true);
+        }}
+      />
       <PopoverContent side="top" align="start" sideOffset={8} className="w-80 gap-3 p-3">
         <PersonPanel person={person} chat={chat} host={host} />
       </PopoverContent>

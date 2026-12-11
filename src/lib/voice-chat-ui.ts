@@ -21,3 +21,25 @@ export function useVoiceChatLarge() {
     () => false,
   );
 }
+
+let dock: HTMLElement | null = null;
+const dockListeners = new Set<() => void>();
+
+export function setVoiceChatDock(next: HTMLElement | null) {
+  if (dock === next) return;
+  dock = next;
+  for (const listener of dockListeners) listener();
+}
+
+export function useVoiceChatDock() {
+  return useSyncExternalStore(
+    (listener) => {
+      dockListeners.add(listener);
+      return () => {
+        dockListeners.delete(listener);
+      };
+    },
+    () => dock,
+    () => null,
+  );
+}

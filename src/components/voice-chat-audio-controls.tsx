@@ -47,6 +47,8 @@ export function Tip({ label, children }: { label: string; children: ReactElement
   );
 }
 
+export const controlGroup = "flex items-center gap-1 rounded-lg border bg-card p-1";
+
 const rowClass =
   "flex w-full items-center justify-between gap-3 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-accent focus-visible:bg-accent";
 
@@ -110,7 +112,7 @@ function InputLevel() {
       <span className="text-sm font-medium">Input level</span>
       <div ref={bars} className="flex h-5 gap-0.5" aria-hidden="true">
         {Array.from({ length: 28 }, (_, index) => (
-          <div key={index} className="flex-1 rounded-[1px] bg-foreground/15 data-on:bg-green-500" />
+          <div key={index} className="flex-1 rounded-[2px] bg-foreground/15 data-on:bg-green-500" />
         ))}
       </div>
     </div>
@@ -261,20 +263,20 @@ function SplitControl({
   menu: ReactElement;
 }) {
   const off = "bg-destructive/15 text-destructive hover:bg-destructive/25 hover:text-destructive dark:hover:bg-destructive/25";
-  const shape = compact ? "rounded-full" : "rounded-md";
+  const shape = "rounded-md";
   return (
     <div className="flex items-center">
       <Tip label={toggleLabel}>
         <Button
           type="button"
-          variant={compact ? "secondary" : "ghost"}
+          variant="ghost"
           size={compact ? "icon-sm" : "icon-lg"}
           aria-label={toggleLabel}
           aria-pressed={active}
           disabled={disabled}
           className={cn(
             shape,
-            compact ? "bg-foreground/10 hover:bg-foreground/15" : "size-10 pointer-coarse:size-11",
+            !compact && "size-10 pointer-coarse:size-11",
             active && off,
           )}
           onClick={onToggle}

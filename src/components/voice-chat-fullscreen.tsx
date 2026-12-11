@@ -19,7 +19,7 @@ import {
   type VoiceChatSession,
 } from "@/lib/voice-chat";
 import { SpeakerAvatar } from "./speaker-avatar";
-import { DeafenControl, MicControl, Tip } from "./voice-chat-audio-controls";
+import { DeafenControl, MicControl, Tip, controlGroup } from "./voice-chat-audio-controls";
 import { PersonBadges, PersonPopover } from "./voice-chat-person";
 
 function clock(totalSeconds: number) {
@@ -46,8 +46,6 @@ function CallTimer({ startedAt }: { startedAt: number | null }) {
     </span>
   );
 }
-
-const group = "flex items-center gap-1 rounded-lg border bg-card p-1";
 
 function PersonTile({
   person,
@@ -255,12 +253,12 @@ export function VoiceChatFullscreen({
           aria-label="Call controls"
           className="mx-auto flex w-fit max-w-full items-stretch gap-2"
         >
-          <div className={group}>
+          <div className={controlGroup}>
             <MicControl chat={chat} />
             <DeafenControl chat={chat} />
           </div>
           {host && live && (
-            <div className={cn(group, "hidden sm:flex")}>
+            <div className={cn(controlGroup, "hidden sm:flex")}>
               <Button
                 type="button"
                 variant="ghost"
