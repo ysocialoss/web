@@ -1491,6 +1491,16 @@ export const api = {
     request("/api/presence", z.object({ status: presenceStatusSchema }), "GET", undefined, signal),
   setPresenceStatus: (status: PresenceStatus) =>
     request("/api/presence", z.object({ status: presenceStatusSchema }), "PUT", { status }),
+  presenceSeen: (away: boolean) =>
+    request("/api/presence/seen", z.undefined(), "POST", { away }, attemptSignal(10_000)),
+  presenceUsers: (ids: string[], signal?: AbortSignal) =>
+    request(
+      `/api/presence/users?ids=${ids.join(",")}`,
+      z.object({ statuses: z.record(z.string(), presenceStatusSchema) }),
+      "GET",
+      undefined,
+      signal,
+    ),
   voiceChat: (postId: string, signal?: AbortSignal) =>
     request(`/api/voice-chats/${postId}`, voiceChatStateSchema, "GET", undefined, signal),
   voiceChatToken: (postId: string, signal?: AbortSignal) =>

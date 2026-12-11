@@ -35,6 +35,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useTheme } from "@/components/theme-provider";
 import { DisplayName } from "@/components/display-name";
 import { StatusMenu } from "@/components/status-menu";
+import { UserStatusBadge } from "@/components/status-badge";
 import { cn } from "@/lib/utils";
 import { preloadRoute } from "@/routes";
 import { countLabel, useDmUnread } from "@/features/dms/dm-unread";
@@ -127,10 +128,12 @@ function AccountAvatar({
   src,
   initials,
   className,
+  userId,
 }: {
   src: string | null;
   initials: string | null;
   className?: string;
+  userId?: string;
 }) {
   return (
     <Avatar hat className={className}>
@@ -138,6 +141,7 @@ function AccountAvatar({
       <AvatarFallback className="text-xs">
         {initials || <UserRound className="size-4" />}
       </AvatarFallback>
+      {userId && <UserStatusBadge userId={userId} />}
     </Avatar>
   );
 }
@@ -194,6 +198,7 @@ export function AccountMenu({ auth }: { auth: AuthState }) {
                 <AccountAvatar
                   src={avatarUrl}
                   initials={initials}
+                  userId={user?.id}
                   className="size-full"
                 />
               )}
@@ -225,6 +230,7 @@ export function AccountMenu({ auth }: { auth: AuthState }) {
               <AccountAvatar
                 src={avatarUrl}
                 initials={initials}
+                userId={user.id}
                 className="size-11 rounded-[30%] [corner-shape:squircle]"
               />
               <span className="min-w-0">

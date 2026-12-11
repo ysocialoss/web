@@ -9,6 +9,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { MentionTextarea } from "@/features/feed/mention-textarea";
 import { cn } from "@/lib/utils";
 import { DisplayName } from "@/components/display-name";
+import { UserStatusBadge } from "@/components/status-badge";
 import type { DmUser, WireReceipt } from "./dm-api";
 import { messageByteLimit } from "./dm-crypto";
 import type { DisplayMessage } from "./dm-context";
@@ -28,12 +29,13 @@ export type OutgoingMessage = MessagePayload & Pick<DisplayMessage, "id" | "send
 
 export const nameOf = (user: DmUser) => user.displayName.trim() || user.handle;
 
-export function PersonAvatar({ user, size, className }: { user: DmUser; size?: "sm" | "default" | "lg"; className?: string }) {
+export function PersonAvatar({ user, size, className, status = false }: { user: DmUser; size?: "sm" | "default" | "lg"; className?: string; status?: boolean }) {
   return (
     <Avatar userId={user.id} size={size} className={cn("@container", className)}>
       {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" referrerPolicy="no-referrer" />}
       {/* Initials scale with the avatar, so tiny ones (receipts, typing, stacks) stay legible. */}
       <AvatarFallback className="text-[length:38cqw]! leading-none">{nameOf(user).slice(0, 2)}</AvatarFallback>
+      {status && <UserStatusBadge userId={user.id} />}
     </Avatar>
   );
 }
@@ -267,7 +269,7 @@ export const MessageRow = memo(function MessageRow({
         <CornerUpLeft className="size-4" />
       </span>
       <span aria-hidden="true" className={cn("pointer-events-none absolute inset-0 -z-10 rounded-md bg-accent transition-opacity motion-reduce:transition-none", flash ? "opacity-100 duration-100" : "opacity-0 duration-700")} />
-      {withHeader ? <PersonAvatar user={sender} className="row-span-2 size-9" /> : (
+      {withHeader ? <PersonAvatar user={sender} status className="row-span-2 size-9" /> : (
         <Stamp iso={message.createdAt} className="select-none self-start pt-1 text-center text-[0.6rem] text-muted-foreground opacity-0 group-hover:opacity-100 group-data-selected:opacity-100">
           {time}
         </Stamp>

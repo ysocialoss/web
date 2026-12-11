@@ -93,7 +93,7 @@ export function GroupInfo({ open, onOpenChange, context, device, onChange, trigg
               ];
               return (
                 <li key={member.id} className="flex items-center gap-2.5 rounded-lg px-1 py-1.5">
-                  <PersonAvatar user={member} className="size-9" />
+                  <PersonAvatar user={member} status className="size-9" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">
                       <DisplayName user={member} name={nameOf(member)} />

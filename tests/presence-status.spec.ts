@@ -76,3 +76,16 @@ test("do not disturb from the server shows the red status", async ({ page }) => 
   await page.getByRole("button", { name: "Account menu" }).first().click();
   await expect(page.getByRole("button", { name: "Status: Do Not Disturb" })).toBeVisible();
 });
+
+test("the own avatar shows the status and a heartbeat tells the server", async ({ page }) => {
+  const beats: boolean[] = [];
+  await page.route("**/api/presence", (route) => route.fulfill({ json: { status: "dnd" } }));
+  await page.route("**/api/presence/seen", (route) => {
+    beats.push((route.request().postDataJSON() as { away: boolean }).away);
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto("/");
+  await expect.poll(() => beats).toEqual([false]);
+  await page.getByRole("button", { name: "Account menu" }).first().click();
+  await expect(page.locator("[data-user-status=dnd]:visible").first()).toBeVisible();
+});

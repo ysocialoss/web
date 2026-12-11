@@ -3,6 +3,7 @@ import { subscribeDm } from "@/features/dms/dm-live";
 import { api, errorMessage, type PresenceStatus } from "./api";
 
 export const IDLE_AFTER_MS = 5 * 60_000;
+export const HEARTBEAT_MS = 45_000;
 
 type Snapshot = { preference: PresenceStatus; away: boolean; offline: boolean };
 
@@ -81,6 +82,16 @@ export function usePresenceSync(userId: string | null) {
       timer = setTimeout(() => update({ away: true }), IDLE_AFTER_MS);
     };
     const connectivity = () => update({ offline: !navigator.onLine });
+    let sentAway = snapshot.away;
+    const beat = () => {
+      sentAway = snapshot.away;
+      api.presenceSeen(snapshot.away).catch(() => undefined);
+    };
+    const heartbeat = setInterval(beat, HEARTBEAT_MS);
+    const unwatch = subscribe(() => {
+      if (snapshot.away !== sentAway) beat();
+    });
+    beat();
     load();
     evaluate();
     connectivity();
@@ -96,6 +107,8 @@ export function usePresenceSync(userId: string | null) {
     return () => {
       controller.abort();
       clearTimeout(timer);
+      clearInterval(heartbeat);
+      unwatch();
       unsubscribe();
       window.removeEventListener("focus", evaluate);
       window.removeEventListener("blur", evaluate);
