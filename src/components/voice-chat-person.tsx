@@ -1,4 +1,4 @@
-import { useState, type MouseEvent, type ReactElement } from "react";
+import { useId, useState, useSyncExternalStore, type MouseEvent, type ReactElement } from "react";
 import { Link } from "react-router";
 import {
   Gavel,
@@ -203,7 +203,27 @@ function PersonPanel({ person, chat, host }: { person: VoiceChatPerson; chat: Vo
   );
 }
 
-/** Wraps a row or avatar so pressing it opens that person's panel. */
+let openPerson: string | null = null;
+const personListeners = new Set<() => void>();
+
+function showPerson(token: string | null) {
+  if (openPerson === token) return;
+  openPerson = token;
+  for (const listener of personListeners) listener();
+}
+
+function subscribeOpenPerson(listener: () => void) {
+  personListeners.add(listener);
+  return () => {
+    personListeners.delete(listener);
+  };
+}
+
+function readOpenPerson() {
+  return openPerson;
+}
+
+/** Wraps a row or avatar so pressing it opens that person's panel; only one panel is open at a time. */
 export function PersonPopover({
   person,
   chat,
@@ -215,7 +235,12 @@ export function PersonPopover({
   host: boolean;
   children: ReactElement;
 }) {
-  const [open, setOpen] = useState(false);
+  const token = useId();
+  const open = useSyncExternalStore(subscribeOpenPerson, readOpenPerson, () => null) === token;
+  const setOpen = (next: boolean) => {
+    if (next) showPerson(token);
+    else if (openPerson === token) showPerson(null);
+  };
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger

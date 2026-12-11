@@ -8,6 +8,7 @@ const LIVEKIT_SECRET = process.env.LIVEKIT_API_SECRET ?? "devsecret-change-me-de
 
 const host = { id: "11111111-1111-4111-8111-111111111111", handle: "vc_host", displayName: "Host", avatarUrl: null };
 const guest = { id: "22222222-2222-4222-8222-222222222222", handle: "vc_guest", displayName: "Guest", avatarUrl: null };
+const third = { id: "33333333-3333-4333-8333-333333333333", handle: "vc_third", displayName: "Third", avatarUrl: null };
 const postId = `00000000-0000-4000-8000-${randomBytes(6).toString("hex")}`;
 
 function liveKitToken(identity: string, name: string, room: string) {
@@ -162,5 +163,35 @@ test("voice chats connect, survive navigation and hidden tabs, and show who is i
   } finally {
     await a.context.close();
     await b.context.close();
+  }
+});
+
+test("right-clicking people opens one person panel at a time", async ({ browser }) => {
+  test.setTimeout(90_000);
+  const [a, b, c] = [await openAs(browser, host), await openAs(browser, guest), await openAs(browser, third)];
+  try {
+    for (const { page } of [a, b, c]) {
+      await page.locator("[data-post-voice-chat]").getByRole("button", { name: "Join" }).click();
+      await live(page, { timeout: 20_000 });
+    }
+    await expect(bar(a.page)).toHaveAttribute("data-people", "3", { timeout: 15_000 });
+    await bar(a.page).getByRole("button", { name: "Open voice chat full screen" }).click();
+    const tiles = fullscreen(a.page).locator("[data-voice-chat-tile]");
+    await expect(tiles).toHaveCount(3);
+    const panels = a.page.locator("[data-slot=popover-content]");
+    await fullscreen(a.page).locator(`[data-voice-chat-tile="${guest.id}"]`).click();
+    await expect(panels).toHaveCount(1);
+    await a.page.keyboard.press("Escape");
+    await expect(panels).toHaveCount(0);
+    await fullscreen(a.page).locator(`[data-voice-chat-tile="${guest.id}"]`).click({ button: "right" });
+    await expect(panels).toHaveCount(1);
+    await expect(panels.first()).toContainText("Guest");
+    await fullscreen(a.page).locator(`[data-voice-chat-tile="${third.id}"]`).click({ button: "right" });
+    await expect(panels).toHaveCount(1);
+    await expect(panels.first()).toContainText("Third");
+  } finally {
+    await a.context.close();
+    await b.context.close();
+    await c.context.close();
   }
 });

@@ -131,7 +131,9 @@ export function VoiceChatFullscreen({
   useEffect(() => {
     const root = document.documentElement;
     root.style.setProperty("--overlay-z", "70");
-    return () => root.style.removeProperty("--overlay-z");
+    return () => {
+      root.style.removeProperty("--overlay-z");
+    };
   }, []);
 
   useEffect(() => {
