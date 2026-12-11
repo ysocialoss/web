@@ -39,6 +39,7 @@ import { UserStatusBadge } from "@/components/status-badge";
 import { cn } from "@/lib/utils";
 import { preloadRoute } from "@/routes";
 import { countLabel, useDmUnread } from "@/features/dms/dm-unread";
+import { CallBadge } from "@/features/dms/call-badge";
 import type { AuthState } from "./use-auth";
 import { useSessionHint } from "./session-hint";
 import {
@@ -202,12 +203,17 @@ export function AccountMenu({ auth }: { auth: AuthState }) {
                   className="size-full"
                 />
               )}
-              {showMessageBadge && (
-                <span
-                  aria-hidden="true"
-                  className="absolute -top-1 -right-1 z-10 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[0.65rem] leading-none font-bold text-primary-foreground ring-2 ring-background"
-                >
-                  {countLabel(unread)}
+              {showMessages && (
+                <span className="absolute -top-1 -right-1 z-10 flex items-center gap-0.5">
+                  <CallBadge />
+                  {showMessageBadge && (
+                    <span
+                      aria-hidden="true"
+                      className="grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[0.65rem] leading-none font-bold text-primary-foreground ring-2 ring-background"
+                    >
+                      {countLabel(unread)}
+                    </span>
+                  )}
                 </span>
               )}
             </IconButton>
@@ -298,6 +304,7 @@ export function AccountMenu({ auth }: { auth: AuthState }) {
               aria-label={showMessageBadge ? `Messages, ${unreadMessageLabel}` : undefined}
             >
               <span className="flex-1">Messages</span>
+              <CallBadge className="ring-0" />
               {showMessageBadge && <span aria-hidden="true">{countLabel(unread)}</span>}
             </MenuRow>
           )}

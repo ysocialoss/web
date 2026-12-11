@@ -13,6 +13,7 @@ import { defaultNavigation, hiddenNavigation, navigation } from "./navigation";
 import { HiddenNavigation } from "./hidden-navigation";
 import { useShowHiddenNavigation } from "@/lib/show-hidden-navigation";
 import { countLabel, useDmUnread } from "@/features/dms/dm-unread";
+import { CallBadge } from "@/features/dms/call-badge";
 import { LegalMenu } from "./legal-menu";
 import { AccountMenu } from "@/features/auth/account-menu";
 import { LoginDialogContent } from "@/features/auth/login-dialog-content";
@@ -126,12 +127,17 @@ export function NavigationSidebar({
                                 {countLabel(unreadCount)}
                               </span>
                             )}
-                            {to === "/messages" && unread > 0 && (
-                              <span
-                                aria-hidden="true"
-                                className="absolute -top-1.5 -right-2 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[0.65rem] leading-none font-bold text-primary-foreground ring-2 ring-background"
-                              >
-                                {countLabel(unread)}
+                            {to === "/messages" && (
+                              <span className="absolute -top-1.5 -right-2 flex items-center gap-0.5">
+                                <CallBadge />
+                                {unread > 0 && (
+                                  <span
+                                    aria-hidden="true"
+                                    className="grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[0.65rem] leading-none font-bold text-primary-foreground ring-2 ring-background"
+                                  >
+                                    {countLabel(unread)}
+                                  </span>
+                                )}
                               </span>
                             )}
                           </span>

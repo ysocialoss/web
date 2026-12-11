@@ -8,6 +8,7 @@ type FloatingNavigationItem = {
   icon: ReactNode;
   activeIcon?: ReactNode;
   badge?: number;
+  indicator?: ReactNode;
   disabled?: boolean;
 };
 
@@ -71,7 +72,7 @@ export function FloatingNavigation({
               }}
             />
             {items.map(
-              ({ to, label: itemLabel, icon, activeIcon, badge, disabled }) => {
+              ({ to, label: itemLabel, icon, activeIcon, badge, indicator, disabled }) => {
                 if (disabled)
                   return (
                     <button
@@ -123,12 +124,17 @@ export function FloatingNavigation({
                           {activeIcon}
                         </span>
                       )}
-                      {!!badge && (
-                        <span
-                          aria-hidden="true"
-                          className="absolute -top-1.5 -right-2 grid h-[1.125rem] min-w-[1.125rem] place-items-center rounded-full bg-primary px-1 text-[0.65rem] leading-none font-bold text-primary-foreground ring-2 ring-zinc-950"
-                        >
-                          {badge > 99 ? "99+" : badge}
+                      {(!!badge || indicator) && (
+                        <span className="absolute -top-1.5 -right-2 flex items-center gap-0.5">
+                          {indicator}
+                          {!!badge && (
+                            <span
+                              aria-hidden="true"
+                              className="grid h-[1.125rem] min-w-[1.125rem] place-items-center rounded-full bg-primary px-1 text-[0.65rem] leading-none font-bold text-primary-foreground ring-2 ring-zinc-950"
+                            >
+                              {badge > 99 ? "99+" : badge}
+                            </span>
+                          )}
                         </span>
                       )}
                     </span>
