@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactElement } from "react";
-import { Ban, Mail, Plus, ShieldCheck, X } from "lucide-react";
+import { Ban, Mail, Plus, ShieldCheck, Volume2, X } from "lucide-react";
 import { NavLink } from "react-router";
 import { DisplayName } from "@/components/display-name";
 import { IconButton, IconLink } from "@/components/ui/icon-button";
@@ -13,6 +13,8 @@ import { ConversationListSkeleton } from "./messages-loading";
 import { GroupAvatar, groupTitle } from "./group-avatar";
 import { ChatActionsDrawer, useLongPress } from "./chat-actions-drawer";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useVoiceChatSelector } from "@/lib/voice-chat";
+import { useChatCalls } from "./dm-calls";
 
 type Filter = "all" | "requests" | "unread";
 
@@ -52,6 +54,10 @@ export function ConversationList({
   onClose: (conversation: Conversation) => void;
 }) {
   const [filter, setFilter] = useState<Filter>("all");
+  const calls = useChatCalls();
+  const joined = useVoiceChatSelector((session) =>
+    session.dmId !== null && (session.status === "live" || session.status === "connecting" || session.status === "reconnecting") ? session.dmId : null,
+  );
   // On phones, long-pressing a chat opens the same actions as its ⋯ menu.
   const mobile = useIsMobile();
   const [pressed, setPressed] = useState<Conversation | null>(null);
@@ -172,6 +178,16 @@ export function ConversationList({
                 </span>
                 <span className="flex shrink-0 flex-col items-end gap-1">
                   {lastMessageAt && <time dateTime={lastMessageAt} className="text-[0.65rem] text-muted-foreground group-hover:invisible group-focus-within:invisible">{shortTime(lastMessageAt)}</time>}
+                  {calls.some((call) => call.conversationId === id) && (
+                    <span
+                      role="img"
+                      aria-label={joined === id ? "You are in the call" : "Call in progress"}
+                      data-dm-call-indicator={joined === id ? "joined" : "live"}
+                      className={cn("grid size-5 place-items-center rounded-full", joined === id ? "bg-green-600 text-white" : "bg-muted text-muted-foreground")}
+                    >
+                      <Volume2 aria-hidden="true" className="size-3" />
+                    </span>
+                  )}
                   {unread > 0 && (
                     <span aria-label={`${unread} unread`} className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-[0.7rem] leading-none font-semibold text-primary-foreground">
                       {countLabel(unread)}

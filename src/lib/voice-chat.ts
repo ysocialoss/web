@@ -14,6 +14,7 @@ import { stopVoice } from "./voice-playback";
 import { createActivityDetector, type ActivityDetector } from "./voice-activity";
 import { getDevicePrefs, subscribeDevicePrefs } from "./voice-devices";
 import { playCallSound } from "./call-sounds";
+import { requestVoiceChatFullscreen } from "./voice-chat-ui";
 
 /**
  * The one live voice chat this tab is in. It lives outside React on purpose:
@@ -479,6 +480,7 @@ async function enter(target: Target, info: { title: string; hostId: string | nul
   stopVoice();
   state = { ...idle, status: "connecting", postId, dmId, title: info.title, hostId: info.hostId };
   for (const listener of listeners) listener();
+  if (dmId) requestVoiceChatFullscreen();
   window.addEventListener("beforeunload", onBeforeUnload);
   window.addEventListener("pagehide", onPageHide);
   try {

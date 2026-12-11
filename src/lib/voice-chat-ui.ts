@@ -43,3 +43,24 @@ export function useVoiceChatDock() {
     () => null,
   );
 }
+
+let fullscreenRequests = 0;
+const fullscreenListeners = new Set<() => void>();
+
+export function requestVoiceChatFullscreen() {
+  fullscreenRequests++;
+  for (const listener of fullscreenListeners) listener();
+}
+
+export function useVoiceChatFullscreenRequests() {
+  return useSyncExternalStore(
+    (listener) => {
+      fullscreenListeners.add(listener);
+      return () => {
+        fullscreenListeners.delete(listener);
+      };
+    },
+    () => fullscreenRequests,
+    () => 0,
+  );
+}

@@ -9,7 +9,9 @@ import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
-import { setVoiceChatLarge, useVoiceChatDock } from "@/lib/voice-chat-ui";
+import { useChatCall } from "@/features/dms/dm-calls";
+import { setVoiceChatLarge, useVoiceChatDock, useVoiceChatFullscreenRequests } from "@/lib/voice-chat-ui";
+import { RingingAvatar } from "./ringing-tile";
 import { SpeakerAvatar } from "./speaker-avatar";
 import { DeafenControl, MicControl, controlGroup } from "./voice-chat-audio-controls";
 import { VoiceChatFullscreen } from "./voice-chat-fullscreen";
@@ -60,6 +62,10 @@ export function VoiceChatFrame({ viewerId }: { viewerId: string | null }) {
   const chat = useVoiceChat();
   const [expanded, setExpanded] = useState(false);
   const [fullscreenState, setFullscreenState] = useState<{ postId: string; path: string } | null>(null);
+  const callKey = chat.postId ?? chat.dmId;
+  const dmCall = useChatCall(chat.dmId);
+  const requests = useVoiceChatFullscreenRequests();
+  const [seenRequests, setSeenRequests] = useState(requests);
   const { pathname } = useLocation();
   const dock = useVoiceChatDock();
   const wide = useSyncExternalStore(subscribeWide, readWide, () => false);
@@ -68,9 +74,13 @@ export function VoiceChatFrame({ viewerId }: { viewerId: string | null }) {
   const active = isActive(chat.status);
   const shown = chat.status !== "idle";
   const fullscreen =
-    shown && fullscreenState !== null && fullscreenState.postId === chat.postId && fullscreenState.path === pathname;
+    shown && fullscreenState !== null && fullscreenState.postId === callKey && fullscreenState.path === pathname;
   const closeFullscreen = () => setFullscreenState(null);
   if (fullscreenState !== null && !fullscreen) setFullscreenState(null);
+  if (seenRequests !== requests) {
+    setSeenRequests(requests);
+    if (shown && callKey) setFullscreenState({ postId: callKey, path: pathname });
+  }
 
   useEffect(() => {
     setVoiceChatLarge(shown);
@@ -152,6 +162,15 @@ export function VoiceChatFrame({ viewerId }: { viewerId: string | null }) {
                   </PersonPopover>
                 </li>
               ))}
+              {(dmCall?.ringing ?? []).filter((entry) => !chat.people.some((person) => person.id === entry.user.id)).map((entry) => (
+                <li key={entry.user.id} data-voice-chat-ringing={entry.user.id} className="flex items-center gap-3 px-2 py-1.5">
+                  <RingingAvatar user={entry.user} className="size-8" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium text-muted-foreground">{entry.user.displayName || entry.user.handle}</span>
+                    <span className="block truncate text-xs text-muted-foreground">Calling...</span>
+                  </span>
+                </li>
+              ))}
             </ul>
             {host && (
               <div className="px-3 pb-2">
@@ -175,7 +194,7 @@ export function VoiceChatFrame({ viewerId }: { viewerId: string | null }) {
           aria-label="Open voice chat full screen"
           data-voice-chat-open-fullscreen=""
           disabled={!active}
-          onClick={() => chat.postId && setFullscreenState({ postId: chat.postId, path: pathname })}
+          onClick={() => callKey && setFullscreenState({ postId: callKey, path: pathname })}
           className="group/open relative shrink-0 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span className="flex shrink-0 -space-x-2">
@@ -272,6 +291,11 @@ export function VoiceChatFrame({ viewerId }: { viewerId: string | null }) {
       </div>
       {chat.error && chat.status !== "error" && (
         <p role="alert" className="px-3 pb-2 text-xs text-destructive">{chat.error}</p>
+      )}
+      {chat.dmId && active && (
+        <Link to={`/messages/${chat.dmId}`} className="sr-only focus:not-sr-only focus:block focus:px-3 focus:pb-2 focus:text-xs">
+          Open the conversation
+        </Link>
       )}
       {chat.postId && active && (
         <Link to={`/posts/${chat.postId}`} className="sr-only focus:not-sr-only focus:block focus:px-3 focus:pb-2 focus:text-xs">
