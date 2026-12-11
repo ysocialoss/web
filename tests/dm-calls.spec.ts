@@ -68,22 +68,25 @@ test("a called person sees the speaker icon, a join prompt and can decline", asy
   calls = [call({ myRingMs: 30_000 })];
   live().send(JSON.stringify({ type: "call", id: callId }));
   await expect(row.locator("[data-dm-call-indicator=live]")).toBeVisible();
+  await expect(page.locator("[data-call-badge=live]:visible").first()).toBeVisible();
   await expect(row.getByText(/unread/)).toHaveCount(0);
 
   await row.click();
-  const prompt = page.getByRole("alertdialog", { name: "Incoming call" });
-  await expect(prompt).toContainText("Bob is calling");
-  await prompt.getByRole("button", { name: "Decline" }).click();
-  await expect(prompt).toHaveCount(0);
+  const banner = page.getByRole("region", { name: "Call" });
+  await expect(banner).toContainText("Bob is calling");
+  await banner.getByRole("button", { name: "Decline" }).click();
+  await expect(banner.getByRole("button", { name: "Decline" })).toHaveCount(0);
+  await expect(banner.getByRole("button", { name: "Join" })).toBeVisible();
   expect(declined).toBe(1);
 });
 
-test("a ring that runs out removes the prompt", async ({ page }) => {
+test("a ring that runs out keeps the call banner", async ({ page }) => {
   const { live } = await setup(page);
   await page.route("**/api/dms/calls", (route) => route.fulfill({ json: { calls: [call({ myRingMs: 1500 })] } }));
   await page.goto(`/messages/${groupId}`);
   live().send(JSON.stringify({ type: "call", id: callId }));
-  const prompt = page.getByRole("alertdialog", { name: "Incoming call" });
-  await expect(prompt).toBeVisible();
-  await expect(prompt).toHaveCount(0, { timeout: 5000 });
+  const banner = page.getByRole("region", { name: "Call" });
+  await expect(banner).toContainText("Bob is calling");
+  await expect(banner).not.toContainText("is calling", { timeout: 5000 });
+  await expect(banner.getByRole("button", { name: "Join" })).toBeVisible();
 });

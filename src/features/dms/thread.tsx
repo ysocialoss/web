@@ -25,7 +25,8 @@ import { FileDraftChip, useFileDraft } from "./file-message";
 import { TypingBubble } from "./typing-bubble";
 import { Collapse } from "@/components/ui/collapse";
 import { ThreadSearch } from "./thread-search";
-import { CallButton, IncomingCall } from "./call-controls";
+import { CallBanner } from "./call-banner";
+import { CallButton } from "./call-controls";
 import { MessageRow, nameOf, PersonAvatar, reportText, type RowActions, type OutgoingMessage, type SeenMarker } from "./message-row";
 import { GroupAvatar, groupTitle } from "./group-avatar";
 import { GroupInfo } from "./group-info";
@@ -646,6 +647,7 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
           ]}
         />
       </header>
+      {context && <CallBanner id={id} title={title} />}
       <Collapse open={searching && !!context}>
         {context && <ThreadSearch
           device={device}
@@ -769,7 +771,6 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
         </div>
       )}
 
-      {context && <IncomingCall id={id} title={title} />}
 
       {asked && !needsDevice && !paused && (
         <div role="status" className="mb-2 flex shrink-0 items-start gap-3 border-y border-border bg-muted px-3 py-3 sm:px-4">

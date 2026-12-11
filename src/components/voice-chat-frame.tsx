@@ -72,6 +72,7 @@ export function VoiceChatFrame({ viewerId }: { viewerId: string | null }) {
   const wide = useSyncExternalStore(subscribeWide, readWide, () => false);
   const dock = listDock ?? (wide ? sidebarDock : null);
   const docked = dock !== null;
+  const inline = chat.dmId !== null && pathname === `/messages/${chat.dmId}`;
   const barRef = useRef<HTMLDivElement>(null);
   const active = isActive(chat.status);
   const shown = chat.status !== "idle";
@@ -319,7 +320,7 @@ export function VoiceChatFrame({ viewerId }: { viewerId: string | null }) {
         className="pointer-events-none fixed inset-x-0 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-[45] flex justify-center px-4 md:bottom-6"
       >
         <AnimatePresence onExitComplete={() => setExpanded(false)}>
-          {shown && !fullscreen && !docked && (
+          {shown && !fullscreen && !docked && !inline && (
             <m.div
               key="voice-chat-bar"
               role="region"
@@ -341,6 +342,7 @@ export function VoiceChatFrame({ viewerId }: { viewerId: string | null }) {
       {docked &&
         shown &&
         !fullscreen &&
+        !inline &&
         createPortal(
           <div
             role="region"
