@@ -613,9 +613,10 @@ export async function toggleVoiceChatMute() {
   }
   // Talking means hearing again, like in any voice app.
   const undeafened = !enabled && deafened;
+  if (enabled) playCallSound("mute");
   if (undeafened) await setDeafened(false);
   await setMic(!enabled);
-  if (!undeafened && room && room.localParticipant.isMicrophoneEnabled !== enabled) playCallSound(enabled ? "mute" : "unmute");
+  if (!enabled && !undeafened && room && room.localParticipant.isMicrophoneEnabled) playCallSound("unmute");
   syncPeople();
 }
 
@@ -623,6 +624,7 @@ async function setDeafened(next: boolean) {
   if (!room || deafened === next) return;
   deafened = next;
   applyVolumes();
+  playCallSound(next ? "deafen" : "undeafen");
   if (next) {
     micBeforeDeafen = room.localParticipant.isMicrophoneEnabled;
     if (micBeforeDeafen) await setMic(false);
@@ -630,7 +632,6 @@ async function setDeafened(next: boolean) {
     await setMic(true);
   }
   syncPeople();
-  playCallSound(next ? "deafen" : "undeafen");
   void sendDeafened(next);
 }
 
