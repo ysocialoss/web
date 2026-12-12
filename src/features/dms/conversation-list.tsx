@@ -18,6 +18,7 @@ import { useVoiceChatSelector } from "@/lib/voice-chat";
 import { useChatCalls } from "./dm-calls";
 import { BadgeCycle, RingingPhone } from "./call-badge";
 import { setVoiceChatListDock } from "@/lib/voice-chat-ui";
+import { UserStatusBadge } from "@/components/status-badge";
 
 type Filter = "all" | "requests" | "unread";
 
@@ -208,9 +209,14 @@ export function ConversationList({
               <NavLink
                 to={`/messages/${id}`}
                 {...longPress(conversation)}
-                className="flex items-center gap-3 rounded-lg px-2.5 py-2 pr-3 outline-none transition-colors select-none [-webkit-touch-callout:none] hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-muted"
+                className="group/row flex items-center gap-3 rounded-lg px-2.5 py-2 pr-3 outline-none transition-colors select-none [-webkit-touch-callout:none] hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-muted"
               >
-                {group ? <GroupAvatar members={conversation.members} selfId={userId} className="size-10" /> : <PersonAvatar user={peer} className="size-10" />}
+                {group ? <GroupAvatar members={conversation.members} selfId={userId} className="size-10" /> : (
+                  <span className="relative flex shrink-0">
+                    <PersonAvatar user={peer} className="size-10" />
+                    <UserStatusBadge userId={peer.id} className="transition-colors group-hover/row:bg-muted group-aria-[current=page]/row:bg-muted" />
+                  </span>
+                )}
                 <span className="min-w-0 flex-1">
                   <span className={cn("block truncate text-sm", unread > 0 ? "font-semibold" : "font-medium")}>
                     {group ? groupTitle(conversation.name, conversation.members, userId) : <DisplayName user={peer} name={nameOf(peer)} />}
