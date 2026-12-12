@@ -2,11 +2,23 @@ import { useEffect, useImperativeHandle, useRef, useState, type PointerEvent, ty
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { ChevronLeft, ChevronRight, Download, Minus, Plus, RotateCcw, X } from "lucide-react";
 import { toast } from "@/components/ui/toast-manager";
+import { quietFocus } from "@/lib/quiet-focus";
 import { cn } from "@/lib/utils";
 
 const minScale = 1;
 const maxScale = 6;
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+function paintedBox(image: HTMLImageElement) {
+  const box = image.getBoundingClientRect();
+  if (!image.naturalWidth || !image.naturalHeight) return box;
+  const ratio = Math.min(box.width / image.naturalWidth, box.height / image.naturalHeight);
+  const width = image.naturalWidth * ratio;
+  const height = image.naturalHeight * ratio;
+  const left = box.left + (box.width - width) / 2;
+  const top = box.top + (box.height - height) / 2;
+  return { left, top, right: left + width, bottom: top + height };
+}
 
 type View = { scale: number; x: number; y: number };
 type ZoomControls = { zoom: (kind: "in" | "out" | "reset") => void };
@@ -17,15 +29,18 @@ function ZoomableImage({
   alt,
   onSwipe,
   onZoomChange,
+  onDismiss,
   ref,
 }: {
   src: string;
   alt: string;
   onSwipe: (direction: 1 | -1) => void;
   onZoomChange: (zoomed: boolean) => void;
+  onDismiss: () => void;
   ref: Ref<ZoomControls>;
 }) {
   const frame = useRef<HTMLDivElement>(null);
+  const image = useRef<HTMLImageElement>(null);
   const [view, setView] = useState<View>(reset);
   const [animate, setAnimate] = useState(true);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
@@ -113,6 +128,11 @@ function ZoomableImage({
       return;
     }
     if (start.moved) return;
+    const painted = image.current && paintedBox(image.current);
+    if (painted && (event.clientX < painted.left || event.clientX > painted.right || event.clientY < painted.top || event.clientY > painted.bottom)) {
+      onDismiss();
+      return;
+    }
     const now = Date.now();
     if (now - lastTap.current < 300) {
       lastTap.current = 0;
@@ -132,6 +152,7 @@ function ZoomableImage({
       onPointerCancel={onPointerUp}
     >
       <img
+        ref={image}
         src={src}
         alt={alt}
         draggable={false}
@@ -164,6 +185,15 @@ export function ImageViewer({
   const current = index ?? 0;
   const many = images.length > 1;
   const [downloading, setDownloading] = useState(false);
+  const [seenOpen, setSeenOpen] = useState(open);
+  const [returnTo, setReturnTo] = useState<HTMLElement | null>(null);
+  if (seenOpen !== open) {
+    setSeenOpen(open);
+    if (open) {
+      const active = document.activeElement;
+      setReturnTo(active instanceof HTMLElement && active !== document.body ? active : null);
+    }
+  }
   async function download() {
     const image = images[current];
     if (!image || downloading) return;
@@ -211,10 +241,19 @@ export function ImageViewer({
         <DialogPrimitive.Backdrop className="fixed inset-0 z-50 bg-black/95 backdrop-blur-md transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0" />
         <DialogPrimitive.Popup
           aria-label={many ? `Image ${current + 1} of ${images.length}` : "Image"}
+          finalFocus={() => {
+            if (!returnTo?.isConnected) return true;
+            quietFocus(returnTo);
+            return returnTo;
+          }}
+          onClick={(event) => {
+            const target = event.target as HTMLElement;
+            if (target === event.currentTarget || target.hasAttribute("data-viewer-backdrop")) onClose();
+          }}
           className="fixed inset-0 z-50 flex flex-col outline-none transition-[opacity,transform] duration-200 data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:scale-95 data-[starting-style]:opacity-0"
         >
           <DialogPrimitive.Title className="sr-only">Image viewer</DialogPrimitive.Title>
-          <div className="flex shrink-0 items-center justify-between gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 text-sm text-white/85">
+          <div data-viewer-backdrop="" className="flex shrink-0 items-center justify-between gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 text-sm text-white/85">
             <span className="tabular-nums" aria-live="polite">{many ? `${current + 1} / ${images.length}` : ""}</span>
             <div className="flex items-center gap-2">
               <button type="button" className={control} aria-label="Download image" disabled={downloading} onClick={() => void download()}>
@@ -234,7 +273,7 @@ export function ImageViewer({
               </DialogPrimitive.Close>
             </div>
           </div>
-          <div className="relative min-h-0 flex-1 px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <div data-viewer-backdrop="" className="relative min-h-0 flex-1 px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             {open && images[current] && (
               <ZoomableImage
                 key={images[current].src}
@@ -242,6 +281,7 @@ export function ImageViewer({
                 alt={images[current].alt}
                 onSwipe={go}
                 onZoomChange={setZoomed}
+                onDismiss={onClose}
                 ref={controls}
               />
             )}
@@ -259,7 +299,7 @@ export function ImageViewer({
             )}
           </div>
           {many && (
-            <div className="flex shrink-0 justify-center gap-1.5 pb-[max(1rem,env(safe-area-inset-bottom))]" aria-hidden="true">
+            <div data-viewer-backdrop="" className="flex shrink-0 justify-center gap-1.5 pb-[max(1rem,env(safe-area-inset-bottom))]" aria-hidden="true">
               {images.map((image, dot) => (
                 <span key={image.src} className={cn("size-1.5 rounded-full transition-colors", dot === current ? "bg-white" : "bg-white/35")} />
               ))}
