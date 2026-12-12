@@ -136,8 +136,10 @@ test("people share a screen, watch it in tiles, see viewers and go full screen",
     await fullscreen(a.page).getByRole("button", { name: "Share your screen" }).click();
     const dialog = a.page.getByTestId("go-live-dialog");
     await expect(dialog).toBeVisible({ timeout: 10_000 });
-    await dialog.getByRole("radio", { name: /^1080p 30 FPS/ }).click();
-    await expect(dialog.getByRole("radio", { name: /^1080p 30 FPS/ })).toBeChecked();
+    await expect(dialog.getByText("Everyone in the call")).toHaveCount(0);
+    await expect(dialog.getByText("This source has no sound")).toHaveCount(0);
+    await dialog.locator('[data-quality="1080p30"]').click();
+    await expect(dialog.locator('[data-quality="1080p30"]')).toHaveAttribute("aria-pressed", "true");
     await dialog.getByRole("button", { name: "Go Live" }).click();
     await expect(dialog).toHaveCount(0);
     await expect(fullscreen(a.page).getByRole("button", { name: "Stop streaming" })).toHaveAttribute("aria-pressed", "true");
@@ -175,8 +177,30 @@ test("people share a screen, watch it in tiles, see viewers and go full screen",
     await b.page.evaluate(() => document.exitFullscreen());
     await expect.poll(() => b.page.evaluate(() => document.fullscreenElement)).toBeNull();
 
+    const video = streamTile(b.page).locator("[data-stream-video]");
+    const box = (await video.boundingBox())!;
+    await b.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await b.page.mouse.wheel(0, -400);
+    const reset = streamTile(b.page).locator("[data-stream-zoom]");
+    await expect(reset).toBeVisible();
+    expect(Number(await reset.getAttribute("data-stream-zoom"))).toBeGreaterThan(100);
+    await b.page.mouse.wheel(0, 4000);
+    await expect(reset).toHaveCount(0);
+
+    await streamTile(b.page).click({ button: "right", position: { x: 30, y: 30 } });
+    const menu = b.page.locator("[data-slot=popover-content]");
+    await expect(menu).toContainText(`${host.displayName}'s stream`);
+    await menu.locator("[data-stream-mute]").click();
+    await expect.poll(() => b.page.evaluate(() => localStorage.getItem("ysocial:stream-volume"))).toContain('"muted":true');
+    await menu.locator("[data-stream-mute]").click();
+    await expect.poll(() => b.page.evaluate(() => localStorage.getItem("ysocial:stream-volume"))).toContain('"muted":false');
+    await b.page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+
     await streamTile(b.page).hover();
-    await streamTile(b.page).getByRole("button", { name: `Stop watching ${host.displayName}` }).click();
+    await streamTile(b.page).locator(`[data-tile-menu="stream:${host.id}"]`).click();
+    await expect(menu).toContainText("Stop watching");
+    await menu.locator(`[data-stop-watching="${host.id}"]`).click();
     await expect.poll(() => b.watching.at(-1), { timeout: 10_000 }).toEqual([]);
     await expect(viewers).toHaveAttribute("data-stream-viewers", "0", { timeout: 15_000 });
 

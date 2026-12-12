@@ -64,8 +64,11 @@ function PopoverContent({
   alignOffset = 0,
   side = "bottom",
   sideOffset = 4,
+  container,
   ...props
-}: Omit<PopoverPrimitive.Popup.Props, "render" | "className" | "style"> &
+}: Omit<PopoverPrimitive.Popup.Props, "render" | "className" | "style"> & {
+    container?: PopoverPrimitive.Portal.Props["container"];
+  } &
   Pick<React.ComponentProps<"div">, "className" | "style"> &
   Pick<
     PopoverPrimitive.Positioner.Props,
@@ -91,7 +94,7 @@ function PopoverContent({
     );
   }
   return (
-    <PopoverPrimitive.Portal>
+    <PopoverPrimitive.Portal container={container}>
       <PopoverPrimitive.Positioner
         align={align}
         alignOffset={alignOffset}
