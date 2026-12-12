@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactElement } from "react";
+import { cloneElement, useEffect, useRef, useState, type MouseEvent, type ReactElement } from "react";
 import {
   Check,
   ChevronLeft,
@@ -44,6 +44,35 @@ export function Tip({ label, children }: { label: string; children: ReactElement
         {label}
       </TooltipContent>
     </Tooltip>
+  );
+}
+
+export function TapHint({ label, children, className }: { label: string; children: ReactElement<{ onClick?: (event: MouseEvent<HTMLElement>) => void }>; className?: string }) {
+  const canHover = useCanHover();
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const timer = setTimeout(() => setOpen(false), 3500);
+    return () => clearTimeout(timer);
+  }, [open]);
+  if (canHover) return <Tip label={label}>{children}</Tip>;
+  return (
+    <span className={cn("relative inline-flex", className)}>
+      {cloneElement(children, {
+        onClick: (event) => {
+          children.props.onClick?.(event);
+          setOpen(true);
+        },
+      })}
+      {open && (
+        <span
+          role="status"
+          className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 w-max max-w-64 -translate-x-1/2 rounded-md bg-foreground px-3 py-1.5 text-center text-xs text-balance text-background shadow-md"
+        >
+          {label}
+        </span>
+      )}
+    </span>
   );
 }
 
