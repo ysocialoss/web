@@ -21,6 +21,7 @@ import {
   MAX_PREVIEW_STREAMS,
   MAX_WATCHED_STREAMS,
   PREVIEW_LAYER,
+  captureSize,
   hasPreviewLayer,
   parseWatching,
   pruneWatching,
@@ -322,7 +323,9 @@ function applyVolume(participant: RemoteParticipant) {
   const { level, muted } = getVoiceVolume("voice-chat");
   const mine = prefsFor(participant.identity);
   participant.setVolume(deafened || muted || mine.muted ? 0 : level * mine.volume);
-  if (kit) participant.setVolume(deafened || muted ? 0 : level, kit.Track.Source.ScreenShareAudio);
+  if (!kit) return;
+  const streams = getVoiceVolume("streams");
+  participant.setVolume(deafened || muted || streams.muted ? 0 : level * streams.level, kit.Track.Source.ScreenShareAudio);
 }
 
 function setDesired(publication: RemoteTrackPublication, want: boolean) {
@@ -871,7 +874,7 @@ export function canShareScreen() {
 
 async function pickScreenShare(): Promise<MediaStream | null> {
   const options: DisplayCaptureOptions = {
-    video: { width: { max: 1920 }, height: { max: 1080 }, frameRate: { max: 60 } },
+    video: { frameRate: { max: 60 } },
     audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
     systemAudio: "include",
     selfBrowserSurface: "exclude",
@@ -939,8 +942,9 @@ async function startScreenShare(stream: MediaStream, options: { quality: ScreenS
   const quality = screenShareQuality(options.quality);
   const { Source } = livekit.Track;
   video.contentHint = quality.contentHint;
+  const size = captureSize(video.getSettings(), quality);
   await video
-    .applyConstraints({ width: { max: quality.width }, height: { max: quality.height }, frameRate: { max: quality.fps } })
+    .applyConstraints({ width: { max: size.width }, height: { max: size.height }, frameRate: { max: quality.fps } })
     .catch(() => undefined);
   screen = { video, audio };
   try {
