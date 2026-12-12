@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { api, errorMessage } from "@/lib/api";
 import type { AuthState } from "@/features/auth/use-auth";
-import { AuthApi } from "@ysocialoss/shared";
+import { AuthApi, FeedApi } from "@ysocialoss/shared";
 
 export const collectedFeedData = [
   { en: "Which posts appeared on your screen and roughly how long they stayed visible", de: "Welche Beiträge auf deinem Bildschirm erschienen und wie lange sie ungefähr sichtbar waren" },
@@ -31,7 +31,7 @@ export function FeedChoiceDialog({ onDone }: { onDone: () => void }) {
     setBusy(personalize ? "on" : "off");
     setError("");
     try {
-      await api.setFeedPreferences(personalize);
+      await FeedApi.setPersonalize(personalize);
       onDone();
     } catch (reason) {
       setError(errorMessage(reason));

@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { api, errorMessage } from "@/lib/api";
+import { errorMessage } from "@/lib/api";
 import { Switch } from "@/components/ui/switch";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { SettingsGroup } from "./settings-group";
-import { AuthApi } from "@ysocialoss/shared";
-import type { Session } from "@/lib/shared-types";
+import { AuthApi, FeedApi } from "@ysocialoss/shared";
+import type { FeedPreferences, Session } from "@/lib/shared-types";
 
 export function FeedActivitySettings({
   userId,
@@ -29,7 +29,7 @@ export function FeedActivitySettings({
       const current: Session = await AuthApi.session();
       if (!current.authenticated || current.needsOnboarding || current.user.id !== userId)
         throw new Error("account changed");
-      const saved = await api.setFeedPreferences(checked);
+      const saved: FeedPreferences = await FeedApi.setPersonalize(checked);
       onChange(userId, saved.personalize);
     } catch (reason) {
       onChange(userId, !checked);
@@ -42,7 +42,7 @@ export function FeedActivitySettings({
   async function clear() {
     setClearError("");
     try {
-      await api.clearFeedActivity();
+      await FeedApi.resetActivity();
       setCleared(true);
       return true;
     } catch (reason) {

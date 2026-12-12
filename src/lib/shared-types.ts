@@ -63,3 +63,12 @@ export type Session =
       termsVersion: string;
       feedChoiceNeeded: boolean;
     };
+
+/** Whether activity personalizes the feed (`FeedApi.preferences`, `FeedApi.setPersonalize`). */
+export type FeedPreferences = {
+  personalize: boolean;
+  /** Whether the feed choice was answered; always `true` after `setPersonalize`. */
+  chosen: boolean;
+  /** After `setPersonalize` only: how many recorded events were deleted. */
+  cleared: number | null;
+};

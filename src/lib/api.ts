@@ -247,7 +247,6 @@ const pageSchema = z.object({
   nextCursor: z.nullable(z.string()),
   serverNow: z.string(),
 });
-const feedPreferencesSchema = z.object({ personalize: z.boolean(), chosen: z._default(z.boolean(), true), cleared: z.optional(z.number()) });
 const postResponseSchema = z.object({
   post: postSchema,
   serverNow: z.string(),
@@ -1296,12 +1295,6 @@ export const api = {
     ),
   deletePostDraft: (id: string) =>
     request(`/api/drafts/${encodeURIComponent(id)}`, z.undefined(), "DELETE", undefined, AbortSignal.timeout(10_000)),
-  feedPreferences: (signal?: AbortSignal) =>
-    request("/api/feed/preferences", feedPreferencesSchema, "GET", undefined, signal),
-  setFeedPreferences: (personalize: boolean) =>
-    request("/api/feed/preferences", feedPreferencesSchema, "PATCH", { personalize }, AbortSignal.timeout(10_000)),
-  clearFeedActivity: () =>
-    request("/api/feed/reset", z.object({ cleared: z.number() }), "POST", undefined, AbortSignal.timeout(15_000)),
   search: (query: string, signal?: AbortSignal) =>
     request(
       `/api/search?q=${encodeURIComponent(query)}`,
