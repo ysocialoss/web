@@ -36,6 +36,7 @@ import { MessageInfo } from "./message-info";
 import { SystemMessage } from "./system-message";
 import { EarlierMessagesSkeleton, ThreadSkeleton } from "./messages-loading";
 import { keepSame, threadCache } from "./thread-cache";
+import { onComposerFocusRequest, shouldFocusComposer } from "@/lib/composer-focus";
 import { maxReportContext } from "@/features/reports/report-dialog";
 import { useMessageWindow } from "./message-window";
 
@@ -431,6 +432,31 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
   const paused = !!context && (context.peerOptedOut || context.selfOptedOut);
   const canSend = (accepted || requestOpen) && !needsDevice && !paused && !context?.peerIdentity && !locked;
   const mentionPeople = useMemo(() => (group ? [...people.values()].filter((person) => person.id !== device.userId) : []), [group, people, device.userId]);
+  const focusComposer = useCallback((explicit: boolean) => {
+    const target = composer.current;
+    if (!target || target.disabled || document.activeElement === target) return;
+    const coarse = window.matchMedia("(pointer: coarse)").matches;
+    const selection = window.getSelection();
+    const focus = explicit
+      ? !coarse
+      : shouldFocusComposer({
+          coarse,
+          active: document.activeElement,
+          target,
+          scroller,
+          selecting: !!selection && !selection.isCollapsed,
+          popupOpen: !!document.querySelector("[data-popup-open]"),
+        });
+    if (focus) target.focus({ preventScroll: true });
+  }, [scroller]);
+  useEffect(() => onComposerFocusRequest(() => focusComposer(true)), [focusComposer]);
+  useEffect(() => {
+    const onFullscreen = () => {
+      if (!document.fullscreenElement) focusComposer(true);
+    };
+    document.addEventListener("fullscreenchange", onFullscreen);
+    return () => document.removeEventListener("fullscreenchange", onFullscreen);
+  }, [focusComposer]);
   const focusedFor = useRef<string | null>(null);
   useEffect(() => {
     if (!canSend || focusedFor.current === id) return;
@@ -642,6 +668,9 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
         setDragging(true);
       }}
       onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }}
+      onPointerMove={(event) => {
+        if (event.pointerType === "mouse" && event.buttons === 0) focusComposer(false);
+      }}
       onDrop={(event) => {
         setDragging(false);
         const file = event.dataTransfer.files[0];

@@ -12,6 +12,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import { dropMyRing, useChatCall, useChatCalls, type ChatCall } from "@/features/dms/dm-calls";
 import { api } from "@/lib/api";
+import { requestComposerFocus } from "@/lib/composer-focus";
 import { setVoiceChatLarge, useVoiceChatDock, useVoiceChatFullscreenRequests, useVoiceChatListDock } from "@/lib/voice-chat-ui";
 import { CallerAvatar, RingingAvatar } from "./ringing-tile";
 import { SpeakerAvatar } from "./speaker-avatar";
@@ -133,7 +134,10 @@ export function VoiceChatFrame({ viewerId }: { viewerId: string | null }) {
   const shown = chat.status !== "idle";
   const fullscreen =
     shown && fullscreenState !== null && fullscreenState.postId === callKey && fullscreenState.path === pathname;
-  const closeFullscreen = () => setFullscreenState(null);
+  const closeFullscreen = () => {
+    setFullscreenState(null);
+    requestComposerFocus();
+  };
   if (fullscreenState !== null && !fullscreen) setFullscreenState(null);
   if (seenRequests !== requests) {
     setSeenRequests(requests);
