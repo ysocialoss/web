@@ -20,6 +20,7 @@ import { DeafenControl, MicControl, controlGroup } from "./voice-chat-audio-cont
 import { VoiceChatFullscreen } from "./voice-chat-fullscreen";
 import { PersonBadges, PersonPopover } from "./voice-chat-person";
 import {
+  canShareScreen,
   dismissVoiceChat,
   enableVoiceChatAudio,
   endVoiceChat,
@@ -250,7 +251,7 @@ export function VoiceChatFrame({ viewerId }: { viewerId: string | null }) {
           </m.div>
         )}
       </AnimatePresence>
-      <div className="flex items-center gap-2 py-2 pr-2 pl-3">
+      <div className="flex flex-wrap items-center gap-2 py-2 pr-2 pl-3">
         <button
           type="button"
           aria-label="Open voice chat full screen"
@@ -322,12 +323,12 @@ export function VoiceChatFrame({ viewerId }: { viewerId: string | null }) {
           </IconButton>
         )}
         {active ? (
-          <>
+          <div className="ml-auto flex items-center gap-2">
             <div className={controlGroup}>
               <MicControl chat={chat} compact />
               <DeafenControl chat={chat} compact />
             </div>
-            <ScreenShareControl chat={chat} compact />
+            {canShareScreen() && <ScreenShareControl chat={chat} compact />}
             <IconButton
               label="Leave voice chat"
               type="button"
@@ -338,7 +339,7 @@ export function VoiceChatFrame({ viewerId }: { viewerId: string | null }) {
             >
               <PhoneOff />
             </IconButton>
-          </>
+          </div>
         ) : (
           <IconButton
             label="Close"
