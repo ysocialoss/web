@@ -293,9 +293,22 @@ test("the thread stays responsive through sending, navigation, reconnect and inc
     await expect(jump).toHaveCount(0);
 
     incoming = received;
+    const olderAfterReopen: string[] = [];
+    const trackOlder = (request: import("@playwright/test").Request) => {
+      if (new URL(request.url()).searchParams.has("before")) olderAfterReopen.push(request.url());
+    };
+    page.on("request", trackOlder);
     await page.getByRole("link", { name: "Back to conversations" }).click();
     await expect(page).toHaveURL(/\/messages$/);
     await conversationLink.click();
+    await expect(page.locator('[data-slot="skeleton"]')).toHaveCount(0);
+    await expect(page.getByText("Received message 44", { exact: true })).toBeInViewport();
+    await history.evaluate((element) => { element.scrollTop = 0; });
+    await expect(page.getByText("Received message 1", { exact: true })).toBeAttached();
+    page.off("request", trackOlder);
+    expect(olderAfterReopen).toEqual([]);
+
+    await page.reload();
     await expect(page.getByText("Received message 44", { exact: true })).toBeInViewport();
     const olderRequest = page.waitForRequest((request) => new URL(request.url()).searchParams.has("before"));
     await history.evaluate((element) => { element.scrollTop = 0; });
