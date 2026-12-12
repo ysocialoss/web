@@ -1,19 +1,14 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
   Disc3,
   Ellipsis,
   LoaderCircle,
   Pause,
   Play,
-  Volume1,
-  Volume2,
-  VolumeX,
 } from "lucide-react";
 import { api, songCoverUrl, songPreviewUrl, type Song } from "@/lib/api";
 import { pauseVoice, playVoice, useVoiceTrack } from "@/lib/voice-playback";
-import { setVoiceVolume, useVoiceVolume } from "@/lib/voice-volume";
-import { Popover } from "@base-ui/react/popover";
-import { Slider } from "@/components/ui/slider";
+import { VolumeSlider, VolumeToggle } from "@/components/voice-volume-control";
 import { cn } from "@/lib/utils";
 import {
   Tooltip,
@@ -202,67 +197,6 @@ function PreviewButton({
   );
 }
 
-function VolumeControl() {
-  const { level, muted } = useVoiceVolume("songs");
-  const shown = muted ? 0 : level;
-  const percent = Math.round(shown * 100);
-  const Icon = shown === 0 ? VolumeX : shown < 0.5 ? Volume1 : Volume2;
-  return (
-    <Popover.Root>
-      <Popover.Trigger
-        aria-label="Volume"
-        data-testid="song-volume"
-        className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <Icon aria-hidden="true" className="size-4" />
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Positioner
-          side="top"
-          align="end"
-          sideOffset={6}
-          collisionPadding={8}
-          className="isolate z-50"
-        >
-          <Popover.Popup
-            aria-label="Volume"
-            className="flex w-56 max-w-[calc(100vw-1rem)] origin-(--transform-origin) items-center gap-2 rounded-lg bg-popover p-2 text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-hidden"
-          >
-            <button
-              type="button"
-              aria-label={muted ? "Unmute" : "Mute"}
-              onClick={() => setVoiceVolume("songs", { level, muted: !muted })}
-              className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <Icon aria-hidden="true" className="size-4" />
-            </button>
-            <Slider
-              thumbLabel="Volume"
-              min={0}
-              max={100}
-              step={1}
-              value={[percent]}
-              onValueChange={(value) =>
-                setVoiceVolume("songs", {
-                  level: (Array.isArray(value) ? value[0] : value) / 100,
-                  muted: false,
-                })
-              }
-              className="min-w-0 flex-1 [&_[data-slot=slider-range]]:bg-foreground [&_[data-slot=slider-track]]:bg-foreground/20"
-            />
-            <span
-              aria-hidden="true"
-              className="w-8 shrink-0 text-right text-xs text-muted-foreground tabular-nums"
-            >
-              {percent}
-            </span>
-          </Popover.Popup>
-        </Popover.Positioner>
-      </Popover.Portal>
-    </Popover.Root>
-  );
-}
-
 const tile =
   "grid size-7 shrink-0 place-items-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
@@ -371,6 +305,8 @@ export function SongCard({
 }) {
   const song = useArrivingLinks(given, watchLinks);
   const entries = song.linksPending ? [] : songEntries(song);
+  const [volumeOpen, setVolumeOpen] = useState(false);
+  const volumeId = useId();
   return (
     <div
       data-testid="song-card"
@@ -401,9 +337,10 @@ export function SongCard({
             )}
           </p>
         </div>
-        <VolumeControl />
+        <VolumeToggle channel="songs" label="Volume" open={volumeOpen} onOpenChange={setVolumeOpen} controls={volumeId} />
         <PreviewButton song={song} playbackKey={playbackKey} />
       </div>
+      {volumeOpen && <VolumeSlider channel="songs" label="Volume" id={volumeId} className="mt-1.5" />}
       {entries.length > 0 && (
         <div className="mt-2">
           <ProviderRow entries={entries} />
