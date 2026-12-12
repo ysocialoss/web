@@ -43,7 +43,10 @@ export default function GoLiveDialog({ stream }: { stream: MediaStream }) {
   useEffect(() => {
     const element = video.current;
     if (!element) return;
-    element.srcObject = stream;
+    const track = stream.getVideoTracks()[0];
+    if (!track) return;
+    element.srcObject = new MediaStream([track]);
+    void element.play().catch(() => undefined);
     return () => {
       element.srcObject = null;
     };
