@@ -81,18 +81,21 @@ const seenFormat = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
 const seenPlacement = "pointer-events-auto absolute right-2 bottom-1";
 const seenRoom = "pr-24";
 
-function SeenBy({ marker, people }: { marker: SeenMarker; people: ReadonlyMap<string, DmUser> }) {
+const seenBelow = "pointer-events-auto max-sm:col-start-2 max-sm:mt-0.5 max-sm:justify-self-end sm:absolute sm:right-2 sm:bottom-1";
+
+function SeenBy({ marker, people, below }: { marker: SeenMarker; people: ReadonlyMap<string, DmUser>; below: boolean }) {
+  const placement = below ? seenBelow : seenPlacement;
   const readers = marker.receipts.flatMap(({ userId, readAt }) => {
     const user = people.get(userId);
     return user ? [{ user, readAt }] : [];
   });
   if (!readers.length) return null;
   if (!marker.group) {
-    return <p className={cn(seenPlacement, "text-[0.7rem] leading-4 text-muted-foreground")}>Seen · {seenFormat.format(new Date(readers[0]!.readAt))}</p>;
+    return <p className={cn(placement, "text-[0.7rem] leading-4 text-muted-foreground")}>Seen · {seenFormat.format(new Date(readers[0]!.readAt))}</p>;
   }
   const label = `Seen by ${readers.map(({ user }) => nameOf(user)).join(", ")}`;
   return (
-    <span role="group" aria-label={label} className={cn(seenPlacement, "flex h-4 items-center -space-x-1")}>
+    <span role="group" aria-label={label} className={cn(placement, "flex h-4 items-center -space-x-1")}>
       {readers.slice(0, 6).map(({ user }) => (
         <UserHover key={user.id} user={user} className="rounded-[30%]">
           <PersonAvatar user={user} className="size-4 ring-1 ring-background" />
@@ -144,6 +147,7 @@ export const MessageRow = memo(function MessageRow({
   }, [people]);
   const [reporting, setReporting] = useState<MessageContext[] | null>(null);
   const readable = message.text !== null;
+  const seenUnder = !!(message.voice || message.file || message.poll || message.gif);
   const time = timeFormat.format(new Date(message.createdAt));
   const [trayOpen, setTrayOpen] = useState(false);
   const [voiceActive, setVoiceActive] = useState(false);
@@ -278,7 +282,7 @@ export const MessageRow = memo(function MessageRow({
         "translate-x-[var(--drag,0px)] data-selected:bg-accent",
         withHeader ? "mt-2 py-1.5" : "py-0.5",
         mentionsMe && "rounded-none bg-yellow-400/15 shadow-[inset_2px_0_0_var(--color-yellow-400)] hover:bg-yellow-400/20 data-selected:bg-yellow-400/25",
-        seen && seenRoom,
+        seen && (seenUnder ? "sm:pr-24" : seenRoom),
       )}
     >
       <span aria-hidden="true" data-swipe-reply className="pointer-events-none absolute right-full top-1/2 mr-0.5 grid size-7 -translate-y-1/2 place-items-center rounded-full bg-muted text-muted-foreground opacity-[var(--reply-progress,0)] group-data-reply-ready:bg-primary group-data-reply-ready:text-primary-foreground">
@@ -387,7 +391,7 @@ export const MessageRow = memo(function MessageRow({
         </div>
       )}
 
-      {seen && <SeenBy marker={seen} people={people} />}
+      {seen && <SeenBy marker={seen} people={people} below={seenUnder} />}
 
       {pickingEmoji && confirmed && (
         <Dialog open onOpenChange={setPickingEmoji}>
