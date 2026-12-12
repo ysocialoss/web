@@ -3,6 +3,7 @@ import { api, type DmCall } from "@/lib/api";
 import { startRinging, stopRinging, unlockRingtone } from "@/lib/ring-sound";
 import { useVoiceChatSelector } from "@/lib/voice-chat";
 import { subscribeDm } from "./dm-live";
+import { sameCalls } from "./same-calls";
 
 type CallUser = DmCall["participants"][number];
 export type ChatCall = Omit<DmCall, "ringing" | "myRingMs"> & {
@@ -18,13 +19,15 @@ const listeners = new Set<() => void>();
 function recompute() {
   clearTimeout(timer);
   const now = Date.now();
-  view = fetched.map((call) => ({
+  const next = fetched.map((call) => ({
     ...call,
     ringing: call.ringing.filter((entry) => entry.until > now),
     myRingUntil: call.myRingUntil !== null && call.myRingUntil > now ? call.myRingUntil : null,
   }));
-  const upcoming = view.flatMap((call) => [...call.ringing.map((entry) => entry.until), call.myRingUntil ?? 0]).filter((time) => time > now);
+  const upcoming = next.flatMap((call) => [...call.ringing.map((entry) => entry.until), call.myRingUntil ?? 0]).filter((time) => time > now);
   if (upcoming.length) timer = setTimeout(recompute, Math.min(...upcoming) - now + 20);
+  if (sameCalls(next, view)) return;
+  view = next;
   for (const listener of listeners) listener();
 }
 
