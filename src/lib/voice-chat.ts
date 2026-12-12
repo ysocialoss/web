@@ -16,7 +16,7 @@ import { getVoiceVolume, subscribeVoiceVolume } from "./voice-volume";
 import { stopVoice } from "./voice-playback";
 import { createActivityDetector, type ActivityDetector } from "./voice-activity";
 import { getDevicePrefs, subscribeDevicePrefs } from "./voice-devices";
-import { playCallSound } from "./call-sounds";
+import { playCallSound, preloadCallSounds } from "./call-sounds";
 import {
   MAX_PREVIEW_STREAMS,
   MAX_WATCHED_STREAMS,
@@ -636,6 +636,7 @@ async function enter(target: Target, info: { title: string; hostId: string | nul
   const postId = "postId" in target ? target.postId : null;
   const dmId = "dmId" in target ? target.dmId : null;
   if (isActive(state.status) && state.postId === postId && state.dmId === dmId) return;
+  preloadCallSounds();
   await leaveVoiceChat();
   const mine = ++generation;
   deafenSync = createAttributeSync({
@@ -791,7 +792,7 @@ export async function toggleVoiceChatMute() {
   if (enabled) playCallSound("mute");
   if (undeafened) await setDeafened(false);
   await setMic(!enabled);
-  if (!enabled && !undeafened && room && room.localParticipant.isMicrophoneEnabled) playCallSound("unmute");
+  if (!enabled && !undeafened) playCallSound("unmute");
   syncPeople();
 }
 
