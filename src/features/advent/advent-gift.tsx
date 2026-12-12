@@ -41,60 +41,70 @@ const dots = [
 const star = (x: number, y: number, r: number) =>
   `M${x} ${y - r}Q${x + r * 0.18} ${y - r * 0.18} ${x + r} ${y}Q${x + r * 0.18} ${y + r * 0.18} ${x} ${y + r}Q${x - r * 0.18} ${y + r * 0.18} ${x - r} ${y}Q${x - r * 0.18} ${y - r * 0.18} ${x} ${y - r}Z`;
 
+const percent = (value: number) => `${(value / 120) * 100}%`;
+
 export function GiftArt({ className }: { className?: string }) {
   return (
-    <svg
-      viewBox="0 0 120 120"
-      aria-hidden="true"
-      className={cn("overflow-visible", className)}
-    >
-      <ellipse cx="60" cy="108" rx="34" ry="7" className="fill-black/15 dark:fill-black/45" />
-      <g>
-        <path d="M24 56 60 70v34L24 90Z" fill="#ecebf1" />
-        <path d="M60 70 96 56v34l-36 14Z" fill="#d5d3de" />
-        <path d="M38.3 61.6 45.7 64.4v34l-7.4-2.9Z" fill="#2fcc6b" />
-        <path d="M74.3 64.4 81.7 61.6v34l-7.4 2.9Z" fill="#1f9a4f" />
-        <path d="M60 70v34" stroke="#fff" strokeOpacity=".5" strokeWidth=".8" />
-      </g>
-      <g className="transition-transform duration-300 ease-[cubic-bezier(.34,1.56,.64,1)] group-hover/gift:-translate-y-2 group-focus-visible/gift:-translate-y-2">
-        <path d="M20 50 60 66v8L20 58Z" fill="#f4f3f8" />
-        <path d="M60 66 100 50v8L60 74Z" fill="#dddbe5" />
-        <path d="M60 34 100 50 60 66 20 50Z" fill="#ffffff" />
-        <path d="M36.3 56.5 43.7 59.5v8l-7.4-3Z" fill="#38d675" />
-        <path d="M76.3 59.5 83.7 56.5v8l-7.4 3Z" fill="#22a457" />
-        <path d="M36.3 56.5 43.7 59.5 83.7 43.5 76.3 40.5Z" fill="#4ade80" />
-        <path d="M76.3 59.5 83.7 56.5 43.7 40.5 36.3 43.5Z" fill="#4ade80" />
-        <path d="M60 48C52 34 34 28 34 38c0 7 14 11 26 10Z" fill="#38d675" />
-        <path d="M60 48C68 34 86 28 86 38c0 7-14 11-26 10Z" fill="#26b35c" />
-        <path d="M58 46C51 37 40 33 39 38" fill="none" stroke="#157a3c" strokeWidth="1.4" strokeLinecap="round" opacity=".45" />
-        <path d="M62 46c7-9 18-13 19-8" fill="none" stroke="#157a3c" strokeWidth="1.4" strokeLinecap="round" opacity=".45" />
-        <path d="M40 36c2-3 7-2 10 0" fill="none" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" opacity=".45" />
-        <ellipse cx="60" cy="47.5" rx="6" ry="4.6" fill="#2fcc6b" />
-        <ellipse cx="58.4" cy="46.2" rx="2" ry="1.2" fill="#fff" opacity=".5" />
-      </g>
-      <g fill="#f5c451">
-        {sparkles.map((spark, index) => (
-          <path
-            key={index}
-            className="advent-twinkle"
-            style={{ animationDelay: spark.delay }}
-            d={star(spark.x, spark.y, spark.r)}
-          />
-        ))}
-      </g>
-      <g className="fill-rose-300 dark:fill-white">
-        {dots.map((dot, index) => (
-          <circle
-            key={index}
-            className="advent-twinkle"
-            style={{ animationDelay: dot.delay }}
-            cx={dot.x}
-            cy={dot.y}
-            r="1.2"
-          />
-        ))}
-      </g>
-    </svg>
+    <span aria-hidden="true" className={cn("relative block", className)}>
+      <svg
+        viewBox="0 0 120 120"
+        className="block size-full overflow-visible"
+      >
+        <ellipse cx="60" cy="108" rx="34" ry="7" className="fill-black/15 dark:fill-black/45" />
+        <g>
+          <path d="M24 56 60 70v34L24 90Z" fill="#ecebf1" />
+          <path d="M60 70 96 56v34l-36 14Z" fill="#d5d3de" />
+          <path d="M38.3 61.6 45.7 64.4v34l-7.4-2.9Z" fill="#2fcc6b" />
+          <path d="M74.3 64.4 81.7 61.6v34l-7.4 2.9Z" fill="#1f9a4f" />
+          <path d="M60 70v34" stroke="#fff" strokeOpacity=".5" strokeWidth=".8" />
+        </g>
+        <g className="transition-transform duration-300 ease-[cubic-bezier(.34,1.56,.64,1)] group-hover/gift:-translate-y-2 group-focus-visible/gift:-translate-y-2">
+          <path d="M20 50 60 66v8L20 58Z" fill="#f4f3f8" />
+          <path d="M60 66 100 50v8L60 74Z" fill="#dddbe5" />
+          <path d="M60 34 100 50 60 66 20 50Z" fill="#ffffff" />
+          <path d="M36.3 56.5 43.7 59.5v8l-7.4-3Z" fill="#38d675" />
+          <path d="M76.3 59.5 83.7 56.5v8l-7.4 3Z" fill="#22a457" />
+          <path d="M36.3 56.5 43.7 59.5 83.7 43.5 76.3 40.5Z" fill="#4ade80" />
+          <path d="M76.3 59.5 83.7 56.5 43.7 40.5 36.3 43.5Z" fill="#4ade80" />
+          <path d="M60 48C52 34 34 28 34 38c0 7 14 11 26 10Z" fill="#38d675" />
+          <path d="M60 48C68 34 86 28 86 38c0 7-14 11-26 10Z" fill="#26b35c" />
+          <path d="M58 46C51 37 40 33 39 38" fill="none" stroke="#157a3c" strokeWidth="1.4" strokeLinecap="round" opacity=".45" />
+          <path d="M62 46c7-9 18-13 19-8" fill="none" stroke="#157a3c" strokeWidth="1.4" strokeLinecap="round" opacity=".45" />
+          <path d="M40 36c2-3 7-2 10 0" fill="none" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" opacity=".45" />
+          <ellipse cx="60" cy="47.5" rx="6" ry="4.6" fill="#2fcc6b" />
+          <ellipse cx="58.4" cy="46.2" rx="2" ry="1.2" fill="#fff" opacity=".5" />
+        </g>
+      </svg>
+      {sparkles.map((spark, index) => (
+        <svg
+          key={index}
+          viewBox="-1 -1 2 2"
+          className="advent-twinkle absolute overflow-visible fill-[#f5c451]"
+          style={{
+            left: percent(spark.x - spark.r),
+            top: percent(spark.y - spark.r),
+            width: percent(spark.r * 2),
+            height: percent(spark.r * 2),
+            animationDelay: spark.delay,
+          }}
+        >
+          <path d={star(0, 0, 1)} />
+        </svg>
+      ))}
+      {dots.map((dot, index) => (
+        <span
+          key={index}
+          className="advent-twinkle absolute rounded-full bg-rose-300 dark:bg-white"
+          style={{
+            left: percent(dot.x - 1.2),
+            top: percent(dot.y - 1.2),
+            width: percent(2.4),
+            height: percent(2.4),
+            animationDelay: dot.delay,
+          }}
+        />
+      ))}
+    </span>
   );
 }
 
