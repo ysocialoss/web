@@ -282,7 +282,12 @@ export type StoredEnvelope = Pick<ReceivedMessage, "id" | "senderId" | "senderDe
 };
 
 export async function rewrapEnvelope(actor: LocalDevice, target: DeviceKeys, message: StoredEnvelope) {
-  if (message.version !== version || target.userId !== actor.userId || target.id === actor.id)
+  if (target.userId !== actor.userId) throw new DeviceTrustError("The message could not be shared with this device.");
+  return rewrapForDevice(actor, target, message);
+}
+
+export async function rewrapForDevice(actor: LocalDevice, target: DeviceKeys, message: StoredEnvelope) {
+  if (message.version !== version || target.id === actor.id)
     throw new DeviceTrustError("The message could not be shared with this device.");
   const context = messageContext(message.conversationId, message.senderId, message);
   const rawKey = await crypto.subtle.decrypt(

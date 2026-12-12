@@ -33,6 +33,7 @@ const conversation = z.extend(invite, {
   peer: z._default(z.nullable(user), null), members: z._default(z.array(member), []),
   lastMessageAt: z.nullable(z.iso.datetime()),
   unread: z._default(z.int().check(z.nonnegative()), 0), requestSent: z._default(z.int().check(z.nonnegative()), 0),
+  muted: z._default(z.boolean(), false),
 });
 const contextMember = z.extend(member, {
   joinedSequence: z._default(z.string(), "0"), receives: z._default(z.boolean(), true),
@@ -45,11 +46,18 @@ const context = z.extend(invite, {
   selfOptedOut: z._default(z.boolean(), false), peerOptedOut: z._default(z.boolean(), false),
 });
 /** Server-written group events; they share the message sequence but carry no ciphertext. */
+const callStatus = z.object({
+  startedAt: z.iso.datetime(),
+  endedAt: z.nullable(z.iso.datetime()),
+  joinedIds: z.array(z.uuid()),
+});
 const systemEvent = z.object({
-  type: z.enum(["created", "added", "removed", "left", "renamed", "promoted", "demoted", "identity_changed"]),
+  type: z.enum(["created", "added", "removed", "left", "renamed", "promoted", "demoted", "identity_changed", "call"]),
   actorId: z.uuid(),
   targetIds: z.optional(z.array(z.uuid())),
   name: z.optional(z.nullable(z.string())),
+  callId: z.optional(z.uuid()),
+  call: z.optional(callStatus),
 });
 export type InviteResponse = Exclude<z.infer<typeof invite>["inviteStatus"], "pending">;
 const message = z.object({
@@ -62,6 +70,7 @@ const message = z.object({
   signature: z.string(),
   kind: z._default(z.enum(["user", "system"]), "user"),
   system: z._default(z.nullable(systemEvent), null),
+  call: z.optional(callStatus),
   envelope: z._default(z.nullable(z.string()), null),
   sequence: z.string().check(z.regex(/^[1-9][0-9]{0,18}$/)),
   createdAt: z.iso.datetime(),
@@ -156,6 +165,13 @@ export const dmApi = {
     request(`/devices/${encodeURIComponent(targetId)}/envelopes`, z.object({ stored: z.number() }), {
       method: "POST", body: { deviceId: actor.id, items }, device: actor, binding: await envelopeBinding(items), signal,
     }),
+  groupBackfill: (actor: LocalDevice, conversationId: string, targetId: string, after: string | undefined, signal?: AbortSignal) =>
+    request(`${conversationPath(conversationId)}/devices/${encodeURIComponent(targetId)}/backfill?${new URLSearchParams({ device: actor.id, ...(after ? { after } : {}) })}`,
+      backfillPage, { device: actor, signal }),
+  uploadGroupEnvelopes: async (actor: LocalDevice, conversationId: string, targetId: string, items: { messageId: string; envelope: string }[], signal?: AbortSignal) =>
+    request(`${conversationPath(conversationId)}/devices/${encodeURIComponent(targetId)}/envelopes`, z.object({ stored: z.number() }), {
+      method: "POST", body: { deviceId: actor.id, items }, device: actor, binding: await envelopeBinding(items), signal,
+    }),
   conversations: (device: LocalDevice, signal?: AbortSignal) =>
     request(`/conversations?${new URLSearchParams({ device: device.id })}`, z.object({ conversations: z.array(conversation) }), { device, signal }),
   preferences: (signal?: AbortSignal) =>
@@ -164,6 +180,11 @@ export const dmApi = {
     request("/preferences/read-receipts", z.undefined(), { method: "PUT", body: { enabled } }),
   setMessaging: (device: LocalDevice, enabled: boolean) =>
     request("/preferences", z.undefined(), { method: "PUT", body: { deviceId: device.id, enabled }, device, binding: enabled ? "on" : "off" }),
+  mutedIds: (signal?: AbortSignal) => request("/muted", z.object({ ids: z.array(z.uuid()) }), { signal }),
+  unreadMessages: (id: string, signal?: AbortSignal) =>
+    request(`${conversationPath(id)}/unread-messages`, z.object({ ids: z.array(z.string()) }), { signal }),
+  mute: (id: string, muted: boolean) =>
+    request(`${conversationPath(id)}/mute`, z.undefined(), { method: "PUT", body: { muted } }),
   unread: (signal?: AbortSignal) => request("/unread", z.object({ unread: z.number(), requests: z.number() }), { signal }),
   open: (handle: string, device: LocalDevice) =>
     request("/conversations", z.object({ id: z.uuid(), peerId: z.uuid() }), {

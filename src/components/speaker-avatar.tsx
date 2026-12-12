@@ -12,7 +12,7 @@ export function SpeakerAvatar({ person, className }: { person: VoiceChatPerson; 
       hatless
       data-speaking={talking ? "" : undefined}
       className={cn(
-        "ring-2 ring-transparent ring-offset-2 ring-offset-card transition-[box-shadow,scale,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none",
+        "ring-2 ring-transparent ring-offset-2 ring-offset-card transition-[box-shadow,scale,opacity] duration-100 ease-out motion-reduce:transition-none",
         talking && "scale-105 ring-green-500",
         person.deafened && "opacity-60",
         className,

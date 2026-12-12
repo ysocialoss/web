@@ -58,6 +58,7 @@ export function MentionTextarea({
   topics = false,
   limitPostBlankLines = false,
   dropUp = false,
+  localPeople,
   wrapperClassName = "relative",
   className,
   style,
@@ -69,6 +70,7 @@ export function MentionTextarea({
   topics?: boolean;
   limitPostBlankLines?: boolean;
   dropUp?: boolean;
+  localPeople?: readonly Suggestion[];
   wrapperClassName?: string;
 }) {
   const input = useRef<HTMLTextAreaElement | null>(null);
@@ -92,7 +94,29 @@ export function MentionTextarea({
       ? match[1].toLowerCase()
       : null;
   const token = `${caret}:${value}`;
-  const users = query !== null && dismissed !== token ? suggestions : [];
+  const localMatches = useMemo(
+    () =>
+      query === null
+        ? []
+        : (localPeople ?? []).filter(
+            (person) =>
+              person.handle.toLowerCase().startsWith(query) ||
+              person.displayName.toLowerCase().startsWith(query),
+          ),
+    [localPeople, query],
+  );
+  const users = useMemo(
+    () =>
+      query !== null && dismissed !== token
+        ? [
+            ...localMatches,
+            ...suggestions.filter(
+              (user) => !localMatches.some((person) => person.id === user.id),
+            ),
+          ]
+        : [],
+    [query, dismissed, token, localMatches, suggestions],
+  );
   const selected = Math.min(active, Math.max(0, users.length - 1));
   const emojiQuery =
     focused && !props.disabled && index && !match

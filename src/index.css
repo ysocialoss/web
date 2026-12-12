@@ -124,6 +124,40 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+@keyframes phone-shake {
+  0%, 55%, 100% { transform: rotate(0); }
+  5%, 15%, 25%, 35%, 45% { transform: rotate(-16deg); }
+  10%, 20%, 30%, 40%, 50% { transform: rotate(16deg); }
+}
+
+@keyframes badge-swap {
+  0%,
+  40% {
+    opacity: 1;
+  }
+  50%,
+  90% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes ring-out {
+  0% { transform: scale(1); opacity: 0.7; }
+  100% { transform: scale(1.7); opacity: 0; }
+}
+
+@keyframes ring-pulse {
+  0% { transform: scale(1); opacity: 0.8; animation-timing-function: ease-out; }
+  25% { transform: scale(1.7); opacity: 0; }
+  34.9% { transform: scale(1.7); opacity: 0; }
+  35% { transform: scale(1); opacity: 0.8; animation-timing-function: ease-out; }
+  60% { transform: scale(1.7); opacity: 0; }
+  100% { transform: scale(1.7); opacity: 0; }
+}
+
 @keyframes pop {
   0% { transform: scale(1); }
   35% { transform: scale(1.4); }

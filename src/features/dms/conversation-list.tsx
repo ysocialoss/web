@@ -1,10 +1,11 @@
-import { useMemo, useState, type ReactElement } from "react";
-import { Ban, CheckCheck, Mail, Plus, ShieldCheck, X } from "lucide-react";
+import { useMemo, useState, type ReactElement, type ReactNode } from "react";
+import { Ban, Bell, BellOff, CheckCheck, Mail, Plus, ShieldCheck, Volume2, X } from "lucide-react";
 import { NavLink } from "react-router";
 import { DisplayName } from "@/components/display-name";
 import { IconButton, IconLink } from "@/components/ui/icon-button";
 import { JellyRadio } from "@/components/ui/jelly-radio";
 import { cn } from "@/lib/utils";
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { dmApi, dmError, requestLimit, type Conversation } from "./dm-api";
 import type { LocalDevice } from "./dm-crypto";
 import { countLabel, useDmUnread } from "./dm-unread";
@@ -13,6 +14,10 @@ import { ConversationListSkeleton } from "./messages-loading";
 import { GroupAvatar, groupTitle } from "./group-avatar";
 import { ChatActionsDrawer, useLongPress } from "./chat-actions-drawer";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useVoiceChatSelector } from "@/lib/voice-chat";
+import { useChatCalls } from "./dm-calls";
+import { BadgeCycle, RingingPhone } from "./call-badge";
+import { setVoiceChatListDock } from "@/lib/voice-chat-ui";
 
 type Filter = "all" | "requests" | "unread";
 
@@ -35,6 +40,21 @@ const blockedByMe = (conversation: Conversation, userId: string) =>
 const unreadChat = (conversation: Conversation, userId: string) =>
   conversation.unread > 0 && !blockedByMe(conversation, userId) && !incoming(conversation, userId);
 
+function RowMenu({ enabled, muted, onToggle, children }: { enabled: boolean; muted: boolean; onToggle: () => void; children: ReactNode }) {
+  if (!enabled) return <div className="group relative">{children}</div>;
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger render={<div className="group relative" />}>{children}</ContextMenuTrigger>
+      <ContextMenuContent>
+        <ContextMenuItem onClick={onToggle}>
+          {muted ? <Bell aria-hidden="true" /> : <BellOff aria-hidden="true" />}
+          {muted ? "Unmute conversation" : "Mute conversation"}
+        </ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
+  );
+}
+
 export function ConversationList({
   conversations, error, userId, device, typing, pendingDevices, onNew, onClose, onChange, renderCloseConfirmation,
 }: {
@@ -52,6 +72,10 @@ export function ConversationList({
   onClose: (conversation: Conversation) => void;
 }) {
   const [filter, setFilter] = useState<Filter>("all");
+  const calls = useChatCalls();
+  const joined = useVoiceChatSelector((session) =>
+    session.dmId !== null && (session.status === "live" || session.status === "connecting" || session.status === "reconnecting") ? session.dmId : null,
+  );
   // On phones, long-pressing a chat opens the same actions as its ⋯ menu.
   const mobile = useIsMobile();
   const [pressed, setPressed] = useState<Conversation | null>(null);
@@ -180,7 +204,7 @@ export function ConversationList({
             : group ? `${conversation.members.length} people`
             : `@${peer.handle}`;
           return (
-            <div key={id} className="group relative">
+            <RowMenu key={id} enabled={!mobile} muted={conversation.muted} onToggle={() => void dmApi.mute(id, !conversation.muted).then(onChange).catch(() => undefined)}>
               <NavLink
                 to={`/messages/${id}`}
                 {...longPress(conversation)}
@@ -190,6 +214,7 @@ export function ConversationList({
                 <span className="min-w-0 flex-1">
                   <span className={cn("block truncate text-sm", unread > 0 ? "font-semibold" : "font-medium")}>
                     {group ? groupTitle(conversation.name, conversation.members, userId) : <DisplayName user={peer} name={nameOf(peer)} />}
+                    {conversation.muted && <BellOff aria-label="Muted" className="ml-1.5 inline size-3 align-[-1px] text-muted-foreground" />}
                   </span>
                   <span className={cn("flex items-center gap-1 truncate text-xs", unread > 0 || isTyping ? "text-foreground" : "text-muted-foreground", isTyping && "italic")}>
                     {blocked && <Ban aria-hidden="true" className="size-3 shrink-0" />}
@@ -198,11 +223,36 @@ export function ConversationList({
                 </span>
                 <span className="flex shrink-0 flex-col items-end gap-1">
                   {lastMessageAt && <time dateTime={lastMessageAt} className="text-[0.65rem] text-muted-foreground group-hover:invisible group-focus-within:invisible">{shortTime(lastMessageAt)}</time>}
-                  {unread > 0 && (
-                    <span aria-label={`${unread} unread`} className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-[0.7rem] leading-none font-semibold text-primary-foreground">
-                      {countLabel(unread)}
-                    </span>
-                  )}
+                  {(() => {
+                    const own = calls.find((call) => call.conversationId === id);
+                    const inCall = own !== undefined;
+                    const ringing = own?.myRingUntil != null && joined !== id;
+                    const indicator = ringing ? (
+                      <span
+                        role="img"
+                        aria-label="Incoming call"
+                        data-dm-call-indicator="ringing"
+                        className="grid size-5 place-items-center rounded-full bg-muted text-green-500"
+                      >
+                        <RingingPhone className="size-3" />
+                      </span>
+                    ) : inCall ? (
+                      <span
+                        role="img"
+                        aria-label={joined === id ? "You are in the call" : "Call in progress"}
+                        data-dm-call-indicator={joined === id ? "joined" : "live"}
+                        className={cn("grid size-5 place-items-center rounded-full", joined === id ? "bg-green-600 text-black" : "bg-muted text-muted-foreground")}
+                      >
+                        <Volume2 aria-hidden="true" className="size-3" />
+                      </span>
+                    ) : null;
+                    const counter = unread > 0 ? (
+                      <span aria-label={`${unread} unread`} className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-[0.7rem] leading-none font-semibold text-primary-foreground">
+                        {countLabel(unread)}
+                      </span>
+                    ) : null;
+                    return indicator && counter ? <BadgeCycle first={counter} second={indicator} /> : (indicator ?? counter);
+                  })()}
                 </span>
               </NavLink>
               <div className="absolute top-1.5 right-1.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:hidden">
@@ -210,10 +260,11 @@ export function ConversationList({
                   <X aria-hidden="true" />
                 </IconButton>
               </div>
-            </div>
+            </RowMenu>
           );
         })}
       </nav>
+      <div ref={setVoiceChatListDock} className="shrink-0 px-3 pb-3 empty:hidden" />
       <ChatActionsDrawer
         conversation={pressed}
         title={pressedTitle}

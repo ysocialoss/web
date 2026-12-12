@@ -1,4 +1,4 @@
-import { useState, type ReactElement } from "react";
+import { useId, useState, useSyncExternalStore, type MouseEvent, type ReactElement } from "react";
 import { Link } from "react-router";
 import {
   Gavel,
@@ -22,6 +22,7 @@ import {
 import { Slider } from "@/components/ui/slider";
 import { cn } from "@/lib/utils";
 import {
+  MAX_PERSON_VOLUME,
   kickFromVoiceChat,
   kickVotesNeeded,
   setHostMuted,
@@ -150,7 +151,7 @@ function PersonPanel({ person, chat, host }: { person: VoiceChatPerson; chat: Vo
               </IconButton>
               <Slider
                 min={0}
-                max={200}
+                max={MAX_PERSON_VOLUME * 100}
                 step={5}
                 value={[person.mutedForMe ? 0 : percent]}
                 thumbLabel={`Volume for ${person.name}`}
@@ -188,7 +189,7 @@ function PersonPanel({ person, chat, host }: { person: VoiceChatPerson; chat: Vo
                 <ActionRow
                   icon={Gavel}
                   label={voted ? "Take back your vote" : "Vote to kick"}
-                  hint={`${votes} of ${needed} votes · more than half the room must agree`}
+                  hint={`${votes} of ${needed} votes · three quarters of the room must agree`}
                   active={voted}
                   destructive={!voted}
                   onClick={() => void voteToKick(person.id, !voted)}
@@ -202,7 +203,27 @@ function PersonPanel({ person, chat, host }: { person: VoiceChatPerson; chat: Vo
   );
 }
 
-/** Wraps a row or avatar so pressing it opens that person's panel. */
+let openPerson: string | null = null;
+const personListeners = new Set<() => void>();
+
+function showPerson(token: string | null) {
+  if (openPerson === token) return;
+  openPerson = token;
+  for (const listener of personListeners) listener();
+}
+
+function subscribeOpenPerson(listener: () => void) {
+  personListeners.add(listener);
+  return () => {
+    personListeners.delete(listener);
+  };
+}
+
+function readOpenPerson() {
+  return openPerson;
+}
+
+/** Wraps a row or avatar so pressing it opens that person's panel; only one panel is open at a time. */
 export function PersonPopover({
   person,
   chat,
@@ -214,9 +235,21 @@ export function PersonPopover({
   host: boolean;
   children: ReactElement;
 }) {
+  const token = useId();
+  const open = useSyncExternalStore(subscribeOpenPerson, readOpenPerson, () => null) === token;
+  const setOpen = (next: boolean) => {
+    if (next) showPerson(token);
+    else if (openPerson === token) showPerson(null);
+  };
   return (
-    <Popover>
-      <PopoverTrigger render={children} />
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
+        render={children}
+        onContextMenu={(event: MouseEvent) => {
+          event.preventDefault();
+          setOpen(true);
+        }}
+      />
       <PopoverContent side="top" align="start" sideOffset={8} className="w-80 gap-3 p-3">
         <PersonPanel person={person} chat={chat} host={host} />
       </PopoverContent>

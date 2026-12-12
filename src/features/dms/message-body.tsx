@@ -7,6 +7,7 @@ import { renderMarkdown, type MarkdownLeaf } from "@/components/markdown-content
 import { OBJECT, parseMarkdown } from "@/lib/markdown";
 import { messageLinks, type MessageEmbed } from "./message-links";
 import { LinkCard, PostCard, ProfileCard } from "./embeds";
+import { findMentions, MentionLink } from "@/features/feed/mention-text";
 
 const visibleLink = "text-primary underline underline-offset-2 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-ring";
 
@@ -17,7 +18,7 @@ function MessageLink({ href, children, className }: { href: string; children: Re
     : <ExternalLink href={href} className={className}>{children}</ExternalLink>;
 }
 
-export const MessageBody = memo(function MessageBody({ text }: { text: string }) {
+export const MessageBody = memo(function MessageBody({ text, mentions }: { text: string; mentions?: ReadonlyMap<string, { handle: string }> }) {
   const { parts, embeds } = messageLinks(text, import.meta.env.DEV, globalThis.location?.origin);
   const onlyCard =
     (embeds[0]?.kind === "post" || embeds[0]?.kind === "profile") &&
@@ -37,7 +38,17 @@ export const MessageBody = memo(function MessageBody({ text }: { text: string })
             ? link.text
             : <MessageLink key={`l${keys++}`} href={link.href} className={visibleLink}><bdi>{link.text}</bdi></MessageLink>);
         }
-        if (piece) out.push(piece);
+        if (piece && !plain && mentions?.size) {
+          let end = 0;
+          for (const match of findMentions(piece)) {
+            const target = mentions.get(match.handle);
+            if (!target) continue;
+            if (match.start > end) out.push(piece.slice(end, match.start));
+            out.push(<MentionLink key={`m${keys++}`} handle={target.handle}>{match.text}</MentionLink>);
+            end = match.end;
+          }
+          if (end < piece.length) out.push(piece.slice(end));
+        } else if (piece) out.push(piece);
         return out;
       });
     return renderMarkdown(blocks, leaf);

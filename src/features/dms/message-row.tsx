@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { CornerUpLeft, Flag, Info, Pencil, SmilePlus, Trash2 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -7,8 +7,11 @@ import { EmojiPicker } from "./emoji-picker";
 import { IconButton } from "@/components/ui/icon-button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { MentionTextarea } from "@/features/feed/mention-textarea";
+import { findMentions } from "@/features/feed/mention-text";
 import { cn } from "@/lib/utils";
 import { DisplayName } from "@/components/display-name";
+import { ProfileHoverLink } from "@/features/profile/profile-hover-link";
+import { useCanHover } from "@/hooks/use-can-hover";
 import type { DmUser, WireReceipt } from "./dm-api";
 import { messageByteLimit } from "./dm-crypto";
 import type { DisplayMessage } from "./dm-context";
@@ -27,6 +30,12 @@ export type OutgoingMessage = MessagePayload & Pick<DisplayMessage, "id" | "send
 );
 
 export const nameOf = (user: DmUser) => user.displayName.trim() || user.handle;
+
+export function UserHover({ user, className, children }: { user: Pick<DmUser, "handle">; className?: string; children: ReactNode }) {
+  const canHover = useCanHover();
+  if (!canHover || !user.handle) return <span className={className}>{children}</span>;
+  return <ProfileHoverLink handle={user.handle} className={className}>{children}</ProfileHoverLink>;
+}
 
 export function PersonAvatar({ user, size, className }: { user: DmUser; size?: "sm" | "default" | "lg"; className?: string }) {
   return (
@@ -83,8 +92,12 @@ function SeenBy({ marker, people }: { marker: SeenMarker; people: ReadonlyMap<st
   }
   const label = `Seen by ${readers.map(({ user }) => nameOf(user)).join(", ")}`;
   return (
-    <span role="img" aria-label={label} title={label} className={cn(seenPlacement, "flex h-4 items-center -space-x-1")}>
-      {readers.slice(0, 6).map(({ user }) => <PersonAvatar key={user.id} user={user} className="size-4 ring-1 ring-background" />)}
+    <span role="group" aria-label={label} className={cn(seenPlacement, "flex h-4 items-center -space-x-1")}>
+      {readers.slice(0, 6).map(({ user }) => (
+        <UserHover key={user.id} user={user} className="rounded-[30%]">
+          <PersonAvatar user={user} className="size-4 ring-1 ring-background" />
+        </UserHover>
+      ))}
       {readers.length > 6 && <span className="pl-1.5 text-[0.65rem] text-muted-foreground">+{readers.length - 6}</span>}
     </span>
   );
@@ -117,6 +130,9 @@ export const MessageRow = memo(function MessageRow({
   sending?: boolean;
   onInteraction: (id: string, active: boolean) => void;
 }) {
+  const mentionable = useMemo(() => new Map([...people.values()].map((person) => [person.handle.toLowerCase(), person])), [people]);
+  const mentionsMe = sender.id !== self.id && !!message.text
+    && findMentions(message.text).some((match) => match.handle === self.handle.toLowerCase());
   const pending = "delivery" in message ? message : undefined;
   const confirmed = "delivery" in message ? undefined : message;
   const selfId = self.id;
@@ -165,6 +181,7 @@ export const MessageRow = memo(function MessageRow({
       ref={row}
       data-message-id={message.id}
       data-selected={selected || undefined}
+      data-mentions-me={mentionsMe || undefined}
       data-delivery={pending?.delivery}
       onPointerDown={(event) => {
         if (!event.currentTarget.contains(event.target as Node)) return;
@@ -260,6 +277,7 @@ export const MessageRow = memo(function MessageRow({
         "group relative isolate grid touch-pan-y touch-pinch-zoom grid-cols-[2.25rem_minmax(0,1fr)] gap-x-2.5 rounded-md px-2 transition-[translate,background-color] duration-150 ease-out active:duration-0 motion-reduce:transition-none pointer-coarse:select-none hover:bg-muted/55 data-selected:bg-muted/55",
         "translate-x-[var(--drag,0px)] data-selected:bg-accent",
         withHeader ? "mt-2 py-1.5" : "py-0.5",
+        mentionsMe && "rounded-none bg-yellow-400/15 shadow-[inset_2px_0_0_var(--color-yellow-400)] hover:bg-yellow-400/20 data-selected:bg-yellow-400/25",
         seen && seenRoom,
       )}
     >
@@ -267,14 +285,14 @@ export const MessageRow = memo(function MessageRow({
         <CornerUpLeft className="size-4" />
       </span>
       <span aria-hidden="true" className={cn("pointer-events-none absolute inset-0 -z-10 rounded-md bg-accent transition-opacity motion-reduce:transition-none", flash ? "opacity-100 duration-100" : "opacity-0 duration-700")} />
-      {withHeader ? <PersonAvatar user={sender} className="row-span-2 size-9" /> : (
+      {withHeader ? <UserHover user={sender} className="row-span-2 self-start"><PersonAvatar user={sender} className="size-9" /></UserHover> : (
         <Stamp iso={message.createdAt} className="select-none self-start pt-1 text-center text-[0.6rem] text-muted-foreground opacity-0 group-hover:opacity-100 group-data-selected:opacity-100">
           {time}
         </Stamp>
       )}
       {withHeader && (
         <div className="flex flex-wrap items-baseline gap-x-2">
-          <DisplayName user={sender} name={nameOf(sender)} className="text-sm font-semibold" />
+          <UserHover user={sender}><DisplayName user={sender} name={nameOf(sender)} className="text-sm font-semibold" /></UserHover>
           <Stamp iso={message.createdAt} className="text-xs text-muted-foreground">{time}</Stamp>
         </div>
       )}
@@ -309,7 +327,7 @@ export const MessageRow = memo(function MessageRow({
         <div data-message-body className="col-start-2 min-w-0">
           {readable ? (
             <div className={cn("space-y-1.5 transition-opacity duration-150 motion-reduce:transition-none", pending?.delivery === "sending" && "opacity-65")}>
-              {message.text && <MessageBody text={message.text} />}
+              {message.text && <MessageBody text={message.text} mentions={mentionable} />}
               {message.gif && (
                 <img
                   src={gifMediaUrl(message.gif.url)}

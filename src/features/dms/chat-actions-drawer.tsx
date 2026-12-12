@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactElement } from "react";
-import { EyeOff, LogOut, ShieldCheck, Users } from "lucide-react";
+import { Bell, BellOff, EyeOff, LogOut, ShieldCheck, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
-import type { Conversation } from "./dm-api";
+import { dmApi, type Conversation } from "./dm-api";
 import { readContext, type Context } from "./dm-context";
 import type { LocalDevice } from "./dm-crypto";
 import { GroupInfo } from "./group-info";
@@ -54,6 +54,20 @@ export function ChatActionsDrawer({ conversation, title, device, onOpenChange, o
       <DrawerContent aria-describedby={undefined}>
         <DrawerTitle className="px-4 pt-1 text-center text-sm font-medium">{title}</DrawerTitle>
         <div className="overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          {conversation && (
+            <Button
+              type="button"
+              variant="ghost"
+              className={itemClass}
+              onClick={() => {
+                void dmApi.mute(conversation.id, !conversation.muted).then(onChange).catch(() => undefined);
+                onOpenChange(false);
+              }}
+            >
+              {conversation.muted ? <Bell aria-hidden="true" /> : <BellOff aria-hidden="true" />}
+              {conversation.muted ? "Unmute conversation" : "Mute conversation"}
+            </Button>
+          )}
           {group && (context
             ? <GroupInfo trigger={item(<Users aria-hidden="true" />, "Group info")} open={infoOpen} onOpenChange={setInfoOpen}
                 context={context} device={device} onChange={() => { onChange(); load(); }} />

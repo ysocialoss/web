@@ -65,7 +65,7 @@ export function VoiceMessage({ voice, conversationId, onActiveChange }: {
   const scrubbing = useRef(false);
   const loading = useRef<AbortController | null>(null);
 
-  const volume = useVoiceVolume();
+  const volume = useVoiceVolume("voice");
   useEffect(() => {
     const player = audio.current;
     if (!player) return;

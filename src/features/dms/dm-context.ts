@@ -76,7 +76,8 @@ export function memberById(context: Pick<Context, "members" | "former">) {
 
 export async function decryptPage(id: string, device: LocalDevice, context: Context, messages: WireMessage[]) {
   return Promise.all(messages.map(async (message): Promise<DisplayMessage> => {
-    const { id: messageId, senderId, sequence, createdAt, editedAt, reactions, votes, readBy, system, envelope } = message;
+    const { id: messageId, senderId, sequence, createdAt, editedAt, reactions, votes, readBy, envelope } = message;
+    const system = message.system && message.call ? { ...message.system, call: message.call } : message.system;
     const unreadable = { id: messageId, senderId, sequence, createdAt, editedAt, reactions, votes, readBy, system, text: null };
     const sender = context.senderKeys.get(message.senderDeviceId);
     if (message.kind === "system" || !sender || !envelope) return unreadable;

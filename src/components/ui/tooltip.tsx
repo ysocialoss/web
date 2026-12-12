@@ -46,7 +46,7 @@ function TooltipContent({
         alignOffset={alignOffset}
         side={side}
         sideOffset={sideOffset}
-        className={cn("isolate z-50", positionerClassName)}
+        className={cn("isolate z-(--overlay-z,50)", positionerClassName)}
       >
         <TooltipPrimitive.Popup
           data-slot="tooltip-content"

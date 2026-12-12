@@ -26,6 +26,7 @@ import { useGoBack } from "@/hooks/use-go-back";
 import { Button } from "@/components/ui/button";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { UserStatusBadge } from "@/components/status-badge";
 import { TwitchLive } from "./twitch-live";
 import { BannerImage } from "./banner-image";
 import { BannerFrame, ProfileSnow, useCosmetics } from "@/features/advent/cosmetics";
@@ -566,6 +567,7 @@ export function ProfilePage({
                     <AvatarFallback className="text-lg">
                       {profile.profile.displayName.slice(0, 2)}
                     </AvatarFallback>
+                    <UserStatusBadge userId={profile.profile.id} className="size-[34%] min-h-5 min-w-5" />
                     <span className="absolute inset-0 flex items-center justify-center rounded-[inherit] bg-black/60 text-white opacity-0 transition-opacity [corner-shape:inherit] group-hover:opacity-100 group-focus-visible:opacity-100">
                       <Camera className="size-6" aria-hidden="true" />
                     </span>
@@ -606,6 +608,7 @@ export function ProfilePage({
                     <AvatarFallback className="text-lg">
                       {profile.profile.displayName.slice(0, 2)}
                     </AvatarFallback>
+                    <UserStatusBadge userId={profile.profile.id} className="size-[34%] min-h-5 min-w-5" />
                   </Avatar>
                 </button>
                 {profile.profile.avatarUrl && (

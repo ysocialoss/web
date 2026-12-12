@@ -1,13 +1,26 @@
 import { useSyncExternalStore } from "react";
 
 export type VoiceVolume = { level: number; muted: boolean };
+export type VolumeChannel = "voice" | "songs" | "voice-chat";
 
-const key = "ysocial:voice-volume";
+const keys: Record<VolumeChannel, string> = {
+  voice: "ysocial:voice-volume",
+  songs: "ysocial:song-volume",
+  "voice-chat": "ysocial:voice-chat-volume",
+};
 const changeEvent = "ysocial:voice-volume-change";
 const fallback: VoiceVolume = { level: 1, muted: false };
 
-let current = fallback;
-let currentRaw: string | null = null;
+const current: Record<VolumeChannel, VoiceVolume> = {
+  voice: fallback,
+  songs: fallback,
+  "voice-chat": fallback,
+};
+const currentRaw: Record<VolumeChannel, string | null> = {
+  voice: null,
+  songs: null,
+  "voice-chat": null,
+};
 
 function parse(raw: string | null): VoiceVolume {
   if (!raw) return fallback;
@@ -33,35 +46,35 @@ export function subscribeVoiceVolume(onChange: () => void) {
   };
 }
 
-export function getVoiceVolume() {
+export function getVoiceVolume(channel: VolumeChannel) {
   try {
-    const raw = window.localStorage.getItem(key);
-    if (raw !== currentRaw) {
-      currentRaw = raw;
-      current = parse(raw);
+    const raw = window.localStorage.getItem(keys[channel]);
+    if (raw !== currentRaw[channel]) {
+      currentRaw[channel] = raw;
+      current[channel] = parse(raw);
     }
   } catch {
-    return current;
+    return current[channel];
   }
-  return current;
+  return current[channel];
 }
 
-export function setVoiceVolume(next: VoiceVolume) {
-  current = next;
+export function setVoiceVolume(channel: VolumeChannel, next: VoiceVolume) {
+  current[channel] = next;
   try {
     const raw = JSON.stringify(next);
-    window.localStorage.setItem(key, raw);
-    currentRaw = raw;
+    window.localStorage.setItem(keys[channel], raw);
+    currentRaw[channel] = raw;
   } catch {
-    currentRaw = null;
+    currentRaw[channel] = null;
   }
   window.dispatchEvent(new Event(changeEvent));
 }
 
-export function useVoiceVolume() {
+export function useVoiceVolume(channel: VolumeChannel) {
   return useSyncExternalStore(
     subscribeVoiceVolume,
-    getVoiceVolume,
+    () => getVoiceVolume(channel),
     () => fallback,
   );
 }

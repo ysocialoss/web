@@ -34,9 +34,11 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTheme } from "@/components/theme-provider";
 import { DisplayName } from "@/components/display-name";
+import { StatusMenu } from "@/components/status-menu";
 import { cn } from "@/lib/utils";
 import { preloadRoute } from "@/routes";
 import { countLabel, useDmUnread } from "@/features/dms/dm-unread";
+import { MessagesBadge } from "@/features/dms/call-badge";
 import type { AuthState } from "./use-auth";
 import { useSessionHint } from "./session-hint";
 import {
@@ -196,13 +198,13 @@ export function AccountMenu({ auth }: { auth: AuthState }) {
                   className="size-full"
                 />
               )}
-              {showMessageBadge && (
-                <span
-                  aria-hidden="true"
-                  className="absolute -top-1 -right-1 z-10 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[0.65rem] leading-none font-bold text-primary-foreground ring-2 ring-background"
-                >
-                  {countLabel(unread)}
-                </span>
+              {showMessages && (
+                <MessagesBadge
+                  count={showMessageBadge ? unread : 0}
+                  label={countLabel(unread)}
+                  className="absolute -top-1 -right-1 z-10"
+                  countClassName="grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[0.65rem] leading-none font-bold text-primary-foreground ring-2 ring-background"
+                />
               )}
             </IconButton>
           }
@@ -215,10 +217,11 @@ export function AccountMenu({ auth }: { auth: AuthState }) {
         >
           <PopoverTitle className="sr-only">Account</PopoverTitle>
           {user ? (
+            <div className="flex items-stretch gap-1">
             <Link
               to={`/@${user.handle}`}
               onClick={close}
-              className="flex items-center gap-3 rounded-lg p-2 outline-none transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+              className="flex min-w-0 flex-1 items-center gap-3 rounded-lg p-2 outline-none transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
             >
               <AccountAvatar
                 src={avatarUrl}
@@ -235,6 +238,8 @@ export function AccountMenu({ auth }: { auth: AuthState }) {
                 </span>
               </span>
             </Link>
+            <StatusMenu />
+            </div>
           ) : (
             <SignedOutCard
               needsOnboarding={!!session?.authenticated}
@@ -288,7 +293,7 @@ export function AccountMenu({ auth }: { auth: AuthState }) {
               aria-label={showMessageBadge ? `Messages, ${unreadMessageLabel}` : undefined}
             >
               <span className="flex-1">Messages</span>
-              {showMessageBadge && <span aria-hidden="true">{countLabel(unread)}</span>}
+              <MessagesBadge count={showMessageBadge ? unread : 0} label={countLabel(unread)} countClassName="" callClassName="ring-0" />
             </MenuRow>
           )}
           {user && (

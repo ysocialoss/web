@@ -44,3 +44,13 @@ export async function enablePush() {
   window.dispatchEvent(new Event("push-settings-updated"));
   return "granted";
 }
+
+export async function disablePush() {
+  const registration = await registerPushWorker();
+  const subscription = await registration.pushManager.getSubscription();
+  if (subscription) {
+    await api.unsubscribePush(subscription.endpoint);
+    await subscription.unsubscribe();
+  }
+  window.dispatchEvent(new Event("push-settings-updated"));
+}

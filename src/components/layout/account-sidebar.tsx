@@ -1,3 +1,4 @@
+import { setVoiceChatDock } from "@/lib/voice-chat-ui";
 import type { AuthState } from "@/features/auth/use-auth";
 import { LegalMenu } from "@/components/layout/legal-menu";
 import { AccountMenu } from "@/features/auth/account-menu";
@@ -19,7 +20,7 @@ export function AccountSidebar({ auth }: { auth: AuthState }) {
             : "Trending topics"
       }
       aria-busy={session === null}
-      className="hidden min-h-0 min-w-0 overflow-hidden p-1 pt-4 md:block md:pt-6 lg:p-3 lg:pt-6"
+      className="hidden min-h-0 min-w-0 flex-col overflow-hidden p-1 pt-4 md:flex md:pt-6 lg:p-3 lg:pt-6"
     >
       {session === null && (
         <div className="hidden lg:block">
@@ -27,7 +28,7 @@ export function AccountSidebar({ auth }: { auth: AuthState }) {
         </div>
       )}
       {session !== null && (
-        <>
+        <div className="min-h-0 flex-1">
           {/* Small desktop: avatar on top, bell and menu below it. Large: one row. */}
           <div className="mb-4 flex flex-col items-center gap-1 lg:flex-row lg:justify-end lg:gap-2">
             <div className="lg:order-3">
@@ -46,8 +47,9 @@ export function AccountSidebar({ auth }: { auth: AuthState }) {
             {signedIn && <ProfileCard session={session} auth={auth} />}
             <TrendingTopics />
           </div>
-        </>
+        </div>
       )}
+      <div ref={setVoiceChatDock} className="hidden shrink-0 lg:block" />
     </aside>
   );
 }
