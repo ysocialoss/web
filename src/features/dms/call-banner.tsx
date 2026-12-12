@@ -6,7 +6,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { CallerAvatar, RingingAvatar } from "@/components/ringing-tile";
 import { SpeakerAvatar } from "@/components/speaker-avatar";
 import { ScreenShareControl } from "@/components/screen-share-control";
-import { DeafenControl, MicControl, Tip, controlGroup } from "@/components/voice-chat-audio-controls";
+import { DeafenControl, LeaveControl, MicControl, Tip, controlGroup } from "@/components/voice-chat-audio-controls";
 import { PersonBadges, PersonPopover } from "@/components/voice-chat-person";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -202,16 +202,7 @@ export function CallBanner({ id, title, showTitle }: { id: string; title: string
         )}
         {inCall && <ScreenShareControl chat={chat} />}
         {inCall ? (
-          <Tip label="Leave the call">
-            <Button
-              type="button"
-              aria-label="Leave the call"
-              className="h-auto pointer-coarse:h-auto min-h-12 w-16 self-stretch rounded-lg bg-destructive text-white hover:bg-destructive/85"
-              onClick={() => void leaveVoiceChat()}
-            >
-              <PhoneOff />
-            </Button>
-          </Tip>
+          <LeaveControl label="Leave the call" onClick={() => void leaveVoiceChat()} />
         ) : (
           <>
             <Button

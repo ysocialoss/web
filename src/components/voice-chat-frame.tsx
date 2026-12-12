@@ -17,7 +17,7 @@ import { setVoiceChatLarge, useVoiceChatDock, useVoiceChatFullscreenRequests, us
 import { CallerAvatar, RingingAvatar } from "./ringing-tile";
 import { SpeakerAvatar } from "./speaker-avatar";
 import { ScreenShareControl, loadGoLiveDialog } from "./screen-share-control";
-import { DeafenControl, MicControl, controlGroup } from "./voice-chat-audio-controls";
+import { DeafenControl, LeaveControl, MicControl, controlGroup } from "./voice-chat-audio-controls";
 import { VoiceChatFullscreen } from "./voice-chat-fullscreen";
 import { PersonBadges, PersonPopover } from "./voice-chat-person";
 import {
@@ -333,16 +333,7 @@ export function VoiceChatFrame({ viewerId }: { viewerId: string | null }) {
               <DeafenControl chat={chat} compact />
             </div>
             {canShareScreen() && <ScreenShareControl chat={chat} compact />}
-            <IconButton
-              label="Leave voice chat"
-              type="button"
-              variant="destructive"
-              size="icon-lg"
-              className="h-auto min-h-10 w-12 rounded-lg bg-destructive text-white hover:bg-destructive/85"
-              onClick={() => void leaveVoiceChat()}
-            >
-              <PhoneOff />
-            </IconButton>
+            <LeaveControl label="Leave voice chat" compact onClick={() => void leaveVoiceChat()} />
           </div>
         ) : (
           <IconButton

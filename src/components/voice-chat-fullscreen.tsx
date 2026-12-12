@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useState } from "react";
 import * as m from "motion/react-m";
 import NumberFlow from "@number-flow/react";
-import { ChevronLeft, Mic, PhoneOff, Power, Volume2 } from "lucide-react";
+import { ChevronLeft, Mic, Power, Volume2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import {
@@ -20,7 +20,7 @@ import {
 } from "@/lib/voice-chat";
 import { SpeakerAvatar } from "./speaker-avatar";
 import { ScreenShareControl } from "./screen-share-control";
-import { DeafenControl, MicControl, Tip, controlGroup } from "./voice-chat-audio-controls";
+import { DeafenControl, LeaveControl, MicControl, controlGroup } from "./voice-chat-audio-controls";
 import { PersonBadges, PersonPopover } from "./voice-chat-person";
 import { RingingTile } from "./ringing-tile";
 import { useChatCall } from "@/features/dms/dm-calls";
@@ -291,16 +291,7 @@ export function VoiceChatFullscreen({
               </Button>
             </div>
           )}
-          <Tip label="Leave voice chat">
-            <Button
-              type="button"
-              aria-label="Leave voice chat"
-              className="h-auto pointer-coarse:h-auto min-h-12 w-16 self-stretch rounded-lg bg-destructive text-white hover:bg-destructive/85"
-              onClick={() => void leaveVoiceChat()}
-            >
-              <PhoneOff />
-            </Button>
-          </Tip>
+          <LeaveControl label="Leave voice chat" onClick={() => void leaveVoiceChat()} />
         </div>
       </div>
     </m.div>

@@ -8,6 +8,7 @@ import {
   Headphones,
   Mic,
   MicOff,
+  PhoneOff,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -77,6 +78,28 @@ export function TapHint({ label, children, className }: { label: string; childre
 }
 
 export const controlGroup = "flex items-center gap-1 rounded-lg border bg-card p-1";
+
+export function LeaveControl({ label, compact = false, onClick }: { label: string; compact?: boolean; onClick: () => void }) {
+  return (
+    <div className={cn(controlGroup, "border-destructive bg-destructive")}>
+      <Tip label={label}>
+        <Button
+          type="button"
+          variant="ghost"
+          size={compact ? "icon-sm" : "icon-lg"}
+          aria-label={label}
+          className={cn(
+            "rounded-md text-white hover:bg-white/15 hover:text-white dark:hover:bg-white/15",
+            compact ? "w-10" : "w-14 pointer-coarse:w-14",
+          )}
+          onClick={onClick}
+        >
+          <PhoneOff />
+        </Button>
+      </Tip>
+    </div>
+  );
+}
 
 const rowClass =
   "flex w-full items-center justify-between gap-3 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-accent focus-visible:bg-accent";
