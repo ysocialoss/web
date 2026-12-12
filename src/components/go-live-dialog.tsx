@@ -3,21 +3,25 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Tip } from "./voice-chat-audio-controls";
 import {
   SCREEN_SHARE_QUALITIES,
-  formatBitrate,
   savedScreenShareQuality,
+  type ScreenShareQuality,
   type ScreenShareQualityId,
 } from "@/lib/screen-share";
 import { cancelScreenShare, confirmScreenShare } from "@/lib/voice-chat";
+
+function qualityLabel(option: ScreenShareQuality) {
+  return option.height >= 720 ? `${option.height}p${option.fps}` : `${option.height}p`;
+}
 
 function surfaceLabel(track: MediaStreamTrack | undefined) {
   const surface = (track?.getSettings() as { displaySurface?: string } | undefined)?.displaySurface;
@@ -50,6 +54,15 @@ export default function GoLiveDialog({ stream }: { stream: MediaStream }) {
     await confirmScreenShare({ quality, audio: audio && hasAudio });
   };
 
+  const audioRow = (
+    <div className="flex items-center justify-between gap-3">
+      <label htmlFor={audioId} className="text-sm font-medium">
+        Share audio
+      </label>
+      <Switch id={audioId} checked={audio && hasAudio} disabled={!hasAudio} onCheckedChange={setAudio} />
+    </div>
+  );
+
   return (
     <Dialog
       open
@@ -60,7 +73,6 @@ export default function GoLiveDialog({ stream }: { stream: MediaStream }) {
       <DialogContent className="sm:max-w-md" data-testid="go-live-dialog">
         <DialogHeader>
           <DialogTitle>Share your screen</DialogTitle>
-          <DialogDescription>Everyone in the call sees a small preview and can choose to watch.</DialogDescription>
         </DialogHeader>
         <div className="relative aspect-video overflow-hidden rounded-lg bg-black">
           <video ref={video} autoPlay muted playsInline className="size-full object-contain" />
@@ -68,41 +80,33 @@ export default function GoLiveDialog({ stream }: { stream: MediaStream }) {
             {surfaceLabel(videoTrack)}
           </span>
         </div>
-        <div className="flex flex-col gap-1">
-          <span className="text-sm font-medium">Stream quality</span>
-          <RadioGroup
+        <div className="flex flex-col gap-2">
+          <span className="text-sm font-medium">Quality</span>
+          <ToggleGroup
             aria-label="Stream quality"
-            value={quality}
-            onValueChange={(value) => setQuality(value as ScreenShareQualityId)}
-            className="gap-0"
+            variant="outline"
+            size="sm"
+            spacing={1}
+            value={[quality]}
+            onValueChange={(value) => {
+              const next = value[0] as ScreenShareQualityId | undefined;
+              if (next) setQuality(next);
+            }}
+            className="w-full"
           >
             {SCREEN_SHARE_QUALITIES.map((option) => (
-              <label
+              <ToggleGroupItem
                 key={option.id}
-                className="flex cursor-pointer items-start gap-3 rounded-lg px-2 py-1.5 hover:bg-muted has-data-checked:bg-muted"
+                value={option.id}
+                data-quality={option.id}
+                className="flex-1 px-1 tabular-nums"
               >
-                <RadioGroupItem value={option.id} className="mt-0.5" />
-                <span className="min-w-0 text-sm leading-tight">
-                  <span className="block font-medium">{option.label}</span>
-                  <span className="block text-xs text-muted-foreground">
-                    {option.hint}, up to {formatBitrate(option.bitrate)}
-                  </span>
-                </span>
-              </label>
+                {qualityLabel(option)}
+              </ToggleGroupItem>
             ))}
-          </RadioGroup>
+          </ToggleGroup>
         </div>
-        <div className="flex items-start justify-between gap-3 px-2">
-          <label htmlFor={audioId} className="min-w-0 text-sm leading-tight">
-            <span className="block font-medium">Share audio</span>
-            <span className="block text-xs text-muted-foreground">
-              {hasAudio
-                ? "Viewers hear the sound of what you share."
-                : "This source has no sound. Pick a tab or your entire screen and allow audio to share it."}
-            </span>
-          </label>
-          <Switch id={audioId} checked={audio && hasAudio} disabled={!hasAudio} onCheckedChange={setAudio} />
-        </div>
+        {hasAudio ? audioRow : <Tip label="This source has no sound. Pick a tab or your entire screen and allow audio.">{audioRow}</Tip>}
         <DialogFooter>
           <Button type="button" variant="outline" disabled={starting} onClick={cancelScreenShare}>
             Cancel
