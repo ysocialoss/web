@@ -83,7 +83,7 @@ function PopoverContent({
       >
         <div
           className={cn(
-            "flex min-h-0 flex-col gap-2.5 overflow-y-auto overscroll-contain p-4",
+            "flex min-h-0 flex-col gap-2.5 overflow-y-auto overscroll-contain p-4 [&>*]:shrink-0",
             className,
             "w-full max-w-none",
           )}

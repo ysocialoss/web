@@ -16,7 +16,7 @@ import { getVoiceVolume, subscribeVoiceVolume } from "./voice-volume";
 import { stopVoice } from "./voice-playback";
 import { createActivityDetector, type ActivityDetector } from "./voice-activity";
 import { getDevicePrefs, subscribeDevicePrefs } from "./voice-devices";
-import { playCallSound } from "./call-sounds";
+import { playCallSound, preloadCallSounds } from "./call-sounds";
 import {
   MAX_PREVIEW_STREAMS,
   MAX_WATCHED_STREAMS,
@@ -636,6 +636,7 @@ async function enter(target: Target, info: { title: string; hostId: string | nul
   const postId = "postId" in target ? target.postId : null;
   const dmId = "dmId" in target ? target.dmId : null;
   if (isActive(state.status) && state.postId === postId && state.dmId === dmId) return;
+  preloadCallSounds();
   await leaveVoiceChat();
   const mine = ++generation;
   deafenSync = createAttributeSync({
@@ -675,11 +676,13 @@ export async function leaveVoiceChat() {
   sessionAbort.abort();
   sessionAbort = new AbortController();
   const current = room;
+  const leftDm = current ? state.dmId : null;
   room = null;
   finish({});
   state = idle;
   for (const listener of listeners) listener();
   await current?.disconnect();
+  if (leftDm) void api.leftDmCall(leftDm).catch(() => undefined);
 }
 
 /** Clears an "ended" or "error" notice. */
@@ -789,9 +792,9 @@ export async function toggleVoiceChatMute() {
   // Talking means hearing again, like in any voice app.
   const undeafened = !enabled && deafened;
   if (enabled) playCallSound("mute");
+  if (!enabled && !undeafened) playCallSound("unmute");
   if (undeafened) await setDeafened(false);
   await setMic(!enabled);
-  if (!enabled && !undeafened && room && room.localParticipant.isMicrophoneEnabled) playCallSound("unmute");
   syncPeople();
 }
 

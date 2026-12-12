@@ -22,6 +22,7 @@ export function useAnimatedPopupHeight(ref?: Ref<HTMLDivElement>) {
         !motion.matches &&
         popup.matches("[data-open]:not([data-swiping], [data-nested-drawer-open])");
       let height = popup.offsetHeight;
+      let wasNested = popup.hasAttribute("data-nested-drawer-open");
       let animation: Animation | undefined;
       let frame = 0;
 
@@ -32,7 +33,10 @@ export function useAnimatedPopupHeight(ref?: Ref<HTMLDivElement>) {
       };
 
       const syncHeight = () => {
-        if (!canAnimate()) {
+        const nested = popup.hasAttribute("data-nested-drawer-open");
+        const reopened = wasNested && !nested;
+        wasNested = nested;
+        if (reopened || !canAnimate()) {
           stop();
           height = popup.offsetHeight;
           return;

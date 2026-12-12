@@ -96,7 +96,8 @@ async function setup(page: Page) {
 
 test("the drafts list opens as a dialog with attachments, a close button and actions", async ({ page }) => {
   const deleted = await setup(page);
-  await page.getByRole("button", { name: "Drafts" }).click();
+  await page.getByRole("form", { name: "Post composer" }).getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Drafts" }).click();
   const dialog = page.getByRole("dialog", { name: "Drafts" });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Close" })).toBeVisible();
@@ -120,7 +121,8 @@ test("the drafts list opens as a dialog with attachments, a close button and act
 
 test("clicking a draft closes the list and fills the composer", async ({ page }) => {
   await setup(page);
-  await page.getByRole("button", { name: "Drafts" }).click();
+  await page.getByRole("form", { name: "Post composer" }).getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Drafts" }).click();
   const dialog = page.getByRole("dialog", { name: "Drafts" });
   await dialog.getByText("A long draft about the weekend trip.").click();
   await expect(dialog).toHaveCount(0);

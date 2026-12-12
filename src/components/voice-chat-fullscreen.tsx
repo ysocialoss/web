@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useState } from "react";
 import * as m from "motion/react-m";
 import NumberFlow from "@number-flow/react";
-import { ChevronLeft, Mic, PhoneOff, Volume2 } from "lucide-react";
+import { ChevronLeft, Mic, PhoneOff, Power, Volume2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import {
@@ -270,7 +270,7 @@ export function VoiceChatFullscreen({
         <div
           role="toolbar"
           aria-label="Call controls"
-          className="mx-auto flex w-fit max-w-full items-stretch gap-2"
+          className="mx-auto flex w-fit max-w-full flex-wrap items-stretch justify-center gap-2"
         >
           <div className={controlGroup}>
             <MicControl chat={chat} />
@@ -278,14 +278,16 @@ export function VoiceChatFullscreen({
           </div>
           <ScreenShareControl chat={chat} />
           {host && live && (
-            <div className={cn(controlGroup, "hidden sm:flex")}>
+            <div className={controlGroup}>
               <Button
                 type="button"
                 variant="ghost"
-                className="h-10 rounded-md px-3 text-destructive hover:text-destructive"
+                aria-label="End for everyone"
+                className="h-10 rounded-md px-3 text-destructive hover:text-destructive max-sm:w-10 max-sm:px-0 pointer-coarse:max-sm:size-11"
                 onClick={() => void endVoiceChat()}
               >
-                End for everyone
+                <Power aria-hidden="true" className="sm:hidden" />
+                <span className="max-sm:sr-only">End for everyone</span>
               </Button>
             </div>
           )}
@@ -293,7 +295,7 @@ export function VoiceChatFullscreen({
             <Button
               type="button"
               aria-label="Leave voice chat"
-              className="h-auto min-h-12 w-16 rounded-lg bg-destructive text-white hover:bg-destructive/85"
+              className="h-auto pointer-coarse:h-auto min-h-12 w-16 self-stretch rounded-lg bg-destructive text-white hover:bg-destructive/85"
               onClick={() => void leaveVoiceChat()}
             >
               <PhoneOff />

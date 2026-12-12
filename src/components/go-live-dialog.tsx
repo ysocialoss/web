@@ -8,10 +8,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { Tip } from "./voice-chat-audio-controls";
+import { TapHint } from "./voice-chat-audio-controls";
 import {
   SCREEN_SHARE_QUALITIES,
   savedScreenShareQuality,
@@ -73,7 +74,7 @@ export default function GoLiveDialog({ stream }: { stream: MediaStream }) {
       <label htmlFor={audioId} className="text-sm font-medium">
         Share audio
       </label>
-      <Switch id={audioId} checked={audio && hasAudio} disabled={!hasAudio} onCheckedChange={setAudio} />
+      <Switch id={audioId} checked={audio && hasAudio} disabled={!hasAudio} onCheckedChange={setAudio} className={cn(!hasAudio && "pointer-events-none")} />
     </div>
   );
 
@@ -126,7 +127,7 @@ export default function GoLiveDialog({ stream }: { stream: MediaStream }) {
             ))}
           </ToggleGroup>
         </div>
-        {hasAudio ? audioRow : <Tip label="This source has no sound. Pick a tab or your entire screen and allow audio.">{audioRow}</Tip>}
+        {hasAudio ? audioRow : <TapHint className="relative block" label="This source has no sound. Pick a tab or your entire screen and allow audio.">{audioRow}</TapHint>}
         <DialogFooter>
           <Button type="button" variant="outline" disabled={starting} onClick={cancelScreenShare}>
             Cancel

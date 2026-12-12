@@ -1,6 +1,7 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { ArrowUp, AudioLines, ChartNoAxesColumn, Disc3, Plus, Save, X } from "lucide-react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps } from "react";
+import { ArrowUp, AudioLines, ChartNoAxesColumn, Disc3, Ellipsis, NotepadText, Plus, Save, X } from "lucide-react";
 import { flushSync } from "react-dom";
+import { ActionMenu } from "@/components/ui/action-menu";
 import { IconButton } from "@/components/ui/icon-button";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -218,6 +219,7 @@ function AuthenticatedPostComposer({
   const [published, setPublished] = useState(false);
   const [gifPickerOpen, setGifPickerOpen] = useState(false);
   const [songPickerOpen, setSongPickerOpen] = useState(false);
+  const [draftsOpen, setDraftsOpen] = useState(false);
   const [song, setSong] = useState<Song | null>(null);
   const images = usePostImageDrafts(feed.viewerId);
   const voiceRecorder = useRef<VoiceRecorderHandle>(null);
@@ -510,6 +512,50 @@ function AuthenticatedPostComposer({
     if (inspire) setInspiration((current) => pickQuote(current));
   }
 
+  const voiceChatBlocked =
+    !feed.canPost || gif !== null || song !== null || poll !== null || voice !== undefined || voiceBusy || images.cards.length > 0;
+  const moreItems: ComponentProps<typeof ActionMenu>["items"] = [
+    {
+      kind: "action",
+      label: song ? "Change song" : "Add song",
+      icon: Disc3,
+      disabled: !feed.canPost,
+      onClick: () => setSongPickerOpen(true),
+    },
+    ...(poll
+      ? []
+      : [
+          {
+            kind: "action" as const,
+            label: "Add poll",
+            icon: ChartNoAxesColumn,
+            disabled: !feed.canPost,
+            onClick: () => setPoll({ title: "", options: ["", ""], anonymous: false }),
+          },
+        ]),
+    ...(!quote && voiceChatsAvailable
+      ? [
+          {
+            kind: "action" as const,
+            label: "Start voice chat",
+            icon: AudioLines,
+            disabled: voiceChatBlocked,
+            onClick: () => setVoiceChat({ audience: "friends", invitees: [] }),
+          },
+        ]
+      : []),
+    ...(draftsEnabled && savedDrafts.length > 0
+      ? [
+          {
+            kind: "action" as const,
+            label: "Drafts",
+            icon: NotepadText,
+            disabled: savingDraft,
+            onClick: () => setDraftsOpen(true),
+          },
+        ]
+      : []),
+  ];
   const textClass = "py-1.5 text-base leading-6 md:text-base";
   return (
     <>
@@ -761,50 +807,21 @@ function AuthenticatedPostComposer({
                 >
                   <span className="text-[10px] font-semibold">GIF</span>
                 </DialogTrigger>
-                <IconButton
-                  label={song ? "Change song" : "Add song"}
-                  type="button"
-                  disabled={!feed.canPost}
-                  className="rounded-full text-muted-foreground"
-                  onClick={() => setSongPickerOpen(true)}
-                >
-                  <Disc3 aria-hidden="true" />
-                </IconButton>
                 {recordButton}
-                {!poll && (
-                  <IconButton
-                    label="Add poll"
-                    type="button"
-                    className="rounded-full text-muted-foreground"
-                    disabled={!feed.canPost}
-                    onClick={() =>
-                      setPoll({
-                        title: "",
-                        options: ["", ""],
-                        anonymous: false,
-                      })
+                {moreItems.length > 0 && (
+                  <ActionMenu
+                    title="More"
+                    hideTitle
+                    items={moreItems}
+                    trigger={
+                      <IconButton
+                        label="More"
+                        type="button"
+                        className="rounded-full text-muted-foreground"
+                      >
+                        <Ellipsis aria-hidden="true" />
+                      </IconButton>
                     }
-                  >
-                    <ChartNoAxesColumn aria-hidden="true" />
-                  </IconButton>
-                )}
-                {!quote && voiceChatsAvailable && (
-                  <IconButton
-                    label="Start voice chat"
-                    type="button"
-                    className="rounded-full text-muted-foreground"
-                    disabled={!feed.canPost || gif !== null || song !== null || poll !== null || voice !== undefined || voiceBusy || images.cards.length > 0}
-                    onClick={() => setVoiceChat({ audience: "friends", invitees: [] })}
-                  >
-                    <AudioLines aria-hidden="true" />
-                  </IconButton>
-                )}
-                {draftsEnabled && (
-                  <DraftsMenu
-                    drafts={savedDrafts}
-                    disabled={savingDraft}
-                    onPick={(picked) => void openDraft(picked)}
-                    onDelete={(removed) => void removeDraft(removed)}
                   />
                 )}
                 <div className="ml-auto flex items-center gap-1">
@@ -883,6 +900,15 @@ function AuthenticatedPostComposer({
         />
       )}
     </Dialog>
+    {draftsEnabled && (
+      <DraftsMenu
+        drafts={savedDrafts}
+        open={draftsOpen}
+        onOpenChange={setDraftsOpen}
+        onPick={(picked) => void openDraft(picked)}
+        onDelete={(removed) => void removeDraft(removed)}
+      />
+    )}
     <Dialog open={songPickerOpen} onOpenChange={setSongPickerOpen}>
       {songPickerOpen && (
         <SongPicker

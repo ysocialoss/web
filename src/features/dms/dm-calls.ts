@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { api, type DmCall } from "@/lib/api";
 import { startRinging, stopRinging, unlockRingtone } from "@/lib/ring-sound";
 import { useVoiceChatSelector } from "@/lib/voice-chat";
@@ -43,6 +43,15 @@ export function dropMyRing(conversationId: string) {
   recompute();
 }
 
+export function leaveCallLocally(conversationId: string, userId: string) {
+  fetched = fetched.flatMap((call) => {
+    if (call.conversationId !== conversationId) return [call];
+    const participants = call.participants.filter((person) => person.id !== userId);
+    return participants.length ? [{ ...call, participants }] : [];
+  });
+  recompute();
+}
+
 function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => {
@@ -63,6 +72,12 @@ export function useChatCall(conversationId: string | null | undefined) {
 }
 
 export function useChatCallSync(userId: string | null) {
+  const joined = useVoiceChatSelector((session) => (session.status === "idle" || session.status === "ended" || session.status === "error" ? null : session.dmId));
+  const previous = useRef<string | null>(null);
+  useEffect(() => {
+    if (previous.current && previous.current !== joined && userId) leaveCallLocally(previous.current, userId);
+    previous.current = joined;
+  }, [joined, userId]);
   useEffect(() => {
     if (!userId) return;
     const controller = new AbortController();

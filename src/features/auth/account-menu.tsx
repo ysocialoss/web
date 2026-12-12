@@ -1,6 +1,7 @@
 import { useCelebrations } from "@/lib/celebrations";
 import { AccountSettingsContext } from "@/features/settings/account-settings-context";
-import { useContext, useRef, useState, type ComponentProps } from "react";
+import { useContext, useEffect, useRef, useState, type ComponentProps } from "react";
+import { onAccountMenuRequest } from "./account-menu-request";
 import { IconButton } from "@/components/ui/icon-button";
 import { isStandaloneApp, reloadApp } from "@/features/updates/app-update";
 import { BlockedAccountsDialog } from "@/features/reports/blocked-accounts-dialog";
@@ -35,6 +36,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useTheme } from "@/components/theme-provider";
 import { DisplayName } from "@/components/display-name";
 import { StatusMenu } from "@/components/status-menu";
+import { OwnStatusBadge } from "@/components/status-badge";
 import { cn } from "@/lib/utils";
 import { preloadRoute } from "@/routes";
 import { countLabel, useDmUnread } from "@/features/dms/dm-unread";
@@ -150,6 +152,14 @@ export function AccountMenu({ auth }: { auth: AuthState }) {
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [blockedOpen, setBlockedOpen] = useState(false);
   const { session } = auth;
+  useEffect(
+    () =>
+      onAccountMenuRequest(() => {
+        const trigger = accountTrigger.current;
+        if (trigger && trigger.offsetParent !== null && !trigger.disabled) setOpen(true);
+      }),
+    [],
+  );
   const { unread } = useDmUnread();
   const hint = useSessionHint(session);
   const user =
@@ -198,6 +208,7 @@ export function AccountMenu({ auth }: { auth: AuthState }) {
                   className="size-full"
                 />
               )}
+              {user && <OwnStatusBadge className="size-[40%] min-h-3.5 min-w-3.5" />}
               {showMessages && (
                 <MessagesBadge
                   count={showMessageBadge ? unread : 0}

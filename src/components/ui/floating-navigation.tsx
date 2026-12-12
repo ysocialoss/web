@@ -1,6 +1,7 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ComponentProps, type ReactNode } from "react";
 import { Link } from "react-router";
 import { cn } from "@/lib/utils";
+import { useLongPress } from "@/hooks/use-long-press";
 
 type FloatingNavigationItem = {
   to: string;
@@ -10,12 +11,31 @@ type FloatingNavigationItem = {
   badge?: number;
   indicator?: ReactNode;
   disabled?: boolean;
+  onLongPress?: () => void;
 };
+
+function NavItemLink({
+  onLongPress,
+  className,
+  ...props
+}: ComponentProps<typeof Link> & { onLongPress?: () => void }) {
+  const press = useLongPress(onLongPress);
+  return (
+    <Link
+      {...props}
+      {...press}
+      className={cn(className, onLongPress && "select-none [-webkit-touch-callout:none]")}
+    />
+  );
+}
 
 export const floatingNavigationItemClass =
   "group relative flex size-12 items-center justify-center rounded-full outline-none [-webkit-tap-highlight-color:transparent] focus-visible:ring-2 focus-visible:ring-white/90 focus-visible:ring-inset";
-export const floatingNavigationIconClass =
-  "pointer-events-none relative flex size-7 items-center justify-center text-white/75 transition-[transform,color] duration-300 ease-out group-hover:text-white group-active:scale-90 group-data-[active=true]:text-white motion-reduce:transition-none [&_svg]:size-6 [&_svg]:stroke-[2] [&_svg]:drop-shadow-[0_1px_2px_rgb(0_0_0/0.45)] group-data-[active=true]:[&_svg]:stroke-[2.75]";
+const floatingNavigationIconBase =
+  "pointer-events-none relative flex size-7 items-center justify-center text-white/75 transition-[transform,color] duration-300 ease-out group-hover:text-white group-active:scale-90 group-data-[active=true]:text-white motion-reduce:transition-none";
+const floatingNavigationGlyphClass =
+  "[&>svg]:size-6 [&>svg]:stroke-[2] [&>svg]:drop-shadow-[0_1px_2px_rgb(0_0_0/0.45)] group-data-[active=true]:[&>svg]:stroke-[2.75]";
+export const floatingNavigationIconClass = cn(floatingNavigationIconBase, floatingNavigationGlyphClass);
 
 export function FloatingNavigation({
   items,
@@ -72,7 +92,7 @@ export function FloatingNavigation({
               }}
             />
             {items.map(
-              ({ to, label: itemLabel, icon, activeIcon, badge, indicator, disabled }) => {
+              ({ to, label: itemLabel, icon, activeIcon, badge, indicator, disabled, onLongPress }) => {
                 if (disabled)
                   return (
                     <button
@@ -90,8 +110,9 @@ export function FloatingNavigation({
                   );
                 const active = to === activeTo;
                 return (
-                  <Link
+                  <NavItemLink
                     key={to}
+                    onLongPress={onLongPress}
                     ref={active ? activeItem : undefined}
                     to={to}
                     state={{ navigationTab: true }}
@@ -105,10 +126,11 @@ export function FloatingNavigation({
                     data-active={active}
                     className={floatingNavigationItemClass}
                   >
-                    <span className={floatingNavigationIconClass}>
+                    <span className={floatingNavigationIconBase}>
                       <span
                         className={cn(
                           "absolute inset-0 flex items-center justify-center transition-opacity duration-200 motion-reduce:transition-none",
+                          floatingNavigationGlyphClass,
                           active && activeIcon ? "opacity-0" : "opacity-100",
                         )}
                       >
@@ -118,6 +140,7 @@ export function FloatingNavigation({
                         <span
                           className={cn(
                             "absolute inset-0 flex items-center justify-center transition-opacity duration-200 motion-reduce:transition-none",
+                            floatingNavigationGlyphClass,
                             active ? "opacity-100" : "opacity-0",
                           )}
                         >
@@ -137,7 +160,7 @@ export function FloatingNavigation({
                         )
                       )}
                     </span>
-                  </Link>
+                  </NavItemLink>
                 );
               },
             )}

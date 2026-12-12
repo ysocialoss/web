@@ -157,27 +157,32 @@ async function setup(page: Page, options: { feed?: unknown[]; selected?: ReturnT
   return requests;
 }
 
+async function openMore(page: Page, item: string | RegExp) {
+  await page.getByRole("form", { name: "Post composer" }).getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: item }).click();
+}
+
 async function pick(page: Page, title: string) {
-  await page.getByRole("button", { name: "Add song" }).click();
+  await openMore(page, "Add song");
   await page.getByRole("button", { name: new RegExp(title) }).click();
 }
 
-test("the song button sits right of the other attachments and left of drafts", async ({ page }) => {
+test("song, poll and drafts live in the more menu, not the toolbar", async ({ page }) => {
   await setup(page, { drafts: [savedDraft] });
   const composer = page.getByRole("form", { name: "Post composer" });
-  const left = async (name: string | RegExp) => {
-    const box = await composer.getByRole("button", { name }).first().boundingBox();
-    expect(box, String(name)).not.toBeNull();
-    return box!.x;
-  };
-  const xs = [await left("Add poll"), await left("Add GIF"), await left("Add song"), await left(/Drafts/)];
-  expect(xs).toEqual([...xs].sort((a, b) => a - b));
-  expect(new Set(xs).size).toBe(4);
+  for (const name of ["Add song", "Add poll", /Drafts/]) {
+    await expect(composer.getByRole("button", { name })).toHaveCount(0);
+  }
+  await expect(composer.getByRole("button", { name: "Add GIF" })).toBeVisible();
+  await composer.getByRole("button", { name: "More" }).click();
+  for (const name of ["Add song", "Add poll", "Drafts"]) {
+    await expect(page.getByRole("menuitem", { name })).toBeVisible();
+  }
 });
 
 test("the picker lists the chart, searches, loads more on scroll and selects into a card", async ({ page }) => {
   const requests = await setup(page);
-  await page.getByRole("button", { name: "Add song" }).click();
+  await openMore(page, "Add song");
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("button", { name: /Track 1/ })).toBeVisible();
   await expect(dialog.getByText("Artist 1")).toBeVisible();
