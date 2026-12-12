@@ -14,8 +14,11 @@ type FloatingNavigationItem = {
 
 export const floatingNavigationItemClass =
   "group relative flex size-12 items-center justify-center rounded-full outline-none [-webkit-tap-highlight-color:transparent] focus-visible:ring-2 focus-visible:ring-white/90 focus-visible:ring-inset";
-export const floatingNavigationIconClass =
-  "pointer-events-none relative flex size-7 items-center justify-center text-white/75 transition-[transform,color] duration-300 ease-out group-hover:text-white group-active:scale-90 group-data-[active=true]:text-white motion-reduce:transition-none [&_svg]:size-6 [&_svg]:stroke-[2] [&_svg]:drop-shadow-[0_1px_2px_rgb(0_0_0/0.45)] group-data-[active=true]:[&_svg]:stroke-[2.75]";
+const floatingNavigationIconBase =
+  "pointer-events-none relative flex size-7 items-center justify-center text-white/75 transition-[transform,color] duration-300 ease-out group-hover:text-white group-active:scale-90 group-data-[active=true]:text-white motion-reduce:transition-none";
+const floatingNavigationGlyphClass =
+  "[&>svg]:size-6 [&>svg]:stroke-[2] [&>svg]:drop-shadow-[0_1px_2px_rgb(0_0_0/0.45)] group-data-[active=true]:[&>svg]:stroke-[2.75]";
+export const floatingNavigationIconClass = cn(floatingNavigationIconBase, floatingNavigationGlyphClass);
 
 export function FloatingNavigation({
   items,
@@ -105,7 +108,7 @@ export function FloatingNavigation({
                     data-active={active}
                     className={floatingNavigationItemClass}
                   >
-                    <span className={floatingNavigationIconClass}>
+                    <span className={floatingNavigationIconBase}>
                       <span
                         className={cn(
                           "absolute inset-0 flex items-center justify-center transition-opacity duration-200 motion-reduce:transition-none",
@@ -127,6 +130,7 @@ export function FloatingNavigation({
                       {indicator ? (
                         <span className="absolute -top-1.5 -right-2">{indicator}</span>
                       ) : (
+                          floatingNavigationGlyphClass,
                         !!badge && (
                           <span
                             aria-hidden="true"
@@ -136,6 +140,7 @@ export function FloatingNavigation({
                           </span>
                         )
                       )}
+                            floatingNavigationGlyphClass,
                     </span>
                   </Link>
                 );
