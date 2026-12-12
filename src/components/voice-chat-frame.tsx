@@ -179,7 +179,7 @@ export function VoiceChatFrame({ viewerId }: { viewerId: string | null }) {
   const kickNeeded = kickVotesNeeded(chat.people.length);
 
   const body = (
-    <div className={cn("relative overflow-hidden", !docked && "rounded-[inherit] [corner-shape:inherit]")}>
+    <div className={cn("@container/bar relative overflow-hidden", !docked && "rounded-[inherit] [corner-shape:inherit]")}>
       <AnimatePresence initial={false}>
         {expanded && active && (
           <m.div
@@ -255,7 +255,7 @@ export function VoiceChatFrame({ viewerId }: { viewerId: string | null }) {
           </m.div>
         )}
       </AnimatePresence>
-      <div className="flex flex-wrap items-center gap-2 py-2 pr-2 pl-3">
+      <div className="flex items-center gap-2 py-2 pr-2 pl-3 @max-[22rem]/bar:gap-1.5 @max-[22rem]/bar:pl-2.5">
         <button
           type="button"
           aria-label="Open voice chat full screen"
@@ -265,8 +265,8 @@ export function VoiceChatFrame({ viewerId }: { viewerId: string | null }) {
           className="group/open relative shrink-0 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span className="flex shrink-0 -space-x-2">
-            {chat.people.slice(0, direct ? 5 : 3).map((person) => (
-              <SpeakerAvatar key={person.id} person={person} className="size-7" />
+            {chat.people.slice(0, 3).map((person, index) => (
+              <SpeakerAvatar key={person.id} person={person} className={cn("size-7", index > 1 && "@max-[22rem]/bar:hidden")} />
             ))}
             {!chat.people.length && (
               <span className="grid size-7 place-items-center rounded-full bg-muted text-muted-foreground">
@@ -327,12 +327,12 @@ export function VoiceChatFrame({ viewerId }: { viewerId: string | null }) {
           </IconButton>
         )}
         {active ? (
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex shrink-0 items-center gap-2 @max-[22rem]/bar:gap-1.5">
             <div className={controlGroup}>
               <MicControl chat={chat} compact />
               <DeafenControl chat={chat} compact />
+              {canShareScreen() && <ScreenShareControl chat={chat} compact grouped />}
             </div>
-            {canShareScreen() && <ScreenShareControl chat={chat} compact />}
             <LeaveControl label="Leave voice chat" compact onClick={() => void leaveVoiceChat()} />
           </div>
         ) : (

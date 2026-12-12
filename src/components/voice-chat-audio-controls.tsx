@@ -345,7 +345,7 @@ function SplitControl({
                 variant="ghost"
                 size="icon-sm"
                 aria-label={menuLabel}
-                className={cn(shape, compact ? "h-8 w-5 text-muted-foreground" : "h-10 w-6 text-muted-foreground")}
+                className={cn(shape, compact ? "h-8 w-5 text-muted-foreground @max-[22rem]/bar:hidden" : "h-10 w-6 text-muted-foreground")}
               >
                 <ChevronUp className="size-3.5" />
               </Button>
