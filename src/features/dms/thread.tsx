@@ -35,6 +35,7 @@ import { GroupInfo } from "./group-info";
 import { MessageInfo } from "./message-info";
 import { SystemMessage } from "./system-message";
 import { EarlierMessagesSkeleton, ThreadSkeleton } from "./messages-loading";
+import { keepSame, threadCache } from "./thread-cache";
 import { maxReportContext } from "@/features/reports/report-dialog";
 import { useMessageWindow } from "./message-window";
 
@@ -60,10 +61,12 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
   const navigate = useNavigate();
   const { refresh: refreshNotifications } = useNotifications();
   const { refresh: refreshUnread } = useDmUnread();
-  const [context, setContext] = useState<Context>();
-  const contextRef = useRef<Context>(undefined);
-  const [messages, setMessages] = useState<DisplayMessage[]>();
-  const [more, setMore] = useState(false);
+  const cacheKey = `${device.userId}:${device.id}:${id}`;
+  const [cached] = useState(() => threadCache.read(cacheKey));
+  const [context, setContext] = useState<Context | undefined>(cached?.context);
+  const contextRef = useRef<Context>(cached?.context);
+  const [messages, setMessages] = useState<DisplayMessage[] | undefined>(cached?.messages);
+  const [more, setMore] = useState(cached?.more ?? false);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [olderError, setOlderError] = useState("");
   const [fadingOlder, setFadingOlder] = useState<ReadonlySet<string>>();
@@ -99,7 +102,7 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
   const composer = useRef<HTMLTextAreaElement>(null);
   const stickToBottom = useRef(true);
   const historyWindow = useRef<{ scrollToMessage: (id: string) => void }>(null);
-  const cursor = useRef<string | undefined>(undefined);
+  const cursor = useRef<string | undefined>(cached?.cursor);
   const messageRequests = useRef(new Map<string, AbortController>());
   const operations = useRef<AbortController | null>(null);
   const sendBusy = useRef(false);
@@ -193,10 +196,10 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
           setOlderError("");
         }
         setMessages((current) => {
-          if (firstPage) return !current?.length && !incoming.length && current ? current : incoming;
+          if (firstPage) return !current?.length && !incoming.length && current ? current : keepSame(current, incoming);
           if (recent) {
             const earlier = initial.more && floor ? (current ?? []).filter(({ sequence }) => BigInt(sequence) < BigInt(floor)) : [];
-            return [...earlier, ...incoming];
+            return keepSame(current, [...earlier, ...incoming]);
           }
           return [...(current ?? []), ...incoming];
         });
@@ -225,6 +228,9 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
     if (event.type === "conversation" && event.id === id && !event.message && !event.read && !event.receipts) return event.roster;
   }, [id]);
   const refreshNow = useDmUpdates(device.userId, refresh, threadChange);
+  useEffect(() => {
+    if (messages && context && !locked && !readError) threadCache.write(cacheKey, { context, messages, more, cursor: cursor.current });
+  }, [cacheKey, messages, context, more, locked, readError]);
   useEffect(() => {
     if (outbox.some(({ delivery }) => delivery !== "sending")) refreshNow(false);
   }, [outbox, refreshNow]);
