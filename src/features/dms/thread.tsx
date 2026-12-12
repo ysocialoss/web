@@ -635,7 +635,20 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
   if (!messages && !readError) return <ThreadSkeleton />;
 
   return (
-    <section aria-label={context ? group ? `Group chat ${title}` : `Conversation with ${title}` : "Conversation"} className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
+    <section aria-label={context ? group ? `Group chat ${title}` : `Conversation with ${title}` : "Conversation"} className="flex min-h-0 min-w-0 flex-1 flex-col bg-background"
+      onDragOver={(event) => {
+        if (!canSend || !event.dataTransfer.types.includes("Files")) return;
+        event.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }}
+      onDrop={(event) => {
+        setDragging(false);
+        const file = event.dataTransfer.files[0];
+        if (!file || !canSend) return;
+        event.preventDefault();
+        attachFile(file);
+      }}>
       <header className="flex shrink-0 items-center gap-1.5 border-b border-border px-2 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-4 md:pt-2">
         <Link to="/messages" aria-label="Back to conversations" className="grid size-10 shrink-0 place-items-center rounded-lg outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring md:hidden">
           <ArrowLeft aria-hidden="true" className="size-5" />
@@ -834,19 +847,6 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
       )}
       {(accepted || asked) && (
         <form onSubmit={submit} className="shrink-0 px-3 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
-          onDragOver={(event) => {
-            if (!canSend || !event.dataTransfer.types.includes("Files")) return;
-            event.preventDefault();
-            setDragging(true);
-          }}
-          onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }}
-          onDrop={(event) => {
-            setDragging(false);
-            const file = event.dataTransfer.files[0];
-            if (!file) return;
-            event.preventDefault();
-            attachFile(file);
-          }}
           onPaste={(event) => {
             const file = event.clipboardData.files[0];
             if (!file) return;
