@@ -676,11 +676,13 @@ export async function leaveVoiceChat() {
   sessionAbort.abort();
   sessionAbort = new AbortController();
   const current = room;
+  const leftDm = current ? state.dmId : null;
   room = null;
   finish({});
   state = idle;
   for (const listener of listeners) listener();
   await current?.disconnect();
+  if (leftDm) void api.leftDmCall(leftDm).catch(() => undefined);
 }
 
 /** Clears an "ended" or "error" notice. */
@@ -790,9 +792,9 @@ export async function toggleVoiceChatMute() {
   // Talking means hearing again, like in any voice app.
   const undeafened = !enabled && deafened;
   if (enabled) playCallSound("mute");
+  if (!enabled && !undeafened) playCallSound("unmute");
   if (undeafened) await setDeafened(false);
   await setMic(!enabled);
-  if (!enabled && !undeafened) playCallSound("unmute");
   syncPeople();
 }
 

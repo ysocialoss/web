@@ -1485,6 +1485,8 @@ export const api = {
     request(`/api/dms/conversations/${conversationId}/call`, dmCallTicketSchema, "POST", { start }, attemptSignal(15_000, signal)),
   declineDmCall: (conversationId: string) =>
     request(`/api/dms/conversations/${conversationId}/call/decline`, z.undefined(), "POST", {}, attemptSignal(15_000)),
+  leftDmCall: (conversationId: string) =>
+    request(`/api/dms/conversations/${conversationId}/call/left`, z.undefined(), "POST", {}, attemptSignal(15_000)),
   setDmCallDeafened: (conversationId: string, deafened: boolean) =>
     request(`/api/dms/conversations/${conversationId}/call/deafen`, z.undefined(), "POST", { deafened }, attemptSignal(15_000)),
   setDmCallWatching: (conversationId: string, watching: string[]) =>
