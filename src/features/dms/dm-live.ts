@@ -16,6 +16,10 @@ type Listener = (event: DmLiveEvent) => void;
 
 const subscriptions = new Map<string, ReturnType<typeof connection>>();
 
+function asleep() {
+  return document.hidden && window.matchMedia("(pointer: coarse)").matches;
+}
+
 function connection() {
   const listeners = new Set<Listener>();
   let socket: WebSocket | undefined;
@@ -25,7 +29,7 @@ function connection() {
   const notify = (event: DmLiveEvent) => listeners.forEach((listener) => listener(event));
 
   function connect() {
-    if (socket || retry || document.hidden || !listeners.size || typeof WebSocket === "undefined") return;
+    if (socket || retry || asleep() || !listeners.size || typeof WebSocket === "undefined") return;
     const url = new URL("/api/dms/live", window.location.href);
     url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
     const next = new WebSocket(url);
@@ -48,7 +52,7 @@ function connection() {
       socket = undefined;
       ready = false;
       notify({ type: "offline" });
-      if (document.hidden || !listeners.size) return;
+      if (asleep() || !listeners.size) return;
       retry = setTimeout(() => {
         retry = undefined;
         connect();
@@ -67,7 +71,7 @@ function connection() {
   }
 
   function visibilityChanged() {
-    if (document.hidden) {
+    if (asleep()) {
       disconnect();
       notify({ type: "offline" });
     } else connect();

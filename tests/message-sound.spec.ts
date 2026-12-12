@@ -59,6 +59,25 @@ test("a new message outside the open chat is looked up for the sound", async ({ 
   await expect.poll(() => lookups).toBeGreaterThan(before);
 });
 
+test("a desktop tab in the background keeps listening for new messages", async ({ page }) => {
+  const { live } = await setup(page);
+  let lookups = 0;
+  await page.route(`**/api/dms/conversations/${groupId}/messages?*`, (route) => {
+    lookups++;
+    return route.fulfill({ json: { messages: [], more: false } });
+  });
+  await page.goto("/messages");
+  await expect(page.getByRole("link", { name: /Crew/ })).toBeVisible();
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  const before = lookups;
+  live().send(JSON.stringify({ type: "conversation", id: groupId, roster: false }));
+  await expect.poll(() => lookups).toBeGreaterThan(before);
+});
+
 test("right-clicking a chat offers to mute it", async ({ page }) => {
   await setup(page);
   let body: unknown;
