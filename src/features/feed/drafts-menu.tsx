@@ -1,13 +1,7 @@
 import { useState } from "react";
-import { Disc3, Hourglass, NotepadText, Search, Trash2, Vote } from "lucide-react";
+import { Disc3, Hourglass, Search, Trash2, Vote } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -121,16 +115,17 @@ function DraftAttachments({ draft }: { draft: PostDraft }) {
 
 export function DraftsMenu({
   drafts,
-  disabled,
+  open,
+  onOpenChange: setOpen,
   onPick,
   onDelete,
 }: {
   drafts: PostDraft[];
-  disabled?: boolean;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   onPick: (draft: PostDraft) => void;
   onDelete: (draft: PostDraft) => void;
 }) {
-  const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [confirming, setConfirming] = useState<string | null>(null);
   if (!drafts.length) return null;
@@ -153,18 +148,6 @@ export function DraftsMenu({
         }
       }}
     >
-      <DialogTrigger
-        render={
-          <IconButton
-            label="Drafts"
-            type="button"
-            disabled={disabled}
-            className="rounded-full text-muted-foreground"
-          />
-        }
-      >
-        <NotepadText aria-hidden="true" />
-      </DialogTrigger>
       <DialogContent className="sm:h-[calc(100dvh-4rem)] sm:max-h-[56rem] sm:max-w-3xl sm:grid-rows-[auto_auto_minmax(0,1fr)] max-sm:min-h-[75dvh]">
         <DialogHeader className="pr-10">
           <DialogTitle className="text-lg">Drafts</DialogTitle>
