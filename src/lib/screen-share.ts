@@ -100,3 +100,39 @@ export function pruneWatching(
   const since = [...missing.values()];
   return { kept, recheckIn: since.length ? Math.max(0, Math.min(...since) + grace - now) : null };
 }
+
+export const MAX_ZOOM = 8;
+
+export type Zoom = { scale: number; x: number; y: number };
+
+export const NO_ZOOM: Zoom = { scale: 1, x: 0, y: 0 };
+
+export function clampZoom(zoom: Zoom, width: number, height: number): Zoom {
+  const scale = Math.min(MAX_ZOOM, Math.max(1, zoom.scale));
+  if (scale <= 1) return NO_ZOOM;
+  return {
+    scale,
+    x: Math.min(0, Math.max(width - width * scale, zoom.x)),
+    y: Math.min(0, Math.max(height - height * scale, zoom.y)),
+  };
+}
+
+export function zoomAt(zoom: Zoom, deltaY: number, px: number, py: number, width: number, height: number): Zoom {
+  const scale = Math.min(MAX_ZOOM, Math.max(1, zoom.scale * Math.exp(-deltaY * 0.002)));
+  const ratio = scale / zoom.scale;
+  return clampZoom({ scale, x: px - (px - zoom.x) * ratio, y: py - (py - zoom.y) * ratio }, width, height);
+}
+
+export function fitAspect(aspect: number, width: number, height: number) {
+  if (!(aspect > 0) || width <= 0 || height <= 0) return { width: 0, height: 0 };
+  const fitted = Math.min(width, height * aspect);
+  return { width: Math.floor(fitted), height: Math.floor(fitted / aspect) };
+}
+
+export function captureSize(source: { width?: number; height?: number }, quality: Pick<ScreenShareQuality, "width" | "height">) {
+  const width = source.width ?? 0;
+  const height = source.height ?? 0;
+  if (!(width > 0 && height > 0)) return { width: quality.width, height: quality.height };
+  const scale = Math.min(1, quality.width / width, quality.height / height);
+  return { width: Math.max(2, Math.floor(width * scale)), height: Math.max(2, Math.floor(height * scale)) };
+}
