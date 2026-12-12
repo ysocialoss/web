@@ -1487,6 +1487,8 @@ export const api = {
     request(`/api/dms/conversations/${conversationId}/call/decline`, z.undefined(), "POST", {}, attemptSignal(15_000)),
   setDmCallDeafened: (conversationId: string, deafened: boolean) =>
     request(`/api/dms/conversations/${conversationId}/call/deafen`, z.undefined(), "POST", { deafened }, attemptSignal(15_000)),
+  setDmCallWatching: (conversationId: string, watching: string[]) =>
+    request(`/api/dms/conversations/${conversationId}/call/watching`, z.undefined(), "POST", { watching }, attemptSignal(15_000)),
   presenceStatus: (signal?: AbortSignal) =>
     request("/api/presence", z.object({ status: presenceStatusSchema }), "GET", undefined, signal),
   setPresenceStatus: (status: PresenceStatus) =>
@@ -1511,6 +1513,8 @@ export const api = {
     request(`/api/voice-chats/${postId}/remove/${userId}`, z.undefined(), "POST", {}, attemptSignal(15_000)),
   setVoiceChatDeafened: (postId: string, deafened: boolean) =>
     request(`/api/voice-chats/${postId}/deafen`, z.undefined(), "POST", { deafened }, attemptSignal(15_000)),
+  setVoiceChatWatching: (postId: string, watching: string[]) =>
+    request(`/api/voice-chats/${postId}/watching`, z.undefined(), "POST", { watching }, attemptSignal(15_000)),
   hostMuteInVoiceChat: (postId: string, userId: string, muted: boolean) =>
     request(`/api/voice-chats/${postId}/mute/${userId}`, z.undefined(), "POST", { muted }, attemptSignal(15_000)),
   voteToKickFromVoiceChat: (postId: string, userId: string, vote: boolean) =>

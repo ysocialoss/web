@@ -1,7 +1,7 @@
 import { LegalLayout } from "./legal-layout";
 import { useOperator } from "./use-operator";
 
-export const termsVersion = "2026-12-02";
+export const termsVersion = "2026-12-12";
 
 export const termsClauseTitles: Record<string, { de: string; en: string }> = {
   "3.1": { de: "Mindestalter", en: "Minimum age" },
@@ -42,7 +42,7 @@ export function TermsPage() {
           <h2>4. Deine Inhalte</h2>
           <p><strong>4.1</strong> Deine Inhalte bleiben deine. Du räumst uns ein einfaches, unentgeltliches, weltweites Recht ein, sie im Rahmen von ysocial zu speichern, anzuzeigen, technisch anzupassen (zum Beispiel Bilder zu verkleinern) und gemäß deinen Einstellungen anderen zugänglich zu machen. Das Recht endet, wenn du den Inhalt oder dein Konto löschst; Kopien in Backups verschwinden spätestens nach 30 Tagen.</p>
           <p><strong>4.2</strong> Du bist für deine Inhalte verantwortlich und versicherst, dass du die nötigen Rechte daran hast. Das gilt besonders für hochgeladene Audiodateien wie Musik: Lade nur hoch, was du selbst gemacht hast oder veröffentlichen darfst.</p>
-          <p><strong>4.3 Sprachchats.</strong> Sprachchats werden live übertragen. Wir zeichnen sie nicht auf und speichern keine Audioinhalte. Wer einen Sprachchat startet, legt fest, wer beitreten darf, und kann Teilnehmende für alle stummschalten oder entfernen; Teilnehmende können gemeinsam abstimmen, eine Person zu entfernen. Diese Werkzeuge ersetzen nicht unsere Moderation. Verstöße in Sprachchats kannst du über die Meldefunktion des Beitrags oder des Profils melden; weil es keine Aufnahme gibt, beschreib bitte möglichst genau, wer wann was gesagt hat.</p>
+          <p><strong>4.3 Sprachchats.</strong> Sprachchats und geteilte Bildschirme werden live übertragen. Wir zeichnen sie nicht auf und speichern keine Audio- oder Bildinhalte. Wer seinen Bildschirm teilt, ist für alles verantwortlich, was dabei zu sehen und zu hören ist, und teilt nur Inhalte, die die Teilnehmenden sehen dürfen. Wer einen Sprachchat startet, legt fest, wer beitreten darf, und kann Teilnehmende für alle stummschalten oder entfernen; Teilnehmende können gemeinsam abstimmen, eine Person zu entfernen. Diese Werkzeuge ersetzen nicht unsere Moderation. Verstöße in Sprachchats kannst du über die Meldefunktion des Beitrags oder des Profils melden; weil es keine Aufnahme gibt, beschreib bitte möglichst genau, wer wann was gesagt hat.</p>
 
           <h2>5. Regeln</h2>
           <p>Folgendes ist auf ysocial nicht erlaubt:</p>
@@ -55,7 +55,7 @@ export function TermsPage() {
           <p><strong>5.7 Spam und Manipulation</strong>, zum Beispiel massenhafte Werbung, automatisierte Konten ohne Kennzeichnung oder künstliches Erzeugen von Interaktionen.</p>
           <p><strong>5.8 Irreführende Informationen</strong>, die geeignet sind, erheblichen Schaden anzurichten, etwa zu Wahlen oder Gesundheit.</p>
           <p><strong>5.9 Identitätsanmaßung.</strong> Sich als eine andere reale Person oder Organisation ausgeben. Klar gekennzeichnete Parodie ist erlaubt.</p>
-          <p><strong>5.10 Privatsphäre anderer.</strong> Veröffentlichen privater Informationen anderer ohne deren Einwilligung (zum Beispiel Adressen oder private Fotos) sowie Aufnehmen, Mitschneiden oder Weiterverbreiten von Sprachchats ohne Einwilligung aller, die darin sprechen.</p>
+          <p><strong>5.10 Privatsphäre anderer.</strong> Veröffentlichen privater Informationen anderer ohne deren Einwilligung (zum Beispiel Adressen oder private Fotos) sowie Aufnehmen, Mitschneiden oder Weiterverbreiten von Sprachchats und geteilten Bildschirmen ohne Einwilligung aller, die darin sprechen oder zu sehen sind.</p>
           <p><strong>5.11 Geistiges Eigentum.</strong> Inhalte, die Urheber-, Marken- oder andere Schutzrechte verletzen.</p>
           <p><strong>5.12 KI-generierte Inhalte.</strong> Inhalte, die ganz oder überwiegend von generativer künstlicher Intelligenz erzeugt wurden, sind streng verboten. Das gilt für Texte, Bilder, GIFs, Videos, Sprachaufnahmen und synthetische Stimmen, auch in Profilbildern, Bannern und Profilangaben. Verstöße kannst du mit dem Grund „KI-generierte Inhalte“ melden.</p>
 
@@ -103,7 +103,7 @@ export function TermsPage() {
           <h2>4. Your content</h2>
           <p><strong>4.1</strong> Your content remains yours. You grant us a simple, free, worldwide right to store it within ysocial, display it, adapt it technically (for example resize images) and make it available to others according to your settings. This right ends when you delete the content or your account; copies in backups disappear within 30 days.</p>
           <p><strong>4.2</strong> You are responsible for your content and confirm that you hold the necessary rights to it. This applies in particular to uploaded audio files such as music: only upload what you made yourself or are allowed to publish.</p>
-          <p><strong>4.3 Voice chats.</strong> Voice chats are transmitted live. We do not record them and do not store any audio. Whoever starts a voice chat decides who may join and can mute participants for everyone or remove them; participants can vote together to remove someone. These tools do not replace our moderation. You can report violations in voice chats through the report function of the post or the profile; since there is no recording, please describe as precisely as you can who said what and when.</p>
+          <p><strong>4.3 Voice chats.</strong> Voice chats and shared screens are transmitted live. We do not record them and do not store any audio or video. Whoever shares their screen is responsible for everything that can be seen and heard in it and only shares what the participants may see. Whoever starts a voice chat decides who may join and can mute participants for everyone or remove them; participants can vote together to remove someone. These tools do not replace our moderation. You can report violations in voice chats through the report function of the post or the profile; since there is no recording, please describe as precisely as you can who said what and when.</p>
 
           <h2>5. Rules</h2>
           <p>The following is not allowed on ysocial:</p>
@@ -116,7 +116,7 @@ export function TermsPage() {
           <p><strong>5.7 Spam and manipulation</strong>, for example mass advertising, unlabelled automated accounts or artificially generated interactions.</p>
           <p><strong>5.8 Misleading information</strong> likely to cause serious harm, for example about elections or health.</p>
           <p><strong>5.9 Impersonation.</strong> Pretending to be another real person or organisation. Clearly labelled parody is allowed.</p>
-          <p><strong>5.10 Privacy of others.</strong> Publishing other people's private information without their consent (for example addresses or private photos), and recording or redistributing voice chats without the consent of everyone speaking in them.</p>
+          <p><strong>5.10 Privacy of others.</strong> Publishing other people's private information without their consent (for example addresses or private photos), and recording or redistributing voice chats and shared screens without the consent of everyone speaking or visible in them.</p>
           <p><strong>5.11 Intellectual property.</strong> Content that infringes copyright, trademarks or other protected rights.</p>
           <p><strong>5.12 AI-generated content.</strong> Content created wholly or largely by generative artificial intelligence is strictly forbidden. This covers text, images, GIFs, video, voice recordings and synthetic voices, including in profile pictures, banners and profile details. You can report it with the reason “AI-generated content”.</p>
 

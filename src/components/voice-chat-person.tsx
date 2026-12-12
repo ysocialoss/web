@@ -90,7 +90,7 @@ function ActionRow({
 }
 
 /** Everything you can do about one person in the chat. Opens on press; a drawer on phones. */
-function PersonPanel({ person, chat, host }: { person: VoiceChatPerson; chat: VoiceChatSession; host: boolean }) {
+export function PersonPanel({ person, chat, host }: { person: VoiceChatPerson; chat: VoiceChatSession; host: boolean }) {
   const [confirmKick, setConfirmKick] = useState(false);
   const percent = Math.round(person.volume * 100);
   const targetIsHost = person.id === chat.hostId;

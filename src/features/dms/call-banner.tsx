@@ -1,10 +1,11 @@
-import { useCallback, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { Suspense, lazy, useCallback, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { Maximize2, Phone, PhoneOff } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { CallerAvatar, RingingAvatar } from "@/components/ringing-tile";
 import { SpeakerAvatar } from "@/components/speaker-avatar";
+import { ScreenShareControl } from "@/components/screen-share-control";
 import { DeafenControl, MicControl, Tip, controlGroup } from "@/components/voice-chat-audio-controls";
 import { PersonBadges, PersonPopover } from "@/components/voice-chat-person";
 import { api } from "@/lib/api";
@@ -17,7 +18,10 @@ import { UserHover } from "./message-row";
 export const inThisCall = (session: Pick<VoiceChatSession, "dmId" | "status">, id: string) =>
   session.dmId === id && session.status !== "idle" && session.status !== "ended" && session.status !== "error";
 
+const CallStage = lazy(() => import("@/components/call-stage"));
+
 const HEIGHT_KEY = "ysocial:call-banner-height";
+const STAGE_HEIGHT = 360;
 const MIN_HEIGHT = 160;
 const DEFAULT_HEIGHT = 240;
 
@@ -96,6 +100,7 @@ export function CallBanner({ id, title, showTitle }: { id: string; title: string
   const present = inCall ? chat.people.map((person) => person.id) : (call?.participants ?? []).map((user) => user.id);
   const ringing = (call?.ringing ?? []).filter((entry) => !present.includes(entry.user.id));
   const count = inCall ? chat.people.length : (call?.participants.length ?? 0);
+  const staged = inCall && chat.streams.length > 0;
   const heading = ringingMe
     ? callerName ? `${callerName} is calling` : "Incoming call"
     : waiting
@@ -107,7 +112,7 @@ export function CallBanner({ id, title, showTitle }: { id: string; title: string
       aria-label="Call"
       data-dm-call-banner={inCall ? "joined" : ringingMe ? "ringing" : "live"}
       ref={section}
-      style={{ height: size.height, minHeight: "min-content" }}
+      style={{ height: staged ? Math.max(size.height, Math.min(STAGE_HEIGHT, maxHeight())) : size.height, minHeight: "min-content" }}
       className="dark relative flex shrink-0 flex-col overflow-hidden bg-black text-white"
     >
       <div className="flex items-center gap-2 px-4 pt-3 text-sm" aria-live="polite">
@@ -129,56 +134,62 @@ export function CallBanner({ id, title, showTitle }: { id: string; title: string
           </Tip>
         )}
       </div>
-      <ul aria-label="In this call" className="my-auto flex flex-wrap items-start justify-center gap-5 px-4 sm:gap-7">
-        {inCall
-          ? chat.people.map((person) => (
-              <li key={person.id} className="flex flex-col items-center gap-1.5" data-call-person={person.id}>
-                <PersonPopover person={person} chat={chat} host={false}>
-                  <button
-                    type="button"
-                    aria-label={person.local ? "You" : person.name}
-                    className="relative rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-white/70"
-                  >
-                    <SpeakerAvatar person={person} className={avatarSize} />
-                    {(person.muted || person.deafened || person.hostMuted) && (
-                      <span className="absolute -right-1.5 -bottom-1.5 rounded-md border border-white/15 bg-black p-1 [&_svg]:size-3.5">
-                        <PersonBadges person={person} />
-                      </span>
+      {staged ? (
+        <Suspense fallback={<div className="min-h-0 flex-1" />}>
+          <CallStage chat={chat} host={false} ringing={ringing.map((entry) => entry.user)} className="mx-4 mt-2" />
+        </Suspense>
+      ) : (
+        <ul aria-label="In this call" className="my-auto flex flex-wrap items-start justify-center gap-5 px-4 sm:gap-7">
+          {inCall
+            ? chat.people.map((person) => (
+                <li key={person.id} className="flex flex-col items-center gap-1.5" data-call-person={person.id}>
+                  <PersonPopover person={person} chat={chat} host={false}>
+                    <button
+                      type="button"
+                      aria-label={person.local ? "You" : person.name}
+                      className="relative rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+                    >
+                      <SpeakerAvatar person={person} className={avatarSize} />
+                      {(person.muted || person.deafened || person.hostMuted) && (
+                        <span className="absolute -right-1.5 -bottom-1.5 rounded-md border border-white/15 bg-black p-1 [&_svg]:size-3.5">
+                          <PersonBadges person={person} />
+                        </span>
+                      )}
+                    </button>
+                  </PersonPopover>
+                  <Name>{person.local ? "You" : person.name}</Name>
+                </li>
+              ))
+            : (call?.participants ?? []).map((user) => (
+                <li key={user.id} className="flex flex-col items-center gap-1.5" data-call-person={user.id}>
+                  <UserHover user={user}>
+                    {ringingMe && user.id === caller?.id ? (
+                      <CallerAvatar user={user} className={cn(avatarSize, "ring-offset-black")} />
+                    ) : (
+                      <Avatar userId={user.id} hatless className={cn("ring-2 ring-transparent ring-offset-2", avatarSize)}>
+                        {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" referrerPolicy="no-referrer" />}
+                        <AvatarFallback className="text-xs">{(user.displayName || user.handle).slice(0, 2)}</AvatarFallback>
+                      </Avatar>
                     )}
-                  </button>
-                </PersonPopover>
-                <Name>{person.local ? "You" : person.name}</Name>
-              </li>
-            ))
-          : (call?.participants ?? []).map((user) => (
-              <li key={user.id} className="flex flex-col items-center gap-1.5" data-call-person={user.id}>
-                <UserHover user={user}>
-                  {ringingMe && user.id === caller?.id ? (
-                    <CallerAvatar user={user} className={cn(avatarSize, "ring-offset-black")} />
-                  ) : (
-                    <Avatar userId={user.id} hatless className={cn("ring-2 ring-transparent ring-offset-2", avatarSize)}>
-                      {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" referrerPolicy="no-referrer" />}
-                      <AvatarFallback className="text-xs">{(user.displayName || user.handle).slice(0, 2)}</AvatarFallback>
-                    </Avatar>
-                  )}
-                </UserHover>
-                <Name>{user.displayName || user.handle}</Name>
-              </li>
-            ))}
-        {ringing.map((entry) => (
-          <li key={entry.user.id} className="flex flex-col items-center gap-1.5" data-voice-chat-ringing={entry.user.id}>
-            <UserHover user={entry.user}>
-              <RingingAvatar user={entry.user} className={cn(avatarSize, "ring-offset-black")} />
-            </UserHover>
-            <Name>{entry.user.displayName || entry.user.handle}</Name>
-          </li>
-        ))}
-        {inCall && count === 0 && (
-          <li className="grid h-16 place-items-center sm:h-20">
-            <Spinner className="size-5" />
-          </li>
-        )}
-      </ul>
+                  </UserHover>
+                  <Name>{user.displayName || user.handle}</Name>
+                </li>
+              ))}
+          {ringing.map((entry) => (
+            <li key={entry.user.id} className="flex flex-col items-center gap-1.5" data-voice-chat-ringing={entry.user.id}>
+              <UserHover user={entry.user}>
+                <RingingAvatar user={entry.user} className={cn(avatarSize, "ring-offset-black")} />
+              </UserHover>
+              <Name>{entry.user.displayName || entry.user.handle}</Name>
+            </li>
+          ))}
+          {inCall && count === 0 && (
+            <li className="grid h-16 place-items-center sm:h-20">
+              <Spinner className="size-5" />
+            </li>
+          )}
+        </ul>
+      )}
       {chat.error && inCall && chat.status !== "error" && (
         <p role="alert" className="px-4 pb-1 text-center text-xs text-red-300">{chat.error}</p>
       )}
@@ -189,6 +200,7 @@ export function CallBanner({ id, title, showTitle }: { id: string; title: string
             <DeafenControl chat={chat} />
           </div>
         )}
+        {inCall && <ScreenShareControl chat={chat} className="bg-white/10" />}
         {inCall ? (
           <Tip label="Leave the call">
             <Button

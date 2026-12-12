@@ -1,19 +1,35 @@
 import { useSyncExternalStore } from "react";
 import type {
   AudioProcessorOptions,
+  LocalTrackPublication,
   Participant,
   RemoteParticipant,
   RemoteTrack,
+  RemoteTrackPublication,
   Room,
 } from "livekit-client";
 import { ApiError } from "@ysocialoss/shared";
-import { api, errorMessage } from "./api";
+import { api, errorMessage, retryRequest } from "./api";
+import { createAttributeSync, type AttributeSync } from "./attribute-sync";
 import { microphoneErrorMessage } from "./microphone";
 import { getVoiceVolume, subscribeVoiceVolume } from "./voice-volume";
 import { stopVoice } from "./voice-playback";
 import { createActivityDetector, type ActivityDetector } from "./voice-activity";
 import { getDevicePrefs, subscribeDevicePrefs } from "./voice-devices";
 import { playCallSound } from "./call-sounds";
+import {
+  MAX_PREVIEW_STREAMS,
+  MAX_WATCHED_STREAMS,
+  PREVIEW_LAYER,
+  captureSize,
+  hasPreviewLayer,
+  parseWatching,
+  pruneWatching,
+  sameIds,
+  saveScreenShareQuality,
+  screenShareQuality,
+  type ScreenShareQualityId,
+} from "./screen-share";
 
 /**
  * The one live voice chat this tab is in. It lives outside React on purpose:
@@ -36,7 +52,10 @@ export type VoiceChatPerson = {
   /** This tab's own playback settings for the person (0-4, where 1 is normal). */
   volume: number;
   mutedForMe: boolean;
+  streaming: boolean;
+  watching: string[];
 };
+export type VoiceChatStream = { ownerId: string; local: boolean; hasAudio: boolean; ready: boolean };
 export type VoiceChatStatus = "idle" | "connecting" | "live" | "reconnecting" | "ended" | "error";
 export type VoiceChatSession = {
   status: VoiceChatStatus;
@@ -53,6 +72,10 @@ export type VoiceChatSession = {
   audioBlocked: boolean;
   startedAt: number | null;
   error: string;
+  sharing: boolean;
+  streams: VoiceChatStream[];
+  watching: string[];
+  pendingShare: MediaStream | null;
 };
 
 const idle: VoiceChatSession = {
@@ -68,9 +91,14 @@ const idle: VoiceChatSession = {
   audioBlocked: false,
   startedAt: null,
   error: "",
+  sharing: false,
+  streams: [],
+  watching: [],
+  pendingShare: null,
 };
 
 let state = idle;
+let kit: typeof import("livekit-client") | null = null;
 let room: Room | null = null;
 // Bumped on every join/leave, so late async work from an old session is ignored.
 let generation = 0;
@@ -80,6 +108,13 @@ let detector: ActivityDetector | null = null;
 let deafened = false;
 // Whether the mic was on before deafening, so undeafening can bring it back.
 let micBeforeDeafen = false;
+let sessionAbort = new AbortController();
+let deafenSync: AttributeSync | null = null;
+let watchingSync: AttributeSync | null = null;
+let watching: string[] = [];
+const missingStreams = new Map<string, number>();
+let watchGrace: ReturnType<typeof setTimeout> | undefined;
+let screen: { video: MediaStreamTrack; audio: MediaStreamTrack | null } | null = null;
 const listeners = new Set<() => void>();
 
 function commit(next: Partial<VoiceChatSession>) {
@@ -212,17 +247,48 @@ function person(participant: Participant, local: boolean): VoiceChatPerson {
     kickVoters: parseVoters(attributes.kickVotes),
     volume: mine.volume,
     mutedForMe: mine.muted,
+    streaming: kit ? Boolean(participant.getTrackPublication(kit.Track.Source.ScreenShare)) : false,
+    watching: local ? watching : parseWatching(attributes.watching),
   };
 }
+
+function streamOf(participant: Participant, local: boolean): VoiceChatStream | null {
+  if (!kit) return null;
+  const video = participant.getTrackPublication(kit.Track.Source.ScreenShare);
+  if (!video) return null;
+  return {
+    ownerId: participant.identity,
+    local,
+    hasAudio: Boolean(participant.getTrackPublication(kit.Track.Source.ScreenShareAudio)),
+    ready: Boolean(video.videoTrack),
+  };
+}
+
+const sameStreams = (a: VoiceChatStream[], b: VoiceChatStream[]) =>
+  a.length === b.length &&
+  a.every((stream, index) => (Object.keys(stream) as (keyof VoiceChatStream)[]).every((key) => stream[key] === b[index][key]));
 
 // Recomputed only on join/leave/mute/speaker/attribute events, never per audio frame.
 function syncPeople() {
   if (!room) return;
   const local = room.localParticipant;
+  const remotes = [...room.remoteParticipants.values()];
   const present = new Set([local.identity, ...room.remoteParticipants.keys()]);
+  const streams = [streamOf(local, true), ...remotes.map((participant) => streamOf(participant, false))].filter(
+    (stream): stream is VoiceChatStream => stream !== null,
+  );
+  const live = new Set(streams.filter((stream) => !stream.local).map((stream) => stream.ownerId));
+  const { kept, recheckIn } = pruneWatching(watching, live, missingStreams, Date.now());
+  clearTimeout(watchGrace);
+  watchGrace = recheckIn === null ? undefined : setTimeout(syncPeople, recheckIn + 50);
+  if (!sameIds(kept, watching)) {
+    watching = kept;
+    applySubscriptions();
+    void watchingSync?.flush();
+  }
   const people = [
     person(local, true),
-    ...[...room.remoteParticipants.values()].map((participant) => person(participant, false)),
+    ...remotes.map((participant) => person(participant, false)),
   ].map((entry) => ({ ...entry, kickVoters: entry.kickVoters.filter((id) => present.has(id)) }));
   const next = {
     people: samePeople(state.people, people) ? state.people : people,
@@ -230,6 +296,9 @@ function syncPeople() {
     deafened,
     hostMuted: local.attributes.hostMuted === "1" || !local.permissions?.canPublish,
     audioBlocked: !room.canPlaybackAudio,
+    sharing: streams.some((stream) => stream.local),
+    streams: sameStreams(state.streams, streams) ? state.streams : streams,
+    watching: sameIds(state.watching, watching) ? state.watching : watching,
   };
   if ((Object.keys(next) as (keyof typeof next)[]).every((key) => state[key] === next[key])) return;
   commit(next);
@@ -240,9 +309,11 @@ function samePeople(before: VoiceChatPerson[], after: VoiceChatPerson[]) {
     before.length === after.length &&
     before.every((person, index) => {
       const other = after[index];
-      return (Object.keys(person) as (keyof VoiceChatPerson)[]).every((key) =>
-        key === "kickVoters" ? person.kickVoters.join() === other.kickVoters.join() : person[key] === other[key],
-      );
+      return (Object.keys(person) as (keyof VoiceChatPerson)[]).every((key) => {
+        const value = person[key];
+        const otherValue = other[key];
+        return Array.isArray(value) && Array.isArray(otherValue) ? sameIds(value, otherValue) : value === otherValue;
+      });
     })
   );
 }
@@ -252,6 +323,34 @@ function applyVolume(participant: RemoteParticipant) {
   const { level, muted } = getVoiceVolume("voice-chat");
   const mine = prefsFor(participant.identity);
   participant.setVolume(deafened || muted || mine.muted ? 0 : level * mine.volume);
+  if (!kit) return;
+  const streams = getVoiceVolume("streams");
+  participant.setVolume(deafened || muted || streams.muted ? 0 : level * streams.level, kit.Track.Source.ScreenShareAudio);
+}
+
+function setDesired(publication: RemoteTrackPublication, want: boolean) {
+  if (publication.isDesired !== want) publication.setSubscribed(want);
+}
+
+function applySubscriptions() {
+  if (!room || !kit) return;
+  const { Source } = kit.Track;
+  const { LOW, HIGH } = kit.VideoQuality;
+  let previews = 0;
+  for (const participant of room.remoteParticipants.values()) {
+    const watched = watching.includes(participant.identity);
+    for (const publication of participant.trackPublications.values()) {
+      if (publication.source === Source.Microphone) setDesired(publication, true);
+      else if (publication.source === Source.ScreenShareAudio) setDesired(publication, watched);
+      else if (publication.source === Source.ScreenShare) {
+        const want = watched || previews < MAX_PREVIEW_STREAMS;
+        if (want && !watched) previews++;
+        setDesired(publication, want);
+        const quality = watched ? HIGH : LOW;
+        if (want && publication.videoQuality !== quality) publication.setVideoQuality(quality);
+      }
+    }
+  }
 }
 function applyVolumes() {
   for (const participant of room?.remoteParticipants.values() ?? []) applyVolume(participant);
@@ -290,17 +389,35 @@ function onBeforeUnload(event: BeforeUnloadEvent) {
 
 type Target = { postId: string } | { dmId: string };
 
-function fetchTicket(target: Target, start: boolean) {
-  return "dmId" in target ? api.dmCallJoin(target.dmId, start) : api.voiceChatToken(target.postId);
+const TICKET_TIMEOUT_MS = 20_000;
+const RETRYABLE_STATUSES = new Set([0, 408, 409, 425, 429, 500, 502, 503, 504]);
+const retryableVoiceWrite = (error: unknown) => error instanceof ApiError && RETRYABLE_STATUSES.has(error.status);
+
+function fetchTicket(target: Target, start: boolean, session: AbortSignal) {
+  const signal = AbortSignal.any([session, AbortSignal.timeout(TICKET_TIMEOUT_MS)]);
+  return retryRequest(
+    () => ("dmId" in target ? api.dmCallJoin(target.dmId, start, signal) : api.voiceChatToken(target.postId, signal)),
+    { context: "voice-chat-ticket", signal, maxDelayMs: 4000 },
+  );
+}
+
+function sendDeafened(target: Target, next: boolean) {
+  return "dmId" in target ? api.setDmCallDeafened(target.dmId, next) : api.setVoiceChatDeafened(target.postId, next);
+}
+
+function sendWatching(target: Target, next: string[]) {
+  return "dmId" in target ? api.setDmCallWatching(target.dmId, next) : api.setVoiceChatWatching(target.postId, next);
 }
 
 async function connect(target: Target, mine: number, start = false) {
-  const [{ Room, RoomEvent, AudioPresets, DisconnectReason, Track }, ticket] = await Promise.all([
+  const [livekit, ticket] = await Promise.all([
     // Loaded on first join only, so the main bundle stays small.
     import("livekit-client"),
-    fetchTicket(target, start),
+    fetchTicket(target, start, sessionAbort.signal),
   ]);
   if (mine !== generation) return;
+  kit = livekit;
+  const { Room, RoomEvent, AudioPresets, DisconnectReason, Track } = livekit;
   const next = new Room({
     adaptiveStream: true,
     dynacast: true,
@@ -328,24 +445,43 @@ async function connect(target: Target, mine: number, start = false) {
   appliedOutput = getDevicePrefs().output;
   const host = ensureAudioHost();
   next
-    .on(RoomEvent.TrackSubscribed, (track: RemoteTrack, _publication, participant: RemoteParticipant) => {
-      if (track.kind !== Track.Kind.Audio) return;
+    .on(RoomEvent.TrackSubscribed, (track: RemoteTrack, publication: RemoteTrackPublication, participant: RemoteParticipant) => {
+      if (track.kind !== Track.Kind.Audio) {
+        syncPeople();
+        return;
+      }
       host.append(track.attach());
       applyVolume(participant);
-      detector?.watch(participant.identity, track.mediaStream ?? new MediaStream([track.mediaStreamTrack]));
+      if (publication.source === Track.Source.Microphone)
+        detector?.watch(participant.identity, track.mediaStream ?? new MediaStream([track.mediaStreamTrack]));
     })
-    .on(RoomEvent.TrackUnsubscribed, (track: RemoteTrack, _publication, participant: RemoteParticipant) => {
+    .on(RoomEvent.TrackUnsubscribed, (track: RemoteTrack, publication: RemoteTrackPublication, participant: RemoteParticipant) => {
+      if (track.kind !== Track.Kind.Audio) {
+        track.detach();
+        syncPeople();
+        return;
+      }
       for (const element of track.detach()) element.remove();
-      if (track.kind === Track.Kind.Audio) detector?.unwatch(participant.identity);
+      if (publication.source === Track.Source.Microphone) detector?.unwatch(participant.identity);
+    })
+    .on(RoomEvent.TrackPublished, () => {
+      applySubscriptions();
+      syncPeople();
+    })
+    .on(RoomEvent.TrackUnpublished, () => {
+      applySubscriptions();
+      syncPeople();
     })
     .on(RoomEvent.ParticipantConnected, (participant: RemoteParticipant) => {
       applyVolume(participant);
+      applySubscriptions();
       if (state.status === "live") playCallSound("join");
       syncPeople();
     })
     .on(RoomEvent.ParticipantDisconnected, () => {
       if (state.status === "live") playCallSound("leave");
       syncPeople();
+      applySubscriptions();
     })
     .on(RoomEvent.TrackMuted, syncPeople)
     .on(RoomEvent.TrackUnmuted, syncPeople)
@@ -356,8 +492,10 @@ async function connect(target: Target, mine: number, start = false) {
       void applyInputGain();
       syncPeople();
     })
-    .on(RoomEvent.LocalTrackUnpublished, (publication) => {
-      if (publication.kind === Track.Kind.Audio) detector?.unwatch(next.localParticipant.identity);
+    .on(RoomEvent.LocalTrackUnpublished, (publication: LocalTrackPublication) => {
+      if (publication.source === Track.Source.Microphone) detector?.unwatch(next.localParticipant.identity);
+      if (publication.source === Track.Source.ScreenShare && screen?.video.readyState === "ended" && room === next)
+        void stopScreenShare();
       syncPeople();
     })
     .on(RoomEvent.ActiveSpeakersChanged, syncPeople)
@@ -365,14 +503,22 @@ async function connect(target: Target, mine: number, start = false) {
     .on(RoomEvent.ParticipantPermissionsChanged, (_before, participant: Participant) => {
       // The host muted or unmuted us. Muting takes the mic away; unmuting leaves it off
       // until we choose to talk again.
-      if (participant === next.localParticipant && !next.localParticipant.permissions?.canPublish)
+      if (participant === next.localParticipant && !next.localParticipant.permissions?.canPublish) {
         void next.localParticipant.setMicrophoneEnabled(false).catch(() => undefined);
+        void stopScreenShare();
+      }
       syncPeople();
     })
     .on(RoomEvent.AudioPlaybackStatusChanged, syncPeople)
     .on(RoomEvent.Reconnecting, () => commit({ status: "reconnecting" }))
     .on(RoomEvent.Reconnected, () => {
       commit({ status: "live" });
+      // A full reconnect makes a new participant from the token, without our server-set attributes.
+      deafenSync?.reset();
+      watchingSync?.reset();
+      if (screen && room === next && !next.localParticipant.getTrackPublication(Track.Source.ScreenShare)?.track)
+        void stopScreenShare();
+      applySubscriptions();
       syncPeople();
     })
     .on(RoomEvent.MediaDevicesError, (error: Error) => commit({ error: microphoneErrorMessage(error) }))
@@ -397,13 +543,14 @@ async function connect(target: Target, mine: number, start = false) {
       void rejoin(target, mine);
     });
   await next.prepareConnection(ticket.url, ticket.token).catch(() => undefined);
-  await next.connect(ticket.url, ticket.token);
+  await next.connect(ticket.url, ticket.token, { autoSubscribe: false });
   if (mine !== generation) {
     await next.disconnect();
     return;
   }
-  // A rejoin keeps our deafen state; the server needs to hear about it again.
-  if (deafened) void sendDeafened(true);
+  applySubscriptions();
+  deafenSync?.reset();
+  watchingSync?.reset();
   if (!deafened && next.localParticipant.permissions?.canPublish !== false) {
     try {
       await next.localParticipant.setMicrophoneEnabled(true);
@@ -419,12 +566,6 @@ async function connect(target: Target, mine: number, start = false) {
   commit({ status: "live", startedAt: state.startedAt ?? Date.now() });
   if (first) playCallSound("join");
   syncPeople();
-}
-
-function sendDeafened(next: boolean) {
-  if (state.dmId) return api.setDmCallDeafened(state.dmId, next).catch(() => undefined);
-  if (state.postId) return api.setVoiceChatDeafened(state.postId, next).catch(() => undefined);
-  return Promise.resolve();
 }
 
 async function rejoin(target: Target, mine: number) {
@@ -458,8 +599,29 @@ function finish(next: Partial<VoiceChatSession>) {
   window.removeEventListener("beforeunload", onBeforeUnload);
   window.removeEventListener("pagehide", onPageHide);
   teardownAudio();
+  deafenSync?.stop();
+  deafenSync = null;
+  watchingSync?.stop();
+  watchingSync = null;
+  watching = [];
+  missingStreams.clear();
+  clearTimeout(watchGrace);
+  stopCapture();
+  if (state.pendingShare) discardScreenCapture(state.pendingShare);
   deafened = false;
-  commit({ ...next, people: [], muted: false, deafened: false, hostMuted: false, audioBlocked: false, startedAt: null });
+  commit({
+    ...next,
+    people: [],
+    muted: false,
+    deafened: false,
+    hostMuted: false,
+    audioBlocked: false,
+    startedAt: null,
+    sharing: false,
+    streams: [],
+    watching: [],
+    pendingShare: null,
+  });
 }
 
 export function joinVoiceChat(chat: { postId: string; title: string; hostId: string }) {
@@ -476,6 +638,19 @@ async function enter(target: Target, info: { title: string; hostId: string | nul
   if (isActive(state.status) && state.postId === postId && state.dmId === dmId) return;
   await leaveVoiceChat();
   const mine = ++generation;
+  deafenSync = createAttributeSync({
+    read: () => deafened,
+    send: (next) => sendDeafened(target, next),
+    initial: false,
+    retryable: retryableVoiceWrite,
+  });
+  watchingSync = createAttributeSync<string[]>({
+    read: () => watching,
+    send: (next) => sendWatching(target, next),
+    initial: [],
+    same: sameIds,
+    retryable: retryableVoiceWrite,
+  });
   stopVoice();
   state = { ...idle, status: "connecting", postId, dmId, title: info.title, hostId: info.hostId };
   for (const listener of listeners) listener();
@@ -497,6 +672,8 @@ async function enter(target: Target, info: { title: string; hostId: string | nul
 
 export async function leaveVoiceChat() {
   generation++;
+  sessionAbort.abort();
+  sessionAbort = new AbortController();
   const current = room;
   room = null;
   finish({});
@@ -630,7 +807,7 @@ async function setDeafened(next: boolean) {
     await setMic(true);
   }
   syncPeople();
-  void sendDeafened(next);
+  void deafenSync?.flush();
 }
 
 export function toggleVoiceChatDeafen() {
@@ -684,6 +861,196 @@ export const setHostMuted = (userId: string, muted: boolean) =>
 
 export const voteToKick = (userId: string, vote: boolean) =>
   act((postId) => api.voteToKickFromVoiceChat(postId, userId, vote));
+
+type DisplayCaptureOptions = DisplayMediaStreamOptions & {
+  systemAudio?: "include" | "exclude";
+  selfBrowserSurface?: "include" | "exclude";
+  surfaceSwitching?: "include" | "exclude";
+};
+
+export function canShareScreen() {
+  return typeof navigator !== "undefined" && typeof navigator.mediaDevices?.getDisplayMedia === "function";
+}
+
+async function pickScreenShare(): Promise<MediaStream | null> {
+  const options: DisplayCaptureOptions = {
+    video: { frameRate: { max: 60 } },
+    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+    systemAudio: "include",
+    selfBrowserSurface: "exclude",
+    surfaceSwitching: "include",
+  };
+  try {
+    return await navigator.mediaDevices.getDisplayMedia(options);
+  } catch (error) {
+    if (error instanceof DOMException && (error.name === "NotAllowedError" || error.name === "AbortError")) return null;
+    commit({ error: "Could not share your screen." });
+    return null;
+  }
+}
+
+let pendingPreview: HTMLVideoElement | null = null;
+
+function startPreview(stream: MediaStream) {
+  const track = stream.getVideoTracks()[0];
+  const element = document.createElement("video");
+  element.muted = true;
+  element.playsInline = true;
+  element.autoplay = true;
+  if (track) element.srcObject = new MediaStream([track]);
+  void element.play().catch(() => undefined);
+  pendingPreview = element;
+}
+
+function endPreview() {
+  if (pendingPreview) pendingPreview.srcObject = null;
+  pendingPreview = null;
+}
+
+export function screenSharePreview() {
+  return pendingPreview;
+}
+
+function discardScreenCapture(stream: MediaStream) {
+  endPreview();
+  for (const track of stream.getTracks()) track.stop();
+}
+
+function stopCapture() {
+  screen?.video.stop();
+  screen?.audio?.stop();
+  screen = null;
+}
+
+/** Opens the browser's picker. Call it straight from a click, so the browser allows it. */
+export async function requestScreenShare() {
+  const mine = generation;
+  const stream = await pickScreenShare();
+  if (!stream) return;
+  if (mine !== generation || state.status !== "live") {
+    discardScreenCapture(stream);
+    return;
+  }
+  if (state.pendingShare) discardScreenCapture(state.pendingShare);
+  stream.getVideoTracks()[0]?.addEventListener("ended", () => {
+    if (state.pendingShare === stream) cancelScreenShare();
+  });
+  startPreview(stream);
+  commit({ pendingShare: stream });
+}
+
+export function cancelScreenShare() {
+  if (state.pendingShare) discardScreenCapture(state.pendingShare);
+  commit({ pendingShare: null });
+}
+
+export function confirmScreenShare(options: { quality: ScreenShareQualityId; audio: boolean }) {
+  const stream = state.pendingShare;
+  if (!stream) return Promise.resolve(false);
+  endPreview();
+  commit({ pendingShare: null });
+  return startScreenShare(stream, options);
+}
+
+async function startScreenShare(stream: MediaStream, options: { quality: ScreenShareQualityId; audio: boolean }) {
+  const target = room;
+  const livekit = kit;
+  const mine = generation;
+  const video = stream.getVideoTracks()[0];
+  const audio = options.audio ? (stream.getAudioTracks()[0] ?? null) : null;
+  for (const track of stream.getAudioTracks()) if (track !== audio) track.stop();
+  if (!target || !livekit || !video || video.readyState !== "live" || state.hostMuted) {
+    discardScreenCapture(stream);
+    return false;
+  }
+  if (screen) await stopScreenShare();
+  const quality = screenShareQuality(options.quality);
+  const { Source } = livekit.Track;
+  video.contentHint = quality.contentHint;
+  const size = captureSize(video.getSettings(), quality);
+  await video
+    .applyConstraints({ width: { max: size.width }, height: { max: size.height }, frameRate: { max: quality.fps } })
+    .catch(() => undefined);
+  screen = { video, audio };
+  try {
+    const preview = hasPreviewLayer(quality);
+    await target.localParticipant.publishTrack(video, {
+      source: Source.ScreenShare,
+      name: "screen",
+      videoCodec: "vp8",
+      backupCodec: false,
+      simulcast: preview,
+      screenShareEncoding: { maxBitrate: quality.bitrate, maxFramerate: quality.fps, priority: "high" },
+      screenShareSimulcastLayers: preview
+        ? [new livekit.VideoPreset(PREVIEW_LAYER.width, PREVIEW_LAYER.height, PREVIEW_LAYER.bitrate, PREVIEW_LAYER.fps)]
+        : [],
+      degradationPreference: quality.degradation,
+    });
+    if (audio && audio.readyState === "live")
+      await target.localParticipant.publishTrack(audio, {
+        source: Source.ScreenShareAudio,
+        name: "screen-audio",
+        audioPreset: livekit.AudioPresets.musicHighQualityStereo,
+        dtx: false,
+        red: false,
+        forceStereo: true,
+      });
+  } catch {
+    if (mine === generation && room === target) {
+      await stopScreenShare();
+      commit({ error: "Could not start your stream. Try again." });
+    } else {
+      discardScreenCapture(stream);
+    }
+    return false;
+  }
+  if (mine !== generation || room !== target) {
+    discardScreenCapture(stream);
+    return false;
+  }
+  saveScreenShareQuality(quality.id);
+  syncPeople();
+  return true;
+}
+
+export async function stopScreenShare() {
+  const target = room;
+  const livekit = kit;
+  const current = screen;
+  screen = null;
+  if (target && livekit) {
+    for (const source of [livekit.Track.Source.ScreenShare, livekit.Track.Source.ScreenShareAudio]) {
+      const track = target.localParticipant.getTrackPublication(source)?.track;
+      if (track) await target.localParticipant.unpublishTrack(track, true).catch(() => undefined);
+    }
+  }
+  current?.video.stop();
+  current?.audio?.stop();
+  syncPeople();
+}
+
+export function toggleWatch(ownerId: string, on = !watching.includes(ownerId)) {
+  if (!room || ownerId === room.localParticipant.identity) return;
+  const rest = watching.filter((id) => id !== ownerId);
+  const next = on ? [...rest, ownerId].slice(-MAX_WATCHED_STREAMS) : rest;
+  if (sameIds(next, watching)) return;
+  watching = next;
+  applySubscriptions();
+  syncPeople();
+  void watchingSync?.flush();
+}
+
+export function attachStream(ownerId: string, element: HTMLVideoElement) {
+  if (!room || !kit) return () => undefined;
+  const participant =
+    ownerId === room.localParticipant.identity ? room.localParticipant : room.remoteParticipants.get(ownerId);
+  const track = participant?.getTrackPublication(kit.Track.Source.ScreenShare)?.videoTrack;
+  if (!track) return () => undefined;
+  track.attach(element);
+  return () => {
+    track.detach(element);
+  };
+}
 
 /** How many votes remove someone: three quarters of the others, and at least two. */
 export function kickVotesNeeded(people: number) {

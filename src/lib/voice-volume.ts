@@ -1,12 +1,13 @@
 import { useSyncExternalStore } from "react";
 
 export type VoiceVolume = { level: number; muted: boolean };
-export type VolumeChannel = "voice" | "songs" | "voice-chat";
+export type VolumeChannel = "voice" | "songs" | "voice-chat" | "streams";
 
 const keys: Record<VolumeChannel, string> = {
   voice: "ysocial:voice-volume",
   songs: "ysocial:song-volume",
   "voice-chat": "ysocial:voice-chat-volume",
+  streams: "ysocial:stream-volume",
 };
 const changeEvent = "ysocial:voice-volume-change";
 const fallback: VoiceVolume = { level: 1, muted: false };
@@ -15,11 +16,13 @@ const current: Record<VolumeChannel, VoiceVolume> = {
   voice: fallback,
   songs: fallback,
   "voice-chat": fallback,
+  streams: fallback,
 };
 const currentRaw: Record<VolumeChannel, string | null> = {
   voice: null,
   songs: null,
   "voice-chat": null,
+  streams: null,
 };
 
 function parse(raw: string | null): VoiceVolume {

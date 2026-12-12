@@ -26,7 +26,7 @@
 		X-Frame-Options DENY
 		Referrer-Policy strict-origin-when-cross-origin
 		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' {$LIVEKIT_ORIGIN:}; frame-src https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
-		Permissions-Policy "microphone=(self), camera=(), geolocation=(), payment=(), usb=(), browsing-topics=()"
+		Permissions-Policy "microphone=(self), display-capture=(self), camera=(), geolocation=(), payment=(), usb=(), browsing-topics=()"
 		-Server
 	}
 
