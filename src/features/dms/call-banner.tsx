@@ -55,10 +55,10 @@ function useBannerHeight() {
   return { height, commit, save, latest };
 }
 
-const avatarSize = "size-16 ring-offset-black sm:size-20 [&_[data-slot=avatar-fallback]]:text-xl";
+const avatarSize = "size-16 ring-offset-card sm:size-20 [&_[data-slot=avatar-fallback]]:text-xl";
 
 function Name({ children }: { children: string }) {
-  return <span className="max-w-24 truncate text-xs text-white/70">{children}</span>;
+  return <span className="max-w-24 truncate text-xs text-muted-foreground">{children}</span>;
 }
 
 export function CallBanner({ id, title, showTitle }: { id: string; title: string; showTitle: boolean }) {
@@ -113,11 +113,11 @@ export function CallBanner({ id, title, showTitle }: { id: string; title: string
       data-dm-call-banner={inCall ? "joined" : ringingMe ? "ringing" : "live"}
       ref={section}
       style={{ height: staged ? Math.max(size.height, Math.min(STAGE_HEIGHT, maxHeight())) : size.height, minHeight: "min-content" }}
-      className="dark relative flex shrink-0 flex-col overflow-hidden bg-black text-white"
+      className="relative flex shrink-0 flex-col overflow-hidden border-b bg-card text-card-foreground"
     >
       <div className="flex items-center gap-2 px-4 pt-3 text-sm" aria-live="polite">
         <span className="font-medium">{heading}</span>
-        {showTitle && <span className="min-w-0 truncate text-white/60">{title}</span>}
+        {showTitle && <span className="min-w-0 truncate text-muted-foreground">{title}</span>}
         {inCall && (
           <Tip label="Full screen">
             <Button
@@ -126,7 +126,7 @@ export function CallBanner({ id, title, showTitle }: { id: string; title: string
               size="icon-sm"
               aria-label="Open the call full screen"
               data-call-banner-fullscreen=""
-              className="ml-auto text-white/70 hover:bg-white/10 hover:text-white"
+              className="ml-auto text-muted-foreground"
               onClick={requestVoiceChatFullscreen}
             >
               <Maximize2 aria-hidden="true" />
@@ -147,11 +147,11 @@ export function CallBanner({ id, title, showTitle }: { id: string; title: string
                     <button
                       type="button"
                       aria-label={person.local ? "You" : person.name}
-                      className="relative rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+                      className="relative rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <SpeakerAvatar person={person} className={avatarSize} />
                       {(person.muted || person.deafened || person.hostMuted) && (
-                        <span className="absolute -right-1.5 -bottom-1.5 rounded-md border border-white/15 bg-black p-1 [&_svg]:size-3.5">
+                        <span className="absolute -right-1.5 -bottom-1.5 rounded-md border bg-card p-1 [&_svg]:size-3.5">
                           <PersonBadges person={person} />
                         </span>
                       )}
@@ -164,7 +164,7 @@ export function CallBanner({ id, title, showTitle }: { id: string; title: string
                 <li key={user.id} className="flex flex-col items-center gap-1.5" data-call-person={user.id}>
                   <UserHover user={user}>
                     {ringingMe && user.id === caller?.id ? (
-                      <CallerAvatar user={user} className={cn(avatarSize, "ring-offset-black")} />
+                      <CallerAvatar user={user} className={cn(avatarSize, "ring-offset-card")} />
                     ) : (
                       <Avatar userId={user.id} hatless className={cn("ring-2 ring-transparent ring-offset-2", avatarSize)}>
                         {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" referrerPolicy="no-referrer" />}
@@ -178,7 +178,7 @@ export function CallBanner({ id, title, showTitle }: { id: string; title: string
           {ringing.map((entry) => (
             <li key={entry.user.id} className="flex flex-col items-center gap-1.5" data-voice-chat-ringing={entry.user.id}>
               <UserHover user={entry.user}>
-                <RingingAvatar user={entry.user} className={cn(avatarSize, "ring-offset-black")} />
+                <RingingAvatar user={entry.user} className={cn(avatarSize, "ring-offset-card")} />
               </UserHover>
               <Name>{entry.user.displayName || entry.user.handle}</Name>
             </li>
@@ -191,22 +191,22 @@ export function CallBanner({ id, title, showTitle }: { id: string; title: string
         </ul>
       )}
       {chat.error && inCall && chat.status !== "error" && (
-        <p role="alert" className="px-4 pb-1 text-center text-xs text-red-300">{chat.error}</p>
+        <p role="alert" className="px-4 pb-1 text-center text-xs text-destructive">{chat.error}</p>
       )}
-      <div role="toolbar" aria-label="Call controls" className="flex flex-wrap items-center justify-center gap-2 px-4 pt-1 pb-4">
+      <div role="toolbar" aria-label="Call controls" className="flex flex-wrap items-stretch justify-center gap-2 px-4 pt-1 pb-4">
         {inCall && (
-          <div className={cn(controlGroup, "bg-white/10")}>
+          <div className={controlGroup}>
             <MicControl chat={chat} />
             <DeafenControl chat={chat} />
           </div>
         )}
-        {inCall && <ScreenShareControl chat={chat} className="bg-white/10" />}
+        {inCall && <ScreenShareControl chat={chat} />}
         {inCall ? (
           <Tip label="Leave the call">
             <Button
               type="button"
               aria-label="Leave the call"
-              className="h-auto min-h-12 w-16 rounded-lg bg-destructive text-white hover:bg-destructive/85"
+              className="h-auto pointer-coarse:h-auto min-h-12 w-16 self-stretch rounded-lg bg-destructive text-white hover:bg-destructive/85"
               onClick={() => void leaveVoiceChat()}
             >
               <PhoneOff />
@@ -216,7 +216,7 @@ export function CallBanner({ id, title, showTitle }: { id: string; title: string
           <>
             <Button
               type="button"
-              className="h-auto min-h-12 rounded-lg bg-green-600 px-5 text-white hover:bg-green-600/85"
+              className="h-auto pointer-coarse:h-auto min-h-12 self-stretch rounded-lg bg-green-600 px-5 text-white hover:bg-green-600/85"
               onClick={() => {
                 dropMyRing(id);
                 void joinDmCall({ conversationId: id, title }, false);
@@ -228,7 +228,7 @@ export function CallBanner({ id, title, showTitle }: { id: string; title: string
               <Button
                 type="button"
                 variant="outline"
-                className="h-auto min-h-12 rounded-lg border-white/20 bg-transparent px-4 text-white hover:bg-white/10"
+                className="h-auto pointer-coarse:h-auto min-h-12 self-stretch rounded-lg px-4"
                 onClick={() => {
                   dropMyRing(id);
                   void api.declineDmCall(id).catch(() => undefined);
@@ -254,7 +254,7 @@ export function CallBanner({ id, title, showTitle }: { id: string; title: string
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
         onKeyDown={onKeyDown}
-        className="absolute inset-x-0 bottom-0 z-10 flex h-3 cursor-row-resize touch-none items-center justify-center outline-none after:h-1 after:w-10 after:rounded-full after:bg-white/25 hover:after:bg-white/50 focus-visible:after:bg-white/70"
+        className="absolute inset-x-0 bottom-0 z-10 flex h-3 cursor-row-resize touch-none items-center justify-center outline-none after:h-1 after:w-10 after:rounded-full after:bg-foreground/20 hover:after:bg-foreground/40 focus-visible:after:bg-foreground/60"
       />
     </section>
   );
