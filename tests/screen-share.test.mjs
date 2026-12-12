@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   DEFAULT_SCREEN_SHARE_QUALITY,
   MAX_ZOOM,
+  shareSourceName,
   NO_ZOOM,
   SCREEN_SHARE_QUALITIES,
   captureSize,
@@ -173,4 +174,16 @@ test("capture size keeps the shape of the shared screen and never upscales", () 
   assert.deepEqual(captureSize({ width: 1280, height: 720 }, p1080), { width: 1280, height: 720 });
   assert.deepEqual(captureSize({ width: 1080, height: 1920 }, p1080), { width: 607, height: 1080 });
   assert.deepEqual(captureSize({}, p1080), { width: 1920, height: 1080 });
+});
+
+test("names the shared source from what the browser reports", () => {
+  assert.equal(shareSourceName("monitor", "screen:0:0"), "Your entire screen");
+  assert.equal(shareSourceName("window", "window:4521:0"), "A window");
+  assert.equal(shareSourceName("browser", "web-contents-media-stream://12:3"), "A browser tab");
+  assert.equal(shareSourceName("window", "Spotify Premium"), "Spotify Premium");
+  assert.equal(shareSourceName("browser", "  ysocial  "), "ysocial");
+  assert.equal(shareSourceName(undefined, "Primary Monitor"), "Entire screen (Primary Monitor)");
+  assert.equal(shareSourceName(undefined, "Visual Studio Code"), "Visual Studio Code");
+  assert.equal(shareSourceName(undefined, ""), "Your screen");
+  assert.equal(shareSourceName(undefined, undefined), "Your screen");
 });

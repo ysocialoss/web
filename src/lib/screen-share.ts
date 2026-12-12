@@ -145,3 +145,15 @@ export function captureSize(source: { width?: number; height?: number }, quality
   const scale = Math.min(1, quality.width / width, quality.height / height);
   return { width: Math.max(2, Math.floor(width * scale)), height: Math.max(2, Math.floor(height * scale)) };
 }
+
+const INTERNAL_LABEL = /^(screen|window|web-contents-media-stream):/;
+const MONITOR_LABEL = /\bmonitor\b|^screen\b|^display\b/i;
+
+export function shareSourceName(surface: string | undefined, label: string | undefined) {
+  const name = label && !INTERNAL_LABEL.test(label) ? label.trim() : "";
+  const kind = surface ?? (name && MONITOR_LABEL.test(name) ? "monitor" : undefined);
+  if (kind === "monitor") return name ? `Entire screen (${name})` : "Your entire screen";
+  if (kind === "window") return name || "A window";
+  if (kind === "browser") return name || "A browser tab";
+  return name || "Your screen";
+}
