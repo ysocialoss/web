@@ -36,6 +36,7 @@ import { useTheme } from "@/components/theme-provider";
 import { DisplayName } from "@/components/display-name";
 import { StatusMenu } from "@/components/status-menu";
 import { cn } from "@/lib/utils";
+import { OwnStatusBadge } from "@/components/status-badge";
 import { preloadRoute } from "@/routes";
 import { countLabel, useDmUnread } from "@/features/dms/dm-unread";
 import { MessagesBadge } from "@/features/dms/call-badge";
@@ -207,6 +208,7 @@ export function AccountMenu({ auth }: { auth: AuthState }) {
                 />
               )}
             </IconButton>
+              {user && <OwnStatusBadge className="size-[40%] min-h-3.5 min-w-3.5" />}
           }
         />
         <PopoverContent

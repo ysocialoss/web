@@ -12,6 +12,7 @@ import { useNewPostTarget } from "@/features/feed/new-post-target";
 import { countLabel, useDmUnread } from "@/features/dms/dm-unread";
 import { MessagesBadge } from "@/features/dms/call-badge";
 import { useNotifications } from "@/features/notifications/notifications-context";
+import { OwnStatusBadge } from "@/components/status-badge";
 import { cn } from "@/lib/utils";
 import { SiteLogoLink, SiteWordmark } from "./site-wordmark";
 import { useSessionHint } from "@/features/auth/session-hint";
@@ -120,14 +121,17 @@ export function MobileNavigation({ auth }: { auth: AuthState }) {
       : (hint?.avatarUrl ?? null);
   const profilePath = user ? `/@${user.handle}` : "/profile";
   const profileIcon = user ? (
-    <Avatar hat className="size-7">
-      {avatarUrl && (
-        <AvatarImage src={avatarUrl} alt="" referrerPolicy="no-referrer" />
-      )}
-      <AvatarFallback className="bg-white/15 text-xs text-white">
-        {(user.displayName.trim() || user.handle).slice(0, 2)}
-      </AvatarFallback>
-    </Avatar>
+    <span className="relative flex size-7">
+      <Avatar hat className="size-7">
+        {avatarUrl && (
+          <AvatarImage src={avatarUrl} alt="" referrerPolicy="no-referrer" />
+        )}
+        <AvatarFallback className="bg-white/15 text-xs text-white">
+          {(user.displayName.trim() || user.handle).slice(0, 2)}
+        </AvatarFallback>
+      </Avatar>
+      {account && <OwnStatusBadge className="size-[42%] min-h-3 min-w-3 bg-zinc-950" />}
+    </span>
   ) : (
     <UserRound aria-hidden="true" />
   );
