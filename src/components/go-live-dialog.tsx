@@ -1,3 +1,4 @@
+import { MonitorUp } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -38,6 +39,7 @@ export default function GoLiveDialog({ stream }: { stream: MediaStream }) {
   const hasAudio = stream.getAudioTracks().length > 0;
   const [audio, setAudio] = useState(hasAudio);
   const [starting, setStarting] = useState(false);
+  const [unavailable, setUnavailable] = useState(false);
   const videoTrack = stream.getVideoTracks()[0];
 
   useEffect(() => {
@@ -47,7 +49,18 @@ export default function GoLiveDialog({ stream }: { stream: MediaStream }) {
     element.className = "size-full object-contain";
     holder.append(element);
     void element.play().catch(() => undefined);
-    return () => element.remove();
+    const timer = window.setTimeout(() => {
+      if (!element.videoWidth || element.readyState < 2) setUnavailable(true);
+    }, 2000);
+    const ready = () => setUnavailable(false);
+    element.addEventListener("loadeddata", ready);
+    element.addEventListener("resize", ready);
+    return () => {
+      window.clearTimeout(timer);
+      element.removeEventListener("loadeddata", ready);
+      element.removeEventListener("resize", ready);
+      element.remove();
+    };
   }, [stream]);
 
   const goLive = async () => {
@@ -77,6 +90,12 @@ export default function GoLiveDialog({ stream }: { stream: MediaStream }) {
         </DialogHeader>
         <div className="relative aspect-video overflow-hidden rounded-lg bg-black">
           <div ref={video} className="size-full" />
+          {unavailable && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-muted px-4 text-center text-sm text-muted-foreground">
+              <MonitorUp className="size-6" />
+              Preview unavailable. Sharing still works.
+            </div>
+          )}
           <span className="absolute bottom-2 left-2 max-w-[calc(100%-1rem)] truncate rounded-md bg-black/70 px-2 py-0.5 text-xs text-white">
             {surfaceLabel(videoTrack)}
           </span>
