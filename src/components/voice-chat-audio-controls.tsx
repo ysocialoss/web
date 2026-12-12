@@ -51,12 +51,34 @@ export function Tip({ label, children }: { label: string; children: ReactElement
 export function TapHint({ label, children, className }: { label: string; children: ReactElement<{ onClick?: (event: MouseEvent<HTMLElement>) => void }>; className?: string }) {
   const canHover = useCanHover();
   const [open, setOpen] = useState(false);
+  const [hovered, setHovered] = useState(false);
   useEffect(() => {
     if (!open) return;
     const timer = setTimeout(() => setOpen(false), 3500);
     return () => clearTimeout(timer);
   }, [open]);
-  if (canHover) return <Tip label={label}>{children}</Tip>;
+  if (canHover)
+    return (
+      <Tooltip
+        open={hovered || open}
+        onOpenChange={(next) => {
+          setHovered(next);
+          if (!next) setOpen(false);
+        }}
+      >
+        <TooltipTrigger
+          render={cloneElement(children, {
+            onClick: (event) => {
+              children.props.onClick?.(event);
+              setOpen(true);
+            },
+          })}
+        />
+        <TooltipContent side="top" sideOffset={8}>
+          {label}
+        </TooltipContent>
+      </Tooltip>
+    );
   return (
     <span className={cn("relative inline-flex", className)}>
       {cloneElement(children, {
