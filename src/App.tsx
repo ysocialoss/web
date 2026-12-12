@@ -119,6 +119,11 @@ export function App() {
   return <RouterProvider router={router} />;
 }
 
+function IncomingRing() {
+  useIncomingRing();
+  return null;
+}
+
 function AppShell() {
   const auth = useAuth();
   const viewer = auth.session?.authenticated && !auth.session.needsOnboarding
@@ -135,7 +140,6 @@ function AppShell() {
   const chatEnabled = !!auth.session?.authenticated && !auth.session.needsOnboarding && !auth.session.pendingApproval && !auth.session.ban;
   usePresenceSync(chatEnabled ? viewerId : null);
   useChatCallSync(chatEnabled ? viewerId : null);
-  useIncomingRing();
   useMessageSound(chatEnabled ? viewerId : null, viewer?.handle ?? null);
   useEffect(() => stopVoice, [viewerId]);
   // A voice chat belongs to the account that joined it.
@@ -482,6 +486,7 @@ function AppShell() {
         </main>
         <VoiceMiniPlayer />
         <VoiceChatFrame viewerId={viewerId} />
+        <IncomingRing />
         {!threadView && <MobileNavigation auth={auth} />}
       </div>
       </AccountSettingsContext.Provider>
