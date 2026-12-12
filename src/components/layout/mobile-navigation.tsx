@@ -4,6 +4,7 @@ import { useLocation } from "react-router";
 import { LegalMenu } from "./legal-menu";
 import { ProgressiveBlur } from "@/components/ui/progressive-blur";
 import { AccountMenu } from "@/features/auth/account-menu";
+import { requestAccountMenu } from "@/features/auth/account-menu-request";
 import type { AuthState } from "@/features/auth/use-auth";
 import { NotificationsBell } from "@/features/notifications/notifications";
 import { FloatingNavigation } from "@/components/ui/floating-navigation";
@@ -11,8 +12,8 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useNewPostTarget } from "@/features/feed/new-post-target";
 import { countLabel, useDmUnread } from "@/features/dms/dm-unread";
 import { MessagesBadge } from "@/features/dms/call-badge";
-import { useNotifications } from "@/features/notifications/notifications-context";
 import { OwnStatusBadge } from "@/components/status-badge";
+import { useNotifications } from "@/features/notifications/notifications-context";
 import { cn } from "@/lib/utils";
 import { SiteLogoLink, SiteWordmark } from "./site-wordmark";
 import { useSessionHint } from "@/features/auth/session-hint";
@@ -147,6 +148,7 @@ export function MobileNavigation({ auth }: { auth: AuthState }) {
         label,
         icon: id === "profile" ? profileIcon : <Icon aria-hidden="true" />,
         disabled,
+        onLongPress: id === "profile" && account ? requestAccountMenu : undefined,
         badge: id === "messages" ? unread : id === "activity" ? unreadCount : undefined,
         indicator:
           id === "messages" ? (

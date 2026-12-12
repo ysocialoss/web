@@ -1,6 +1,7 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ComponentProps, type ReactNode } from "react";
 import { Link } from "react-router";
 import { cn } from "@/lib/utils";
+import { useLongPress } from "@/hooks/use-long-press";
 
 type FloatingNavigationItem = {
   to: string;
@@ -10,7 +11,23 @@ type FloatingNavigationItem = {
   badge?: number;
   indicator?: ReactNode;
   disabled?: boolean;
+  onLongPress?: () => void;
 };
+
+function NavItemLink({
+  onLongPress,
+  className,
+  ...props
+}: ComponentProps<typeof Link> & { onLongPress?: () => void }) {
+  const press = useLongPress(onLongPress);
+  return (
+    <Link
+      {...props}
+      {...press}
+      className={cn(className, onLongPress && "select-none [-webkit-touch-callout:none]")}
+    />
+  );
+}
 
 export const floatingNavigationItemClass =
   "group relative flex size-12 items-center justify-center rounded-full outline-none [-webkit-tap-highlight-color:transparent] focus-visible:ring-2 focus-visible:ring-white/90 focus-visible:ring-inset";
@@ -75,7 +92,7 @@ export function FloatingNavigation({
               }}
             />
             {items.map(
-              ({ to, label: itemLabel, icon, activeIcon, badge, indicator, disabled }) => {
+              ({ to, label: itemLabel, icon, activeIcon, badge, indicator, disabled, onLongPress }) => {
                 if (disabled)
                   return (
                     <button
@@ -93,8 +110,9 @@ export function FloatingNavigation({
                   );
                 const active = to === activeTo;
                 return (
-                  <Link
+                  <NavItemLink
                     key={to}
+                    onLongPress={onLongPress}
                     ref={active ? activeItem : undefined}
                     to={to}
                     state={{ navigationTab: true }}
@@ -112,6 +130,7 @@ export function FloatingNavigation({
                       <span
                         className={cn(
                           "absolute inset-0 flex items-center justify-center transition-opacity duration-200 motion-reduce:transition-none",
+                          floatingNavigationGlyphClass,
                           active && activeIcon ? "opacity-0" : "opacity-100",
                         )}
                       >
@@ -121,6 +140,7 @@ export function FloatingNavigation({
                         <span
                           className={cn(
                             "absolute inset-0 flex items-center justify-center transition-opacity duration-200 motion-reduce:transition-none",
+                            floatingNavigationGlyphClass,
                             active ? "opacity-100" : "opacity-0",
                           )}
                         >
@@ -130,7 +150,6 @@ export function FloatingNavigation({
                       {indicator ? (
                         <span className="absolute -top-1.5 -right-2">{indicator}</span>
                       ) : (
-                          floatingNavigationGlyphClass,
                         !!badge && (
                           <span
                             aria-hidden="true"
@@ -140,9 +159,8 @@ export function FloatingNavigation({
                           </span>
                         )
                       )}
-                            floatingNavigationGlyphClass,
                     </span>
-                  </Link>
+                  </NavItemLink>
                 );
               },
             )}
