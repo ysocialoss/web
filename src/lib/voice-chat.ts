@@ -122,6 +122,24 @@ function commit(next: Partial<VoiceChatSession>) {
   for (const listener of listeners) listener();
 }
 
+let micError = "";
+
+function micLive() {
+  const track = room && kit ? room.localParticipant.getTrackPublication(kit.Track.Source.Microphone)?.track : undefined;
+  return track?.mediaStreamTrack.readyState === "live";
+}
+
+function reportMicError(error: unknown) {
+  if (micLive()) return;
+  micError = microphoneErrorMessage(error);
+  commit({ error: micError });
+}
+
+function clearMicError() {
+  if (micError && state.error === micError) commit({ error: "" });
+  micError = "";
+}
+
 function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => {
@@ -489,6 +507,7 @@ async function connect(target: Target, mine: number, start = false) {
       const local = publication.track;
       if (local && local.kind === Track.Kind.Audio)
         detector?.watch(next.localParticipant.identity, local.mediaStream ?? new MediaStream([local.mediaStreamTrack]));
+      if (publication.source === Track.Source.Microphone) clearMicError();
       void applyInputGain();
       syncPeople();
     })
@@ -521,7 +540,9 @@ async function connect(target: Target, mine: number, start = false) {
       applySubscriptions();
       syncPeople();
     })
-    .on(RoomEvent.MediaDevicesError, (error: Error) => commit({ error: microphoneErrorMessage(error) }))
+    .on(RoomEvent.MediaDevicesError, (error: Error, kind?: MediaDeviceKind) => {
+      if (kind === "audioinput") reportMicError(error);
+    })
     .on(RoomEvent.Disconnected, (reason?: number) => {
       // Rooms we dropped ourselves (leave, failed attempts) set `room` elsewhere first.
       if (mine !== generation || room !== next) return;
@@ -556,7 +577,7 @@ async function connect(target: Target, mine: number, start = false) {
       await next.localParticipant.setMicrophoneEnabled(true);
     } catch (error) {
       // Listening still works without a microphone.
-      commit({ error: microphoneErrorMessage(error) });
+      reportMicError(error);
     }
   }
   // Join is a click, so playback is allowed; this also unlocks Safari.
@@ -777,8 +798,10 @@ async function setMic(enabled: boolean) {
   try {
     await room.localParticipant.setMicrophoneEnabled(enabled);
     commit({ error: "" });
+    micError = "";
   } catch (error) {
-    commit({ error: microphoneErrorMessage(error) });
+    if (enabled) reportMicError(error);
+    else commit({ error: microphoneErrorMessage(error) });
   }
 }
 
