@@ -17,7 +17,7 @@ import {
   type ScreenShareQuality,
   type ScreenShareQualityId,
 } from "@/lib/screen-share";
-import { cancelScreenShare, confirmScreenShare } from "@/lib/voice-chat";
+import { cancelScreenShare, confirmScreenShare, screenSharePreview } from "@/lib/voice-chat";
 
 function qualityLabel(option: ScreenShareQuality) {
   return option.height >= 720 ? `${option.height}p${option.fps}` : `${option.height}p`;
@@ -32,7 +32,7 @@ function surfaceLabel(track: MediaStreamTrack | undefined) {
 }
 
 export default function GoLiveDialog({ stream }: { stream: MediaStream }) {
-  const video = useRef<HTMLVideoElement>(null);
+  const video = useRef<HTMLDivElement>(null);
   const audioId = useId();
   const [quality, setQuality] = useState<ScreenShareQualityId>(savedScreenShareQuality);
   const hasAudio = stream.getAudioTracks().length > 0;
@@ -41,15 +41,13 @@ export default function GoLiveDialog({ stream }: { stream: MediaStream }) {
   const videoTrack = stream.getVideoTracks()[0];
 
   useEffect(() => {
-    const element = video.current;
-    if (!element) return;
-    const track = stream.getVideoTracks()[0];
-    if (!track) return;
-    element.srcObject = new MediaStream([track]);
+    const holder = video.current;
+    const element = screenSharePreview();
+    if (!holder || !element) return;
+    element.className = "size-full object-contain";
+    holder.append(element);
     void element.play().catch(() => undefined);
-    return () => {
-      element.srcObject = null;
-    };
+    return () => element.remove();
   }, [stream]);
 
   const goLive = async () => {
@@ -78,7 +76,7 @@ export default function GoLiveDialog({ stream }: { stream: MediaStream }) {
           <DialogTitle>Share your screen</DialogTitle>
         </DialogHeader>
         <div className="relative aspect-video overflow-hidden rounded-lg bg-black">
-          <video ref={video} autoPlay muted playsInline className="size-full object-contain" />
+          <div ref={video} className="size-full" />
           <span className="absolute bottom-2 left-2 max-w-[calc(100%-1rem)] truncate rounded-md bg-black/70 px-2 py-0.5 text-xs text-white">
             {surfaceLabel(videoTrack)}
           </span>

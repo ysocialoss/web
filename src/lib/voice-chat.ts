@@ -889,7 +889,30 @@ async function pickScreenShare(): Promise<MediaStream | null> {
   }
 }
 
+let pendingPreview: HTMLVideoElement | null = null;
+
+function startPreview(stream: MediaStream) {
+  const track = stream.getVideoTracks()[0];
+  const element = document.createElement("video");
+  element.muted = true;
+  element.playsInline = true;
+  element.autoplay = true;
+  if (track) element.srcObject = new MediaStream([track]);
+  void element.play().catch(() => undefined);
+  pendingPreview = element;
+}
+
+function endPreview() {
+  if (pendingPreview) pendingPreview.srcObject = null;
+  pendingPreview = null;
+}
+
+export function screenSharePreview() {
+  return pendingPreview;
+}
+
 function discardScreenCapture(stream: MediaStream) {
+  endPreview();
   for (const track of stream.getTracks()) track.stop();
 }
 
@@ -912,6 +935,7 @@ export async function requestScreenShare() {
   stream.getVideoTracks()[0]?.addEventListener("ended", () => {
     if (state.pendingShare === stream) cancelScreenShare();
   });
+  startPreview(stream);
   commit({ pendingShare: stream });
 }
 
@@ -923,6 +947,7 @@ export function cancelScreenShare() {
 export function confirmScreenShare(options: { quality: ScreenShareQualityId; audio: boolean }) {
   const stream = state.pendingShare;
   if (!stream) return Promise.resolve(false);
+  endPreview();
   commit({ pendingShare: null });
   return startScreenShare(stream, options);
 }
