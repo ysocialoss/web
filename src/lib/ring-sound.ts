@@ -1,3 +1,4 @@
+import { unlockAudioOnGesture } from "./audio-unlock";
 import { isDoNotDisturb } from "./presence";
 
 const RING = "/sounds/ringtone_loop.wav";
@@ -13,26 +14,10 @@ export function preloadRingtone() {
 }
 
 export function unlockRingtone() {
-  if (typeof document === "undefined") return () => undefined;
-  const unlock = () => {
+  return unlockAudioOnGesture(() => {
     preloadRingtone();
-    if (!audio || !audio.paused) return;
-    audio.muted = true;
-    void audio.play().then(() => {
-      if (audio && audio.muted) {
-        audio.pause();
-        audio.currentTime = 0;
-      }
-    }).catch(() => undefined).finally(() => {
-      if (audio) audio.muted = false;
-    });
-  };
-  document.addEventListener("pointerdown", unlock, { once: true });
-  document.addEventListener("keydown", unlock, { once: true });
-  return () => {
-    document.removeEventListener("pointerdown", unlock);
-    document.removeEventListener("keydown", unlock);
-  };
+    return audio;
+  });
 }
 
 export function startRinging() {

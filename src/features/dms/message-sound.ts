@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { playMessageSound } from "@/lib/message-sound";
+import { playMessageSound, unlockMessageSound } from "@/lib/message-sound";
 import { isDoNotDisturb } from "@/lib/presence";
 import { findMentions } from "@/features/feed/mention-text";
 import { dmApi } from "./dm-api";
@@ -15,6 +15,7 @@ function watching(conversationId: string) {
 }
 
 export function useMessageSound(userId: string | null, handle: string | null) {
+  useEffect(() => (userId ? unlockMessageSound() : undefined), [userId]);
   useEffect(() => {
     if (!userId) return;
     const controller = new AbortController();
