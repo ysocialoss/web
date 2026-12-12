@@ -123,6 +123,15 @@ export function zoomAt(zoom: Zoom, deltaY: number, px: number, py: number, width
   return clampZoom({ scale, x: px - (px - zoom.x) * ratio, y: py - (py - zoom.y) * ratio }, width, height);
 }
 
+export type Point = { x: number; y: number };
+
+export function pinchZoom(start: Zoom, from: Point, fromDistance: number, to: Point, toDistance: number, width: number, height: number): Zoom {
+  if (!(fromDistance > 0) || !(toDistance > 0)) return clampZoom(start, width, height);
+  const scale = Math.min(MAX_ZOOM, Math.max(1, start.scale * (toDistance / fromDistance)));
+  const anchor = { x: (from.x - start.x) / start.scale, y: (from.y - start.y) / start.scale };
+  return clampZoom({ scale, x: to.x - anchor.x * scale, y: to.y - anchor.y * scale }, width, height);
+}
+
 export function fitAspect(aspect: number, width: number, height: number) {
   if (!(aspect > 0) || width <= 0 || height <= 0) return { width: 0, height: 0 };
   const fitted = Math.min(width, height * aspect);

@@ -3,7 +3,7 @@ import { Eye, Maximize, Minimize, MoreHorizontal } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { NO_ZOOM, clampZoom, fitAspect, gridLayout, zoomAt, type Zoom } from "@/lib/screen-share";
+import { NO_ZOOM, clampZoom, fitAspect, gridLayout, pinchZoom, zoomAt, type Point, type Zoom } from "@/lib/screen-share";
 import { cn } from "@/lib/utils";
 import {
   attachStream,
@@ -177,6 +177,9 @@ const StreamTile = memo(function StreamTile({
   const surface = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const dragged = useRef(false);
+  const pointers = useRef(new Map<number, Point>());
+  const pinch = useRef<{ start: Zoom; from: Point; distance: number } | null>(null);
+  const pinched = useRef(false);
   const [zoom, setZoom] = useState<Zoom>(NO_ZOOM);
   const fullscreen = useTileFullscreen(bar);
   const toggleFullscreen = () => {
@@ -229,12 +232,41 @@ const StreamTile = memo(function StreamTile({
   }, [zoomable]);
   const view = zoomable ? zoom : NO_ZOOM;
   const zoomed = view.scale > 1;
+  const local = (element: HTMLElement, x: number, y: number): Point => {
+    const rect = element.getBoundingClientRect();
+    return { x: x - rect.left, y: y - rect.top };
+  };
+  const twoFingers = (element: HTMLElement) => {
+    const [a, b] = [...pointers.current.values()];
+    const from = local(element, (a.x + b.x) / 2, (a.y + b.y) / 2);
+    return { from, distance: Math.hypot(a.x - b.x, a.y - b.y) };
+  };
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === "touch" && zoomable) {
+      pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      event.currentTarget.setPointerCapture(event.pointerId);
+      if (pointers.current.size === 2) {
+        drag.current = null;
+        dragged.current = true;
+        pinched.current = true;
+        pinch.current = { start: view, ...twoFingers(event.currentTarget) };
+        return;
+      }
+      if (pointers.current.size > 2) return;
+    }
     if (!zoomed || event.button !== 0) return;
     drag.current = { x: event.clientX, y: event.clientY, moved: false };
     event.currentTarget.setPointerCapture(event.pointerId);
   };
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (pointers.current.has(event.pointerId)) pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const gesture = pinch.current;
+    if (gesture && pointers.current.size === 2) {
+      const now = twoFingers(event.currentTarget);
+      const rect = event.currentTarget.getBoundingClientRect();
+      setZoom(pinchZoom(gesture.start, gesture.from, gesture.distance, now.from, now.distance, rect.width, rect.height));
+      return;
+    }
     const start = drag.current;
     if (!start) return;
     const dx = event.clientX - start.x;
@@ -246,7 +278,17 @@ const StreamTile = memo(function StreamTile({
     const rect = event.currentTarget.getBoundingClientRect();
     setZoom((current) => clampZoom({ ...current, x: current.x + dx, y: current.y + dy }, rect.width, rect.height));
   };
-  const onPointerEnd = () => {
+  const onPointerEnd = (event: PointerEvent<HTMLDivElement>) => {
+    pointers.current.delete(event.pointerId);
+    if (pinched.current) {
+      if (pointers.current.size < 2) pinch.current = null;
+      drag.current = null;
+      dragged.current = true;
+      if (pointers.current.size > 0) return;
+      pinched.current = false;
+      window.setTimeout(() => (dragged.current = false), 350);
+      return;
+    }
     dragged.current = drag.current?.moved ?? false;
     drag.current = null;
   };
@@ -427,7 +469,8 @@ function TileFrame({
           openMenu();
         }}
         onPointerDown={(event) => {
-          if (!hasMenu || event.pointerType === "mouse") return;
+          if (!event.isPrimary) cancelPress();
+          if (!hasMenu || event.pointerType === "mouse" || !event.isPrimary) return;
           cancelPress();
           press.current = {
             x: event.clientX,

@@ -12,6 +12,7 @@ import {
   gridLayout,
   hasPreviewLayer,
   parseWatching,
+  pinchZoom,
   pruneWatching,
   sameIds,
   saveScreenShareQuality,
@@ -135,6 +136,22 @@ test("zooming out returns to the untouched view and never goes below it", () => 
   const zoomed = zoomAt(NO_ZOOM, -300, 200, 200, 600, 400);
   assert.deepEqual(zoomAt(zoomed, 100000, 200, 200, 600, 400), NO_ZOOM);
   assert.deepEqual(clampZoom({ scale: 0.4, x: 50, y: 50 }, 600, 400), NO_ZOOM);
+});
+
+test("pinching keeps the spot between the fingers under them", () => {
+  const zoomed = pinchZoom(NO_ZOOM, { x: 300, y: 200 }, 100, { x: 300, y: 200 }, 250, 600, 400);
+  assert.equal(zoomed.scale, 2.5);
+  assert.ok(Math.abs((300 - zoomed.x) / zoomed.scale - 300) < 1e-6);
+  assert.ok(Math.abs((200 - zoomed.y) / zoomed.scale - 200) < 1e-6);
+  const moved = pinchZoom(zoomed, { x: 300, y: 200 }, 100, { x: 340, y: 180 }, 100, 600, 400);
+  assert.equal(moved.scale, 2.5);
+  assert.ok(Math.abs(moved.x - zoomed.x - 40) < 1e-6 && Math.abs(moved.y - zoomed.y + 20) < 1e-6);
+});
+
+test("pinching stays between the untouched view and the zoom limit", () => {
+  assert.deepEqual(pinchZoom(NO_ZOOM, { x: 300, y: 200 }, 200, { x: 300, y: 200 }, 50, 600, 400), NO_ZOOM);
+  assert.equal(pinchZoom(NO_ZOOM, { x: 0, y: 0 }, 10, { x: 0, y: 0 }, 10000, 600, 400).scale, MAX_ZOOM);
+  assert.deepEqual(pinchZoom({ scale: 2, x: -100, y: -100 }, { x: 0, y: 0 }, 0, { x: 0, y: 0 }, 50, 600, 400), { scale: 2, x: -100, y: -100 });
 });
 
 test("panning is clamped so the picture always covers the tile", () => {
