@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+import { useLocation } from "react-router";
 import { LegalLayout } from "./legal-layout";
 import { useOperator } from "./use-operator";
 
@@ -23,6 +25,10 @@ export const termsClauseTitles: Record<string, { de: string; en: string }> = {
 export function TermsPage() {
   const { operator } = useOperator();
   const hashMatching = operator?.hashMatching === true;
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash.length > 1) document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView();
+  }, [hash]);
   return (
     <LegalLayout title={{ de: "Nutzungsbedingungen", en: "Terms of use" }} version={termsVersion}>
       {(language) => language === "de" ? (
@@ -57,7 +63,7 @@ export function TermsPage() {
           <p><strong>5.9 Identitätsanmaßung.</strong> Sich als eine andere reale Person oder Organisation ausgeben. Klar gekennzeichnete Parodie ist erlaubt.</p>
           <p><strong>5.10 Privatsphäre anderer.</strong> Veröffentlichen privater Informationen anderer ohne deren Einwilligung (zum Beispiel Adressen oder private Fotos) sowie Aufnehmen, Mitschneiden oder Weiterverbreiten von Sprachchats und geteilten Bildschirmen ohne Einwilligung aller, die darin sprechen oder zu sehen sind.</p>
           <p><strong>5.11 Geistiges Eigentum.</strong> Inhalte, die Urheber-, Marken- oder andere Schutzrechte verletzen.</p>
-          <p><strong>5.12 KI-generierte Inhalte.</strong> Inhalte, die ganz oder überwiegend von generativer künstlicher Intelligenz erzeugt wurden, sind streng verboten. Das gilt für Texte, Bilder, GIFs, Videos, Sprachaufnahmen und synthetische Stimmen, auch in Profilbildern, Bannern und Profilangaben. Verstöße kannst du mit dem Grund „KI-generierte Inhalte“ melden.</p>
+          <p id="ai" className="scroll-mt-6"><strong>5.12 KI-generierte Inhalte.</strong> Inhalte, die ganz oder überwiegend von generativer künstlicher Intelligenz erzeugt wurden, sind streng verboten. Das gilt für Texte, Bilder, GIFs, Videos, Sprachaufnahmen und synthetische Stimmen, auch in Profilbildern, Bannern und Profilangaben. Verstöße kannst du mit dem Grund „KI-generierte Inhalte“ melden.</p>
 
           <h2>6. Moderation</h2>
           <p><strong>6.1</strong> Wir prüfen gemeldete Inhalte und dürfen bei Verstößen gegen Gesetze oder diese Regeln Inhalte entfernen oder verbergen, Profilangaben zurücksetzen und Konten vorübergehend oder dauerhaft sperren. Wir handeln dabei sorgfältig, objektiv und verhältnismäßig und berücksichtigen die Grundrechte aller Beteiligten, insbesondere die Meinungsfreiheit.</p>
@@ -118,7 +124,7 @@ export function TermsPage() {
           <p><strong>5.9 Impersonation.</strong> Pretending to be another real person or organisation. Clearly labelled parody is allowed.</p>
           <p><strong>5.10 Privacy of others.</strong> Publishing other people's private information without their consent (for example addresses or private photos), and recording or redistributing voice chats and shared screens without the consent of everyone speaking or visible in them.</p>
           <p><strong>5.11 Intellectual property.</strong> Content that infringes copyright, trademarks or other protected rights.</p>
-          <p><strong>5.12 AI-generated content.</strong> Content created wholly or largely by generative artificial intelligence is strictly forbidden. This covers text, images, GIFs, video, voice recordings and synthetic voices, including in profile pictures, banners and profile details. You can report it with the reason “AI-generated content”.</p>
+          <p id="ai" className="scroll-mt-6"><strong>5.12 AI-generated content.</strong> Content created wholly or largely by generative artificial intelligence is strictly forbidden. This covers text, images, GIFs, video, voice recordings and synthetic voices, including in profile pictures, banners and profile details. You can report it with the reason “AI-generated content”.</p>
 
           <h2>6. Moderation</h2>
           <p><strong>6.1</strong> We review reported content and, where laws or these rules are broken, may remove or hide content, reset profile details and suspend accounts temporarily or permanently. We act diligently, objectively and proportionately and take the fundamental rights of everyone involved into account, in particular freedom of expression.</p>
