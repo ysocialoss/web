@@ -71,6 +71,6 @@ export function cardAvatarUrl(user: { id: string; avatarUrl: string | null }) {
 export function carouselSlots(current: number, count: number, reach = 2) {
   const slots: { index: number; offset: number }[] = [];
   const span = Math.min(reach, Math.floor((count - 1) / 2));
-  for (let offset = -span; offset <= span; offset++) slots.push({ index: (current + offset + count) % count, offset });
+  for (let offset = -span || 0; offset <= span; offset++) slots.push({ index: (current + offset + count) % count, offset });
   return slots;
 }
