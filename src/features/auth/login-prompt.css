@@ -1,0 +1,70 @@
+.login-prompt-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgb(0 0 0 / 0.55);
+  backdrop-filter: blur(6px);
+  transition: opacity 200ms ease;
+}
+.login-prompt-backdrop[data-starting-style], .login-prompt-backdrop[data-ending-style] { opacity: 0; }
+
+.login-prompt-viewport {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 3.5rem 1.5rem 1.5rem;
+  overflow-y: auto;
+}
+
+.login-prompt {
+  --sticker-fill: var(--sticker-deck);
+  --sticker-cut-w: 6px;
+  position: relative;
+  width: min(100%, 27rem);
+  padding: 2.4rem 1.8rem 1.6rem;
+  border-radius: 2rem;
+  color: var(--foreground);
+  box-shadow: 0 2rem 4rem -1rem rgb(0 0 0 / 0.6);
+  rotate: -1.5deg;
+  outline: none;
+  transition: transform 550ms var(--sticker-spring), opacity 200ms ease;
+}
+.login-prompt[data-starting-style], .login-prompt[data-ending-style] { transform: scale(0.6) rotate(-8deg); opacity: 0; }
+.login-prompt[data-ending-style] { transition-duration: 200ms; transition-timing-function: ease; }
+
+.login-prompt-hat { position: absolute; top: -3.2rem; left: -2.6rem; width: 8rem; rotate: -18deg; --sticker-hat: var(--sticker-brand); }
+.login-prompt-tag { position: absolute; top: -1.4rem; right: -1.6rem; rotate: 9deg; padding: 0.6rem 0.9rem !important; font-size: 1.05rem !important; }
+.login-prompt-hat, .login-prompt-tag { transition: transform 500ms var(--sticker-spring); }
+.login-prompt-hat { transition-delay: 160ms; }
+.login-prompt-tag { transition-delay: 260ms; }
+.login-prompt[data-starting-style] :is(.login-prompt-hat, .login-prompt-tag) { transform: scale(0); }
+
+.login-prompt-title { margin: 0.4rem 0 0; font: 900 2.6rem/0.92 var(--sticker-display); letter-spacing: -0.035em; text-wrap: balance; }
+.login-prompt-text { margin: 0.9rem 0 0; color: var(--muted-foreground); font-size: 1rem; }
+.login-prompt-perks { display: flex; gap: 0.35rem; margin: 1.2rem 0 0; padding: 0; list-style: none; }
+.login-prompt-perks li { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.35rem 0.6rem; border-radius: 0.7rem; background: var(--sticker-surface); font-size: 0.8rem; font-weight: 600; white-space: nowrap; }
+.login-prompt-perks svg { width: 0.95rem; height: 0.95rem; }
+.login-prompt-go { width: 100%; margin-top: 1.6rem; rotate: 0deg; }
+.login-prompt-go:hover { transform: scale(1.03); }
+.login-prompt-later { display: block; margin: 0.9rem auto 0; padding: 0.4rem 0.8rem; border-radius: 999px; color: var(--muted-foreground); font-weight: 600; cursor: pointer; }
+.login-prompt-later:hover { color: var(--foreground); background: var(--sticker-surface); }
+.login-prompt-legal { margin: 1.1rem 0 0; color: var(--muted-foreground); font-size: 0.75rem; line-height: 1.5; }
+.login-prompt-legal a { text-decoration: underline; text-underline-offset: 3px; }
+.login-prompt-close { position: absolute; top: 1rem; right: 1rem; display: grid; place-items: center; width: 2.2rem; aspect-ratio: 1; border-radius: 50%; color: var(--muted-foreground); cursor: pointer; }
+.login-prompt-close:hover { background: var(--sticker-surface); color: var(--foreground); }
+.login-prompt-close svg { width: 1.1rem; height: 1.1rem; }
+.login-prompt :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+@media (max-width: 480px) {
+  .login-prompt { padding: 2.2rem 1.3rem 1.4rem; }
+  .login-prompt-title { font-size: 2.2rem; }
+  .login-prompt-perks li { font-size: 0.75rem; padding: 0.3rem 0.5rem; }
+  .login-prompt-hat { left: -1.4rem; width: 6.5rem; top: -2.8rem; }
+  .login-prompt-tag { right: -0.6rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .login-prompt, .login-prompt-hat, .login-prompt-tag { transition: opacity 200ms ease; }
+  .login-prompt[data-starting-style], .login-prompt[data-ending-style] { transform: none; }
+}

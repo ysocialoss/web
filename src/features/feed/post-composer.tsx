@@ -8,7 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Dialog, DialogTrigger } from "@/components/ui/dialog";
-import { LoginDialogContent } from "@/features/auth/login-dialog-content";
+import { openLoginPrompt } from "@/features/auth/login-prompt";
 import { MentionTextarea } from "./mention-textarea";
 import {
   Tooltip,
@@ -89,23 +89,15 @@ export function PostComposer({
   const [quote] = useState<ComposerQuote | null>(() => (inspire ? pickQuote() : null));
   if (!feed.sessionLoading && !feed.authenticated) {
     return (
-      <Dialog>
-        <DialogTrigger
-          render={
-            <button
-              type="button"
-              aria-label={quote ? placeholder : undefined}
-              className="mx-auto block w-full max-w-xl rounded-[1.75rem] bg-muted px-4 py-4 text-left text-sm leading-5 text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring sm:px-5 md:text-base md:leading-6"
-            />
-          }
-        >
-          {quote ? <QuoteText quote={quote} marquee /> : placeholder}
-        </DialogTrigger>
-        <LoginDialogContent
-          title="Log in to post"
-          description="Sign in with CNS to share what's on your mind."
-        />
-      </Dialog>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-label={quote ? placeholder : undefined}
+        className="mx-auto block w-full max-w-xl rounded-[1.75rem] bg-muted px-4 py-4 text-left text-sm leading-5 text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring sm:px-5 md:text-base md:leading-6"
+        onClick={(event) => openLoginPrompt("post", { opener: event.currentTarget })}
+      >
+        {quote ? <QuoteText quote={quote} marquee /> : placeholder}
+      </button>
     );
   }
   return (

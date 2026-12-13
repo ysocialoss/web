@@ -44,6 +44,7 @@ import { IconLink } from "@/components/ui/icon-button";
 import { Feed } from "@/features/feed/feed";
 import { TrendingTopicsStrip } from "@/components/account/trending-topics";
 import { Account, ApprovalBanner } from "@/features/auth/account";
+import { LoginPromptDialog } from "@/features/auth/login-prompt-dialog";
 import { useAuth, type AuthState } from "@/features/auth/use-auth";
 import { setFeedTracking } from "@/features/feed/tracking/tracker";
 import { usePageTitle } from "@/hooks/use-page-title";
@@ -488,6 +489,7 @@ function AppShell() {
         <VoiceChatFrame viewerId={viewerId} />
         <IncomingRing />
         {!threadView && <MobileNavigation auth={auth} />}
+        <LoginPromptDialog />
       </div>
       </AccountSettingsContext.Provider>
       </NamePaintPreferencesContext.Provider>

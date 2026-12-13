@@ -1,0 +1,79 @@
+:root {
+  --sticker-brand: #16db65;
+  --sticker-forest: #0d2818;
+  --sticker-sky: #73c4ff;
+  --sticker-cream: #f3eee4;
+  --sticker-pink: #ff8cc6;
+  --sticker-ink: #121212;
+  --sticker-cut: #fff;
+  --sticker-link: #0f9d4a;
+  --sticker-surface: color-mix(in oklab, var(--foreground) 5%, transparent);
+  --sticker-deck: var(--background);
+  --sticker-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --sticker-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --sticker-display: "Source Sans 3 Variable", system-ui, sans-serif;
+}
+:root.dark {
+  --sticker-link: var(--sticker-brand);
+  --sticker-surface: color-mix(in oklab, var(--foreground) 7%, transparent);
+  --sticker-deck: color-mix(in oklab, var(--foreground) 2.5%, var(--background));
+}
+
+.sticker-cut {
+  --sticker-cut-w: 3px;
+  border: var(--sticker-cut-w) solid transparent;
+  background:
+    linear-gradient(var(--sticker-fill), var(--sticker-fill)) padding-box,
+    linear-gradient(var(--sticker-cut), var(--sticker-cut)) border-box;
+}
+
+.sticker-button {
+  --sticker-fill: var(--sticker-brand);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  height: 2.75rem;
+  padding: 0 1.25rem;
+  border-radius: 999px;
+  color: var(--sticker-forest);
+  font: 750 1rem/1 var(--sticker-display);
+  white-space: nowrap;
+  box-shadow: 0 0.6rem 1.4rem -0.4rem rgb(0 0 0 / 0.35);
+  rotate: -2deg;
+  cursor: pointer;
+  transition: transform 300ms var(--sticker-spring);
+}
+.sticker-button:hover { transform: scale(1.06) rotate(3deg); }
+.sticker-button:active { transform: scale(0.96); }
+.sticker-button:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
+.sticker-button svg { width: 1.15em; height: 1.15em; }
+.sticker-button[data-size="lg"] { height: 3.6rem; padding: 0 1.8rem; font-size: 1.25rem; }
+
+.sticker-hat {
+  position: relative;
+  display: block;
+  width: 9rem;
+  aspect-ratio: 115.63 / 73.45;
+  filter:
+    drop-shadow(0 2px 0 #e6e6e3) drop-shadow(0 2px 0 #e6e6e3) drop-shadow(0 2px 0 #c9c9c4)
+    drop-shadow(0 0.9rem 1rem rgb(0 0 0 / 0.3));
+}
+.sticker-hat::before, .sticker-hat::after { content: ""; position: absolute; inset: 0; }
+.sticker-hat::before { background: var(--sticker-cut); mask: url(/share/hat-outline.svg) center / contain no-repeat; }
+.sticker-hat::after { background: var(--sticker-hat, var(--sticker-forest)); mask: url(/share/hat.svg) center / 93.946% auto no-repeat; }
+
+.sticker-tag {
+  --sticker-cut-w: 5px;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font: 900 1.25rem/0.95 var(--sticker-display);
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  box-shadow: 0 1rem 1.6rem -0.6rem rgb(0 0 0 / 0.4);
+}
+.sticker-tag svg { width: 1.15em; height: 1.15em; flex: none; }
+.sticker-tag[data-tone="white"] { --sticker-fill: var(--sticker-cut); padding: 0.8rem 1.1rem; border-radius: 0.9rem; color: var(--sticker-ink); }
+.sticker-tag[data-tone="dark"] { --sticker-fill: var(--sticker-forest); padding: 0.9rem 1.2rem; border-radius: 1rem; color: var(--sticker-brand); font-size: 1.4rem; }
+.sticker-tag[data-tone="sky"] { --sticker-fill: var(--sticker-sky); padding: 0.8rem 1.1rem; border-radius: 1.2rem 1.2rem 1.2rem 0.3rem; color: #08263a; font-size: 1.15rem; }
