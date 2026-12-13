@@ -181,6 +181,11 @@ test("onboarding and profile editing save suggested and custom pronouns", async 
   await expect(next).toBeDisabled();
 
   const field = page.getByRole("combobox", { name: "Pronouns" });
+  await page.evaluate(() => Promise.all(
+    document.getAnimations()
+      .filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity)
+      .map((animation) => animation.finished),
+  ));
   const createPosition = await next.boundingBox();
   await field.click();
   await expect(page.getByRole("option", { name: "sie/ihr" })).toBeVisible();
