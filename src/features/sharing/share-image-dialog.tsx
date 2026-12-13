@@ -4,12 +4,12 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toast-manager";
-import { errorMessage, type Post } from "@/lib/api";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import type { Post } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { ShareCard } from "./share-card";
-import { shareFormats, shareStyles, type ShareFormatId } from "./share-card-styles";
-
-type Action = "download" | "copy" | "share";
+import { paletteName, shareFormats, shareStyles, type ShareFormatId } from "./share-card-styles";
+import { canCopyImages, canShareImages, exportErrorMessage, exportScale, isCancel, type ExportAction } from "./share-export";
 
 const swatch: Record<string, string> = {
   paper: "#fafaf7", ink: "#121212", mint: "#d9f7e4", forest: "#0d2818", daylight: "#ffffff", sunset: "#ff9f6e", ocean: "#2f7fd0",
@@ -17,12 +17,13 @@ const swatch: Record<string, string> = {
   sunrise: "#ffc29a", lime: "#16db65", bubblegum: "#ff8cc6", sky: "#7cc0ff", day: "#ffffff", violet: "#8b5cf6",
 };
 
-async function render(card: HTMLElement, width: number, height: number) {
+const swipeDistance = 40;
+
+async function render(card: HTMLElement, width: number) {
   const { domToBlob } = await import("modern-screenshot");
   await document.fonts.ready;
   await Promise.all([...card.querySelectorAll("img")].map((image) => image.decode().catch(() => undefined)));
-  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-  const blob = await domToBlob(card, { width, height, type: "image/png", scale: 1 });
+  const blob = await domToBlob(card, { scale: exportScale(card.offsetWidth, width), type: "image/png" });
   if (!blob) throw new Error("The image could not be created.");
   return blob;
 }
@@ -32,50 +33,63 @@ export function ShareImageDialog({ post, open, onOpenChange }: { post: Post; ope
   const [paletteIndex, setPaletteIndex] = useState(0);
   const [format, setFormat] = useState<ShareFormatId>("portrait");
   const [stats, setStats] = useState(true);
-  const [busy, setBusy] = useState<Action | null>(null);
-  const exportCard = useRef<HTMLElement | null>(null);
-  const [exporting, setExporting] = useState(false);
+  const [statsAvailable, setStatsAvailable] = useState(true);
+  const [busy, setBusy] = useState<ExportAction | null>(null);
+  const [copyable] = useState(canCopyImages);
+  const [shareable] = useState(canShareImages);
+  const preview = useRef<HTMLElement | null>(null);
+  const swipe = useRef<number | null>(null);
   const style = shareStyles[styleIndex]!;
   const palette = style.palettes[Math.min(paletteIndex, style.palettes.length - 1)]!;
   const size = shareFormats.find(({ id }) => id === format)!;
-  const canShareFiles = typeof navigator.canShare === "function";
+  const fileName = `ysocial-${post.author.handle}-${style.id}.png`;
 
   function move(step: number) {
     setStyleIndex((index) => (index + step + shareStyles.length) % shareStyles.length);
     setPaletteIndex(0);
   }
 
-  async function run(action: Action) {
+  function image() {
+    const card = preview.current;
+    if (!card) return Promise.reject(new Error("The image could not be created."));
+    return render(card, size.width);
+  }
+
+  function fail(error: unknown, action: ExportAction) {
+    if (isCancel(error)) return;
+    toast.add({ type: "error", title: action === "copy" ? "Couldn't copy the image" : action === "share" ? "Couldn't share the image" : "Couldn't save the image", description: exportErrorMessage(error, action), timeout: 8000 });
+  }
+
+  async function run(action: ExportAction, work: () => Promise<void>) {
     if (busy) return;
     setBusy(action);
-    setExporting(true);
     try {
-      await new Promise((resolve) => setTimeout(resolve, 60));
-      const card = exportCard.current;
-      if (!card) throw new Error("The image could not be created.");
-      const blob = await render(card, size.width, size.height);
-      const name = `ysocial-${post.author.handle}-${style.id}.png`;
-      if (action === "copy") {
-        await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-        toast.add({ type: "success", title: "Image copied" });
-      } else if (action === "share") {
-        const file = new File([blob], name, { type: "image/png" });
-        if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] });
-        else throw new Error("Sharing images isn't supported here. Download it instead.");
-      } else {
-        const url = URL.createObjectURL(blob);
-        const link = Object.assign(document.createElement("a"), { href: url, download: name });
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(url), 10_000);
-      }
+      await work();
     } catch (error) {
-      if (!(error instanceof DOMException && error.name === "AbortError"))
-        toast.add({ type: "error", title: "Couldn't create the image", description: errorMessage(error), timeout: 8000 });
+      fail(error, action);
     } finally {
-      setExporting(false);
       setBusy(null);
     }
   }
+
+  const download = () => run("download", async () => {
+    const url = URL.createObjectURL(await image());
+    Object.assign(document.createElement("a"), { href: url, download: fileName }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  });
+
+  const copy = () => {
+    if (busy) return;
+    const item = new ClipboardItem({ "image/png": image() });
+    void run("copy", async () => {
+      await navigator.clipboard.write([item]);
+      toast.add({ type: "success", title: "Image copied" });
+    });
+  };
+
+  const share = () => run("share", async () => {
+    await navigator.share({ files: [new File([await image()], fileName, { type: "image/png" })] });
+  });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -86,10 +100,20 @@ export function ShareImageDialog({ post, open, onOpenChange }: { post: Post; ope
         </DialogHeader>
         <div className="flex items-center gap-2">
           <Button type="button" variant="ghost" size="icon" aria-label="Previous style" onClick={() => move(-1)}><ChevronLeft /></Button>
-          <div className="mx-auto flex min-w-0 flex-1 justify-center">
+          <div
+            className="mx-auto flex min-w-0 flex-1 touch-pan-y justify-center"
+            onPointerDown={(event) => { swipe.current = event.clientX; }}
+            onPointerUp={(event) => {
+              const start = swipe.current;
+              swipe.current = null;
+              if (start === null || Math.abs(event.clientX - start) < swipeDistance) return;
+              move(event.clientX < start ? 1 : -1);
+            }}
+            onPointerCancel={() => { swipe.current = null; }}
+          >
             <div className="w-full" style={{ maxWidth: `min(100%, calc(50dvh * ${size.width / size.height}))` }}>
               <div className="overflow-hidden rounded-xl shadow-sm">
-                <ShareCard post={post} style={style.id} palette={palette} format={format} stats={stats} />
+                <ShareCard ref={preview} post={post} style={style.id} palette={palette} format={format} stats={stats} onStatsAvailable={setStatsAvailable} />
               </div>
             </div>
           </div>
@@ -107,9 +131,16 @@ export function ShareImageDialog({ post, open, onOpenChange }: { post: Post; ope
         <div className="flex items-center justify-between gap-4">
           <div className="flex gap-2" role="group" aria-label="Colors">
             {style.palettes.map((entry, index) => (
-              <button key={entry} type="button" aria-label={entry} aria-pressed={entry === palette} onClick={() => setPaletteIndex(index)}
-                style={{ background: swatch[entry] }}
-                className={cn("size-7 rounded-full outline-none ring-offset-2 ring-offset-background focus-visible:ring-2 focus-visible:ring-ring", entry === palette ? "ring-2 ring-foreground" : "ring-1 ring-border")} />
+              <Tooltip key={entry}>
+                <TooltipTrigger
+                  render={
+                    <button type="button" aria-label={paletteName(entry)} aria-pressed={entry === palette} onClick={() => setPaletteIndex(index)}
+                      style={{ background: swatch[entry] }}
+                      className={cn("size-7 rounded-full outline-none ring-offset-2 ring-offset-background focus-visible:ring-2 focus-visible:ring-ring", entry === palette ? "ring-2 ring-foreground" : "ring-1 ring-border")} />
+                  }
+                />
+                <TooltipContent>{paletteName(entry)}</TooltipContent>
+              </Tooltip>
             ))}
           </div>
           <div className="flex gap-1" role="group" aria-label="Format">
@@ -121,28 +152,27 @@ export function ShareImageDialog({ post, open, onOpenChange }: { post: Post; ope
             ))}
           </div>
         </div>
-        <label className="flex items-center justify-between gap-3 text-sm">
-          Show likes and replies
-          <Switch checked={stats} onCheckedChange={setStats} />
-        </label>
+        {statsAvailable && (
+          <label className="flex items-center justify-between gap-3 text-sm">
+            Show likes and replies
+            <Switch checked={stats} onCheckedChange={setStats} />
+          </label>
+        )}
         <div className="flex gap-2">
-          <Button type="button" className="flex-1" disabled={!!busy} onClick={() => void run("download")}>
+          <Button type="button" className="flex-1" disabled={!!busy} onClick={() => void download()}>
             {busy === "download" ? <LoaderCircle className="animate-spin motion-reduce:animate-none" /> : <Download />}Download
           </Button>
-          <Button type="button" variant="outline" disabled={!!busy} onClick={() => void run("copy")}>
-            {busy === "copy" ? <LoaderCircle className="animate-spin motion-reduce:animate-none" /> : <Copy />}Copy
-          </Button>
-          {canShareFiles && (
-            <Button type="button" variant="outline" size="icon" aria-label="Share" disabled={!!busy} onClick={() => void run("share")}>
-              {busy === "share" ? <LoaderCircle className="animate-spin motion-reduce:animate-none" /> : <Share2 />}
+          {copyable && (
+            <Button type="button" variant="outline" disabled={!!busy} onClick={copy}>
+              {busy === "copy" ? <LoaderCircle className="animate-spin motion-reduce:animate-none" /> : <Copy />}Copy
+            </Button>
+          )}
+          {shareable && (
+            <Button type="button" variant="outline" disabled={!!busy} onClick={() => void share()}>
+              {busy === "share" ? <LoaderCircle className="animate-spin motion-reduce:animate-none" /> : <Share2 />}Share
             </Button>
           )}
         </div>
-        {exporting && (
-          <div aria-hidden="true" className="pointer-events-none fixed top-0 left-[-20000px]" style={{ width: size.width }}>
-            <ShareCard ref={exportCard} post={post} style={style.id} palette={palette} format={format} stats={stats} fitKey="export" />
-          </div>
-        )}
       </DialogContent>
     </Dialog>
   );
