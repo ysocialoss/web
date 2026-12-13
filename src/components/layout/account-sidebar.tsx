@@ -6,6 +6,7 @@ import { NotificationsBell } from "@/features/notifications/notifications";
 import { ProfileCardSkeleton } from "@/components/loading-skeletons";
 import { ProfileCard } from "@/components/account/profile-card";
 import { TrendingTopics } from "@/components/account/trending-topics";
+import { OngoingEvents } from "@/features/events/ongoing-events";
 
 export function AccountSidebar({ auth }: { auth: AuthState }) {
   const { session } = auth;
@@ -45,6 +46,7 @@ export function AccountSidebar({ auth }: { auth: AuthState }) {
           </div>
           <div className="hidden space-y-10 lg:block">
             {signedIn && <ProfileCard session={session} auth={auth} />}
+            <OngoingEvents />
             <TrendingTopics />
           </div>
         </div>
