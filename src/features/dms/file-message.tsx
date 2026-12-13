@@ -251,7 +251,7 @@ export function FileMessage({ file, conversationId }: { file: MessageFile; conve
   if (image && state === "ready" && url) {
     return (
       <>
-        <button type="button" className="block overflow-hidden rounded-lg" onClick={() => setViewing(true)} aria-label={`Open ${file.name}`}>
+        <button type="button" className="block max-w-full overflow-hidden rounded-lg" onClick={() => setViewing(true)} aria-label={`Open ${file.name}`}>
           {sized ? (
             <BlurhashImage src={url} alt={file.name} width={file.width!} height={file.height!}
               blurhash={file.blurhash ?? null} maxHeight={288} className="rounded-lg" />

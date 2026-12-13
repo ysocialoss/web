@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Slider } from "@base-ui/react/slider";
 import { AudioVisualizer, LiveAudioVisualizer } from "react-audio-visualize";
 import { LoaderCircle, Music, Pause, Play, Square } from "lucide-react";
 import { retryRequest } from "@/lib/api";
 import { trackFeedEvent } from "./tracking/tracker";
 import { IconButton } from "@/components/ui/icon-button";
-import { VoiceVolumeControl } from "@/components/voice-volume-control";
+import { VolumeSlider, VolumeToggle } from "@/components/voice-volume-control";
 import {
   activeVoiceBlob,
   currentVoiceTime,
@@ -52,6 +52,8 @@ export function VoiceTake({
   downloadFailed?: boolean;
 }) {
   const [waitingToPlay, setWaitingToPlay] = useState(false);
+  const [volumeOpen, setVolumeOpen] = useState(false);
+  const volumeId = useId();
   const [restingPosition, setRestingPosition] = useState(0);
   const [playingPosition, setPlayingPosition] = useState(0);
   const ready = state.kind === "ready";
@@ -315,8 +317,13 @@ export function VoiceTake({
             <span role="timer">{formatTime(state.seconds)}</span>
           )}
         </div>
-        {ready && !downloadFailed && <VoiceVolumeControl />}
+        {ready && !downloadFailed && (
+          <VolumeToggle channel="voice" label="Voice volume" open={volumeOpen} onOpenChange={setVolumeOpen} controls={volumeId} className="-mr-1" />
+        )}
       </div>
+      {ready && !downloadFailed && volumeOpen && (
+        <VolumeSlider channel="voice" label="Voice volume" id={volumeId} className="mt-1 pl-10 sm:pl-11" />
+      )}
       {(error || downloadFailed) && (
         <p role="alert" className="mt-2 text-xs text-destructive">
           {error || "This voice message is unavailable."}

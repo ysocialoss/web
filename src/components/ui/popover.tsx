@@ -79,6 +79,7 @@ function PopoverContent({
     return (
       <DrawerContent
         {...props}
+        container={container}
         className="pb-[max(1rem,env(safe-area-inset-bottom))]"
       >
         <div

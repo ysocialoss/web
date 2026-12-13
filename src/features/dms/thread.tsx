@@ -35,6 +35,8 @@ import { GroupInfo } from "./group-info";
 import { MessageInfo } from "./message-info";
 import { SystemMessage } from "./system-message";
 import { EarlierMessagesSkeleton, ThreadSkeleton } from "./messages-loading";
+import { keepSame, threadCache } from "./thread-cache";
+import { onComposerFocusRequest, shouldFocusComposer } from "@/lib/composer-focus";
 import { maxReportContext } from "@/features/reports/report-dialog";
 import { useMessageWindow } from "./message-window";
 
@@ -60,10 +62,12 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
   const navigate = useNavigate();
   const { refresh: refreshNotifications } = useNotifications();
   const { refresh: refreshUnread } = useDmUnread();
-  const [context, setContext] = useState<Context>();
-  const contextRef = useRef<Context>(undefined);
-  const [messages, setMessages] = useState<DisplayMessage[]>();
-  const [more, setMore] = useState(false);
+  const cacheKey = `${device.userId}:${device.id}:${id}`;
+  const [cached] = useState(() => threadCache.read(cacheKey));
+  const [context, setContext] = useState<Context | undefined>(cached?.context);
+  const contextRef = useRef<Context>(cached?.context);
+  const [messages, setMessages] = useState<DisplayMessage[] | undefined>(cached?.messages);
+  const [more, setMore] = useState(cached?.more ?? false);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [olderError, setOlderError] = useState("");
   const [fadingOlder, setFadingOlder] = useState<ReadonlySet<string>>();
@@ -99,7 +103,7 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
   const composer = useRef<HTMLTextAreaElement>(null);
   const stickToBottom = useRef(true);
   const historyWindow = useRef<{ scrollToMessage: (id: string) => void }>(null);
-  const cursor = useRef<string | undefined>(undefined);
+  const cursor = useRef<string | undefined>(cached?.cursor);
   const messageRequests = useRef(new Map<string, AbortController>());
   const operations = useRef<AbortController | null>(null);
   const sendBusy = useRef(false);
@@ -193,10 +197,10 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
           setOlderError("");
         }
         setMessages((current) => {
-          if (firstPage) return !current?.length && !incoming.length && current ? current : incoming;
+          if (firstPage) return !current?.length && !incoming.length && current ? current : keepSame(current, incoming);
           if (recent) {
             const earlier = initial.more && floor ? (current ?? []).filter(({ sequence }) => BigInt(sequence) < BigInt(floor)) : [];
-            return [...earlier, ...incoming];
+            return keepSame(current, [...earlier, ...incoming]);
           }
           return [...(current ?? []), ...incoming];
         });
@@ -225,6 +229,9 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
     if (event.type === "conversation" && event.id === id && !event.message && !event.read && !event.receipts) return event.roster;
   }, [id]);
   const refreshNow = useDmUpdates(device.userId, refresh, threadChange);
+  useEffect(() => {
+    if (messages && context && !locked && !readError) threadCache.write(cacheKey, { context, messages, more, cursor: cursor.current });
+  }, [cacheKey, messages, context, more, locked, readError]);
   useEffect(() => {
     if (outbox.some(({ delivery }) => delivery !== "sending")) refreshNow(false);
   }, [outbox, refreshNow]);
@@ -425,6 +432,31 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
   const paused = !!context && (context.peerOptedOut || context.selfOptedOut);
   const canSend = (accepted || requestOpen) && !needsDevice && !paused && !context?.peerIdentity && !locked;
   const mentionPeople = useMemo(() => (group ? [...people.values()].filter((person) => person.id !== device.userId) : []), [group, people, device.userId]);
+  const focusComposer = useCallback((explicit: boolean) => {
+    const target = composer.current;
+    if (!target || target.disabled || document.activeElement === target) return;
+    const coarse = window.matchMedia("(pointer: coarse)").matches;
+    const selection = window.getSelection();
+    const focus = explicit
+      ? !coarse
+      : shouldFocusComposer({
+          coarse,
+          active: document.activeElement,
+          target,
+          scroller,
+          selecting: !!selection && !selection.isCollapsed,
+          popupOpen: !!document.querySelector("[data-popup-open]"),
+        });
+    if (focus) target.focus({ preventScroll: true });
+  }, [scroller]);
+  useEffect(() => onComposerFocusRequest(() => focusComposer(true)), [focusComposer]);
+  useEffect(() => {
+    const onFullscreen = () => {
+      if (!document.fullscreenElement) focusComposer(true);
+    };
+    document.addEventListener("fullscreenchange", onFullscreen);
+    return () => document.removeEventListener("fullscreenchange", onFullscreen);
+  }, [focusComposer]);
   const focusedFor = useRef<string | null>(null);
   useEffect(() => {
     if (!canSend || focusedFor.current === id) return;
@@ -629,7 +661,23 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
   if (!messages && !readError) return <ThreadSkeleton />;
 
   return (
-    <section aria-label={context ? group ? `Group chat ${title}` : `Conversation with ${title}` : "Conversation"} className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
+    <section aria-label={context ? group ? `Group chat ${title}` : `Conversation with ${title}` : "Conversation"} className="flex min-h-0 min-w-0 flex-1 flex-col bg-background"
+      onDragOver={(event) => {
+        if (!canSend || !event.dataTransfer.types.includes("Files")) return;
+        event.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }}
+      onPointerMove={(event) => {
+        if (event.pointerType === "mouse" && event.buttons === 0) focusComposer(false);
+      }}
+      onDrop={(event) => {
+        setDragging(false);
+        const file = event.dataTransfer.files[0];
+        if (!file || !canSend) return;
+        event.preventDefault();
+        attachFile(file);
+      }}>
       <header className="flex shrink-0 items-center gap-1.5 border-b border-border px-2 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-4 md:pt-2">
         <Link to="/messages" aria-label="Back to conversations" className="grid size-10 shrink-0 place-items-center rounded-lg outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring md:hidden">
           <ArrowLeft aria-hidden="true" className="size-5" />
@@ -828,19 +876,6 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
       )}
       {(accepted || asked) && (
         <form onSubmit={submit} className="shrink-0 px-3 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
-          onDragOver={(event) => {
-            if (!canSend || !event.dataTransfer.types.includes("Files")) return;
-            event.preventDefault();
-            setDragging(true);
-          }}
-          onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }}
-          onDrop={(event) => {
-            setDragging(false);
-            const file = event.dataTransfer.files[0];
-            if (!file) return;
-            event.preventDefault();
-            attachFile(file);
-          }}
           onPaste={(event) => {
             const file = event.clipboardData.files[0];
             if (!file) return;

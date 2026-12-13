@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   DEFAULT_SCREEN_SHARE_QUALITY,
   MAX_ZOOM,
+  shareSourceName,
   NO_ZOOM,
   SCREEN_SHARE_QUALITIES,
   captureSize,
@@ -12,6 +13,7 @@ import {
   gridLayout,
   hasPreviewLayer,
   parseWatching,
+  pinchZoom,
   pruneWatching,
   sameIds,
   saveScreenShareQuality,
@@ -137,6 +139,22 @@ test("zooming out returns to the untouched view and never goes below it", () => 
   assert.deepEqual(clampZoom({ scale: 0.4, x: 50, y: 50 }, 600, 400), NO_ZOOM);
 });
 
+test("pinching keeps the spot between the fingers under them", () => {
+  const zoomed = pinchZoom(NO_ZOOM, { x: 300, y: 200 }, 100, { x: 300, y: 200 }, 250, 600, 400);
+  assert.equal(zoomed.scale, 2.5);
+  assert.ok(Math.abs((300 - zoomed.x) / zoomed.scale - 300) < 1e-6);
+  assert.ok(Math.abs((200 - zoomed.y) / zoomed.scale - 200) < 1e-6);
+  const moved = pinchZoom(zoomed, { x: 300, y: 200 }, 100, { x: 340, y: 180 }, 100, 600, 400);
+  assert.equal(moved.scale, 2.5);
+  assert.ok(Math.abs(moved.x - zoomed.x - 40) < 1e-6 && Math.abs(moved.y - zoomed.y + 20) < 1e-6);
+});
+
+test("pinching stays between the untouched view and the zoom limit", () => {
+  assert.deepEqual(pinchZoom(NO_ZOOM, { x: 300, y: 200 }, 200, { x: 300, y: 200 }, 50, 600, 400), NO_ZOOM);
+  assert.equal(pinchZoom(NO_ZOOM, { x: 0, y: 0 }, 10, { x: 0, y: 0 }, 10000, 600, 400).scale, MAX_ZOOM);
+  assert.deepEqual(pinchZoom({ scale: 2, x: -100, y: -100 }, { x: 0, y: 0 }, 0, { x: 0, y: 0 }, 50, 600, 400), { scale: 2, x: -100, y: -100 });
+});
+
 test("panning is clamped so the picture always covers the tile", () => {
   assert.deepEqual(clampZoom({ scale: 2, x: 100, y: 100 }, 600, 400), { scale: 2, x: 0, y: 0 });
   assert.deepEqual(clampZoom({ scale: 2, x: -9000, y: -9000 }, 600, 400), { scale: 2, x: -600, y: -400 });
@@ -156,4 +174,16 @@ test("capture size keeps the shape of the shared screen and never upscales", () 
   assert.deepEqual(captureSize({ width: 1280, height: 720 }, p1080), { width: 1280, height: 720 });
   assert.deepEqual(captureSize({ width: 1080, height: 1920 }, p1080), { width: 607, height: 1080 });
   assert.deepEqual(captureSize({}, p1080), { width: 1920, height: 1080 });
+});
+
+test("names the shared source from what the browser reports", () => {
+  assert.equal(shareSourceName("monitor", "screen:0:0"), "Your entire screen");
+  assert.equal(shareSourceName("window", "window:4521:0"), "A window");
+  assert.equal(shareSourceName("browser", "web-contents-media-stream://12:3"), "A browser tab");
+  assert.equal(shareSourceName("window", "Spotify Premium"), "Spotify Premium");
+  assert.equal(shareSourceName("browser", "  ysocial  "), "ysocial");
+  assert.equal(shareSourceName(undefined, "Primary Monitor"), "Entire screen (Primary Monitor)");
+  assert.equal(shareSourceName(undefined, "Visual Studio Code"), "Visual Studio Code");
+  assert.equal(shareSourceName(undefined, ""), "Your screen");
+  assert.equal(shareSourceName(undefined, undefined), "Your screen");
 });

@@ -1,5 +1,5 @@
 import { MonitorUp } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -16,10 +16,11 @@ import { TapHint } from "./voice-chat-audio-controls";
 import {
   SCREEN_SHARE_QUALITIES,
   savedScreenShareQuality,
+  shareSourceName,
   type ScreenShareQuality,
   type ScreenShareQualityId,
 } from "@/lib/screen-share";
-import { cancelScreenShare, confirmScreenShare, screenSharePreview } from "@/lib/voice-chat";
+import { cancelScreenShare, confirmScreenShare } from "@/lib/voice-chat";
 
 function qualityLabel(option: ScreenShareQuality) {
   return option.height >= 720 ? `${option.height}p${option.fps}` : `${option.height}p`;
@@ -27,14 +28,15 @@ function qualityLabel(option: ScreenShareQuality) {
 
 function surfaceLabel(track: MediaStreamTrack | undefined) {
   const surface = (track?.getSettings() as { displaySurface?: string } | undefined)?.displaySurface;
-  if (surface === "monitor") return "Your entire screen";
-  if (surface === "window") return "A window";
-  if (surface === "browser") return "A browser tab";
-  return track?.label || "Your screen";
+  return shareSourceName(surface, track?.label);
 }
 
+const noAudioHint = typeof navigator !== "undefined" && /firefox/i.test(navigator.userAgent)
+  ? "Firefox can't share sound from your screen yet. Use Chrome or Edge to stream with audio."
+  : "This source has no sound. Pick a tab or your entire screen and allow audio.";
+
 export default function GoLiveDialog({ stream }: { stream: MediaStream }) {
-  const video = useRef<HTMLDivElement>(null);
+  const video = useRef<HTMLVideoElement | null>(null);
   const audioId = useId();
   const [quality, setQuality] = useState<ScreenShareQualityId>(savedScreenShareQuality);
   const hasAudio = stream.getAudioTracks().length > 0;
@@ -43,26 +45,24 @@ export default function GoLiveDialog({ stream }: { stream: MediaStream }) {
   const [unavailable, setUnavailable] = useState(false);
   const videoTrack = stream.getVideoTracks()[0];
 
-  useEffect(() => {
-    const holder = video.current;
-    const element = screenSharePreview();
-    if (!holder || !element) return;
-    element.className = "size-full object-contain";
-    holder.append(element);
+  const preview = useCallback((element: HTMLVideoElement | null) => {
+    video.current = element;
+    if (!element || !videoTrack) return;
+    element.srcObject = new MediaStream([videoTrack]);
     void element.play().catch(() => undefined);
-    const timer = window.setTimeout(() => {
-      if (!element.videoWidth || element.readyState < 2) setUnavailable(true);
-    }, 2000);
-    const ready = () => setUnavailable(false);
-    element.addEventListener("loadeddata", ready);
-    element.addEventListener("resize", ready);
     return () => {
-      window.clearTimeout(timer);
-      element.removeEventListener("loadeddata", ready);
-      element.removeEventListener("resize", ready);
-      element.remove();
+      element.srcObject = null;
+      video.current = null;
     };
-  }, [stream]);
+  }, [videoTrack]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const element = video.current;
+      if (!element || !element.videoWidth || element.readyState < 2) setUnavailable(true);
+    }, 2000);
+    return () => window.clearTimeout(timer);
+  }, [videoTrack]);
 
   const goLive = async () => {
     setStarting(true);
@@ -90,7 +90,16 @@ export default function GoLiveDialog({ stream }: { stream: MediaStream }) {
           <DialogTitle>Share your screen</DialogTitle>
         </DialogHeader>
         <div className="relative aspect-video overflow-hidden rounded-lg bg-black">
-          <div ref={video} className="size-full" />
+          <video
+            ref={preview}
+            muted
+            autoPlay
+            playsInline
+            data-go-live-preview=""
+            className="size-full object-contain"
+            onLoadedData={() => setUnavailable(false)}
+            onResize={() => setUnavailable(false)}
+          />
           {unavailable && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-muted px-4 text-center text-sm text-muted-foreground">
               <MonitorUp className="size-6" />
@@ -127,7 +136,7 @@ export default function GoLiveDialog({ stream }: { stream: MediaStream }) {
             ))}
           </ToggleGroup>
         </div>
-        {hasAudio ? audioRow : <TapHint className="relative block" label="This source has no sound. Pick a tab or your entire screen and allow audio.">{audioRow}</TapHint>}
+        {hasAudio ? audioRow : <TapHint className="relative block" label={noAudioHint}>{audioRow}</TapHint>}
         <DialogFooter>
           <Button type="button" variant="outline" disabled={starting} onClick={cancelScreenShare}>
             Cancel

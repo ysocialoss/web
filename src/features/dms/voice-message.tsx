@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Slider } from "@base-ui/react/slider";
 import { Mic, Pause, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { VoiceVolumeControl } from "@/components/voice-volume-control";
+import { VolumeSlider, VolumeToggle } from "@/components/voice-volume-control";
 import { useVoiceVolume } from "@/lib/voice-volume";
 import { dmApi } from "./dm-api";
 import { decryptFile } from "./dm-files";
 import type { MessageVoice } from "./message-payload";
+import { fitWaveBars } from "./wave-bars";
 
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 
@@ -64,6 +65,8 @@ export function VoiceMessage({ voice, conversationId, onActiveChange }: {
   const pendingSeek = useRef<number | null>(null);
   const scrubbing = useRef(false);
   const loading = useRef<AbortController | null>(null);
+  const [volumeOpen, setVolumeOpen] = useState(false);
+  const volumeId = useId();
 
   const volume = useVoiceVolume("voice");
   useEffect(() => {
@@ -137,55 +140,58 @@ export function VoiceMessage({ voice, conversationId, onActiveChange }: {
     if (state === "idle" || state === "failed") void load();
   }
 
-  const bars = voice.wave?.length ? voice.wave : Array.from({ length: 36 }, (_, index) => 0.35 + 0.3 * Math.abs(Math.sin(index * 1.7)));
+  const bars = voice.wave?.length ? fitWaveBars(voice.wave) : Array.from({ length: 36 }, (_, index) => 0.35 + 0.3 * Math.abs(Math.sin(index * 1.7)));
   return (
-    <div onClick={(event) => event.stopPropagation()} className="flex w-full max-w-xs items-center gap-3 rounded-2xl border bg-card px-3 py-2.5 text-card-foreground">
-      <button
-        type="button"
-        onClick={toggle}
-        aria-label={state === "failed" ? "Retry voice message" : playing ? "Pause voice message" : "Play voice message"}
-        aria-busy={state === "loading" || starting}
-        className="grid size-9 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground outline-none transition-[transform,opacity] focus-visible:ring-2 focus-visible:ring-ring active:scale-95 aria-busy:opacity-65"
-      >
-        {state === "failed" ? <Mic aria-hidden="true" className="size-4" />
-          : playing ? <Pause aria-hidden="true" className="size-4 fill-current" /> : <Play aria-hidden="true" className="size-4 fill-current" />}
-      </button>
-      <div className="min-w-0 flex-1">
-        <Slider.Root
-          min={0}
-          max={1}
-          step={0.001}
-          value={progress}
-          onValueChange={(position) => {
-            scrubbing.current = true;
-            setProgress(position);
-          }}
-          onValueCommitted={(position) => {
-            scrubbing.current = false;
-            seek(position);
-          }}
-          thumbAlignment="center"
+    <div onClick={(event) => event.stopPropagation()} className="w-full max-w-xs rounded-2xl border bg-card px-3 py-2.5 text-card-foreground">
+      <div className="flex items-center gap-3">
+        <button
+          type="button"
+          onClick={toggle}
+          aria-label={state === "failed" ? "Retry voice message" : playing ? "Pause voice message" : "Play voice message"}
+          aria-busy={state === "loading" || starting}
+          className="grid size-9 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground outline-none transition-[transform,opacity] focus-visible:ring-2 focus-visible:ring-ring active:scale-95 aria-busy:opacity-65"
         >
-          <Slider.Control className="relative flex h-8 cursor-pointer touch-none items-center gap-[2px] rounded-sm select-none has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring">
-            {bars.map((level, index) => (
-              <span
-                key={index}
-                aria-hidden="true"
-                className={cn("w-[3px] min-w-px flex-1 rounded-full transition-colors", index / bars.length < progress ? "bg-primary" : "bg-muted-foreground/35")}
-                style={{ height: `${Math.max(12, Math.min(100, level * 100))}%` }}
-              />
-            ))}
-            <Slider.Track className="absolute inset-0">
-              <Slider.Thumb aria-label="Voice message position" getAriaValueText={(value) => clock(Number(value) * voice.seconds)} className="size-px opacity-0" />
-            </Slider.Track>
-          </Slider.Control>
-        </Slider.Root>
-        <p className="text-xs text-muted-foreground tabular-nums">
-          {state === "failed" ? "Couldn’t load. Tap to retry." : clock(playing || progress > 0 ? progress * voice.seconds : voice.seconds)}
-        </p>
-        {playError && <p role="alert" className="text-xs text-destructive">Couldn’t start playback. Press Play to try again.</p>}
+          {state === "failed" ? <Mic aria-hidden="true" className="size-4" />
+            : playing ? <Pause aria-hidden="true" className="size-4 fill-current" /> : <Play aria-hidden="true" className="size-4 fill-current" />}
+        </button>
+        <div className="min-w-0 flex-1">
+          <Slider.Root
+            min={0}
+            max={1}
+            step={0.001}
+            value={progress}
+            onValueChange={(position) => {
+              scrubbing.current = true;
+              setProgress(position);
+            }}
+            onValueCommitted={(position) => {
+              scrubbing.current = false;
+              seek(position);
+            }}
+            thumbAlignment="center"
+          >
+            <Slider.Control className="relative flex h-8 cursor-pointer touch-none items-center gap-[2px] overflow-hidden rounded-sm select-none has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring">
+              {bars.map((level, index) => (
+                <span
+                  key={index}
+                  aria-hidden="true"
+                  className={cn("w-[3px] min-w-px flex-1 rounded-full transition-colors", index / bars.length < progress ? "bg-primary" : "bg-muted-foreground/35")}
+                  style={{ height: `${Math.max(12, Math.min(100, level * 100))}%` }}
+                />
+              ))}
+              <Slider.Track className="absolute inset-0">
+                <Slider.Thumb aria-label="Voice message position" getAriaValueText={(value) => clock(Number(value) * voice.seconds)} className="size-px opacity-0" />
+              </Slider.Track>
+            </Slider.Control>
+          </Slider.Root>
+          <p className="text-xs text-muted-foreground tabular-nums">
+            {state === "failed" ? "Couldn’t load. Tap to retry." : clock(playing || progress > 0 ? progress * voice.seconds : voice.seconds)}
+          </p>
+          {playError && <p role="alert" className="text-xs text-destructive">Couldn’t start playback. Press Play to try again.</p>}
+        </div>
+        <VolumeToggle channel="voice" label="Voice volume" open={volumeOpen} onOpenChange={setVolumeOpen} controls={volumeId} className="-mr-1" />
       </div>
-      <VoiceVolumeControl className="-mr-1" />
+      {volumeOpen && <VolumeSlider channel="voice" label="Voice volume" id={volumeId} className="mt-1 pl-12" />}
       {url && (
         <audio
           ref={audio}

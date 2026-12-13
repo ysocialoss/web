@@ -8,6 +8,7 @@ import {
   Headphones,
   Mic,
   MicOff,
+  PhoneOff,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -50,12 +51,34 @@ export function Tip({ label, children }: { label: string; children: ReactElement
 export function TapHint({ label, children, className }: { label: string; children: ReactElement<{ onClick?: (event: MouseEvent<HTMLElement>) => void }>; className?: string }) {
   const canHover = useCanHover();
   const [open, setOpen] = useState(false);
+  const [hovered, setHovered] = useState(false);
   useEffect(() => {
     if (!open) return;
     const timer = setTimeout(() => setOpen(false), 3500);
     return () => clearTimeout(timer);
   }, [open]);
-  if (canHover) return <Tip label={label}>{children}</Tip>;
+  if (canHover)
+    return (
+      <Tooltip
+        open={hovered || open}
+        onOpenChange={(next) => {
+          setHovered(next);
+          if (!next) setOpen(false);
+        }}
+      >
+        <TooltipTrigger
+          render={cloneElement(children, {
+            onClick: (event) => {
+              children.props.onClick?.(event);
+              setOpen(true);
+            },
+          })}
+        />
+        <TooltipContent side="top" sideOffset={8}>
+          {label}
+        </TooltipContent>
+      </Tooltip>
+    );
   return (
     <span className={cn("relative inline-flex", className)}>
       {cloneElement(children, {
@@ -77,6 +100,28 @@ export function TapHint({ label, children, className }: { label: string; childre
 }
 
 export const controlGroup = "flex items-center gap-1 rounded-lg border bg-card p-1";
+
+export function LeaveControl({ label, compact = false, onClick }: { label: string; compact?: boolean; onClick: () => void }) {
+  return (
+    <div className={cn(controlGroup, "border-destructive bg-destructive")}>
+      <Tip label={label}>
+        <Button
+          type="button"
+          variant="ghost"
+          size={compact ? "icon-sm" : "icon-lg"}
+          aria-label={label}
+          className={cn(
+            "rounded-md text-white hover:bg-white/15 hover:text-white dark:hover:bg-white/15",
+            compact ? "w-10" : "w-14 pointer-coarse:w-14",
+          )}
+          onClick={onClick}
+        >
+          <PhoneOff />
+        </Button>
+      </Tip>
+    </div>
+  );
+}
 
 const rowClass =
   "flex w-full items-center justify-between gap-3 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-accent focus-visible:bg-accent";
@@ -322,7 +367,7 @@ function SplitControl({
                 variant="ghost"
                 size="icon-sm"
                 aria-label={menuLabel}
-                className={cn(shape, compact ? "h-8 w-5 text-muted-foreground" : "h-10 w-6 text-muted-foreground")}
+                className={cn(shape, compact ? "h-8 w-5 text-muted-foreground @max-[22rem]/bar:hidden" : "h-10 w-6 text-muted-foreground")}
               >
                 <ChevronUp className="size-3.5" />
               </Button>

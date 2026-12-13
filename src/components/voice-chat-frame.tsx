@@ -12,14 +12,16 @@ import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import { dropMyRing, useChatCall, useChatCalls, type ChatCall } from "@/features/dms/dm-calls";
 import { api } from "@/lib/api";
+import { requestComposerFocus } from "@/lib/composer-focus";
 import { setVoiceChatLarge, useVoiceChatDock, useVoiceChatFullscreenRequests, useVoiceChatListDock } from "@/lib/voice-chat-ui";
 import { CallerAvatar, RingingAvatar } from "./ringing-tile";
 import { SpeakerAvatar } from "./speaker-avatar";
 import { ScreenShareControl, loadGoLiveDialog } from "./screen-share-control";
-import { DeafenControl, MicControl, controlGroup } from "./voice-chat-audio-controls";
+import { DeafenControl, LeaveControl, MicControl, controlGroup } from "./voice-chat-audio-controls";
 import { VoiceChatFullscreen } from "./voice-chat-fullscreen";
 import { PersonBadges, PersonPopover } from "./voice-chat-person";
 import {
+  canShareScreen,
   dismissVoiceChat,
   enableVoiceChatAudio,
   endVoiceChat,
@@ -132,7 +134,10 @@ export function VoiceChatFrame({ viewerId }: { viewerId: string | null }) {
   const shown = chat.status !== "idle";
   const fullscreen =
     shown && fullscreenState !== null && fullscreenState.postId === callKey && fullscreenState.path === pathname;
-  const closeFullscreen = () => setFullscreenState(null);
+  const closeFullscreen = () => {
+    setFullscreenState(null);
+    requestComposerFocus();
+  };
   if (fullscreenState !== null && !fullscreen) setFullscreenState(null);
   if (seenRequests !== requests) {
     setSeenRequests(requests);
@@ -174,7 +179,7 @@ export function VoiceChatFrame({ viewerId }: { viewerId: string | null }) {
   const kickNeeded = kickVotesNeeded(chat.people.length);
 
   const body = (
-    <div className={cn("relative overflow-hidden", !docked && "rounded-[inherit] [corner-shape:inherit]")}>
+    <div className={cn("@container/bar relative overflow-hidden", !docked && "rounded-[inherit] [corner-shape:inherit]")}>
       <AnimatePresence initial={false}>
         {expanded && active && (
           <m.div
@@ -250,7 +255,7 @@ export function VoiceChatFrame({ viewerId }: { viewerId: string | null }) {
           </m.div>
         )}
       </AnimatePresence>
-      <div className="flex items-center gap-2 py-2 pr-2 pl-3">
+      <div className="flex items-center gap-2 py-2 pr-2 pl-3 @max-[22rem]/bar:gap-1.5 @max-[22rem]/bar:pl-2.5">
         <button
           type="button"
           aria-label="Open voice chat full screen"
@@ -260,8 +265,8 @@ export function VoiceChatFrame({ viewerId }: { viewerId: string | null }) {
           className="group/open relative shrink-0 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span className="flex shrink-0 -space-x-2">
-            {chat.people.slice(0, direct ? 5 : 3).map((person) => (
-              <SpeakerAvatar key={person.id} person={person} className="size-7" />
+            {chat.people.slice(0, 3).map((person, index) => (
+              <SpeakerAvatar key={person.id} person={person} className={cn("size-7", index > 1 && "@max-[22rem]/bar:hidden")} />
             ))}
             {!chat.people.length && (
               <span className="grid size-7 place-items-center rounded-full bg-muted text-muted-foreground">
@@ -322,23 +327,14 @@ export function VoiceChatFrame({ viewerId }: { viewerId: string | null }) {
           </IconButton>
         )}
         {active ? (
-          <>
+          <div className="ml-auto flex shrink-0 items-center gap-2 @max-[22rem]/bar:gap-1.5">
             <div className={controlGroup}>
               <MicControl chat={chat} compact />
               <DeafenControl chat={chat} compact />
+              {canShareScreen() && <ScreenShareControl chat={chat} compact grouped />}
             </div>
-            <ScreenShareControl chat={chat} compact />
-            <IconButton
-              label="Leave voice chat"
-              type="button"
-              variant="destructive"
-              size="icon-lg"
-              className="h-auto min-h-10 w-12 rounded-lg bg-destructive text-white hover:bg-destructive/85"
-              onClick={() => void leaveVoiceChat()}
-            >
-              <PhoneOff />
-            </IconButton>
-          </>
+            <LeaveControl label="Leave voice chat" compact onClick={() => void leaveVoiceChat()} />
+          </div>
         ) : (
           <IconButton
             label="Close"

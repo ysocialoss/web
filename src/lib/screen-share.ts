@@ -123,6 +123,15 @@ export function zoomAt(zoom: Zoom, deltaY: number, px: number, py: number, width
   return clampZoom({ scale, x: px - (px - zoom.x) * ratio, y: py - (py - zoom.y) * ratio }, width, height);
 }
 
+export type Point = { x: number; y: number };
+
+export function pinchZoom(start: Zoom, from: Point, fromDistance: number, to: Point, toDistance: number, width: number, height: number): Zoom {
+  if (!(fromDistance > 0) || !(toDistance > 0)) return clampZoom(start, width, height);
+  const scale = Math.min(MAX_ZOOM, Math.max(1, start.scale * (toDistance / fromDistance)));
+  const anchor = { x: (from.x - start.x) / start.scale, y: (from.y - start.y) / start.scale };
+  return clampZoom({ scale, x: to.x - anchor.x * scale, y: to.y - anchor.y * scale }, width, height);
+}
+
 export function fitAspect(aspect: number, width: number, height: number) {
   if (!(aspect > 0) || width <= 0 || height <= 0) return { width: 0, height: 0 };
   const fitted = Math.min(width, height * aspect);
@@ -135,4 +144,16 @@ export function captureSize(source: { width?: number; height?: number }, quality
   if (!(width > 0 && height > 0)) return { width: quality.width, height: quality.height };
   const scale = Math.min(1, quality.width / width, quality.height / height);
   return { width: Math.max(2, Math.floor(width * scale)), height: Math.max(2, Math.floor(height * scale)) };
+}
+
+const INTERNAL_LABEL = /^(screen|window|web-contents-media-stream):/;
+const MONITOR_LABEL = /\bmonitor\b|^screen\b|^display\b/i;
+
+export function shareSourceName(surface: string | undefined, label: string | undefined) {
+  const name = label && !INTERNAL_LABEL.test(label) ? label.trim() : "";
+  const kind = surface ?? (name && MONITOR_LABEL.test(name) ? "monitor" : undefined);
+  if (kind === "monitor") return name ? `Entire screen (${name})` : "Your entire screen";
+  if (kind === "window") return name || "A window";
+  if (kind === "browser") return name || "A browser tab";
+  return name || "Your screen";
 }
