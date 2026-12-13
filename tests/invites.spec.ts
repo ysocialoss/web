@@ -112,12 +112,16 @@ test("an invite link leads signed-out visitors to sign up with the code", async 
     route.fulfill({ json: { valid: true, inviter: { handle: "viewer", displayName: "Viewer Vic" } } }),
   );
   await page.goto(`/invite/${code}`);
-  await expect(page.getByRole("heading", { name: "Viewer Vic invited you to ysocial" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Accept invite" })).toHaveAttribute(
+  await expect(page.getByRole("heading", { name: "Skip the line" })).toBeVisible();
+  await expect(page.getByText("@viewer invited you")).toBeVisible();
+  await page.getByRole("button", { name: "Accept invite" }).click();
+  await page.waitForURL((url) => url.pathname === "/login" && url.searchParams.get("from") === "invite");
+  await expect(page.getByText("Invited by Viewer Vic")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Skip the line" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Continue with CNS/ })).toHaveAttribute(
     "href",
     `/auth/login?invite=${code}`,
   );
-  await page.screenshot({ path: "/tmp/ysocial-review/08-invites/landing-valid.png" });
 });
 
 test("an expired invite link explains what to do", async ({ page }) => {
@@ -126,8 +130,8 @@ test("an expired invite link explains what to do", async ({ page }) => {
     route.fulfill({ json: { valid: false, inviter: null } }),
   );
   await page.goto(`/invite/${code}`);
-  await expect(page.getByRole("heading", { name: "This invite is not valid" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Accept invite" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "This invite's gone" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Accept invite" })).toHaveCount(0);
   await page.screenshot({ path: "/tmp/ysocial-review/08-invites/landing-invalid.png" });
 });
 

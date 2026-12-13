@@ -14,12 +14,36 @@ import { enablePush, supportsPush } from "./enable-push";
 import { AuthApi } from "@ysocialoss/shared";
 import type { Session } from "@/lib/shared-types";
 
+function dismissedKey(userId: string) {
+  return `notification-prompt-dismissed:${userId}`;
+}
+
+export function declineNotificationPrompt(userId: string) {
+  try {
+    localStorage.setItem(dismissedKey(userId), "true");
+  } catch {
+    /* Persist through the API. */
+  }
+  void retryRequest(() => api.dismissNotificationPrompt(), {
+    context: "dismiss notification recommendation",
+    beforeRetry: async () => {
+      const session: Session = await AuthApi.session();
+      if (
+        !session.authenticated ||
+        session.needsOnboarding ||
+        session.user.id !== userId
+      )
+        throw new Error("Account changed");
+    },
+  }).catch(() => {});
+}
+
 export function NotificationPrompt({ userId }: { userId: string }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const [error, setError] = useState("");
-  const key = `notification-prompt-dismissed:${userId}`;
+  const key = dismissedKey(userId);
   useEffect(() => {
     if (!supportsPush() || Notification.permission !== "default") return;
     try {
@@ -45,23 +69,7 @@ export function NotificationPrompt({ userId }: { userId: string }) {
     return () => controller.abort();
   }, [key]);
   function rememberDecline() {
-    try {
-      localStorage.setItem(key, "true");
-    } catch {
-      /* Persist through the API. */
-    }
-    void retryRequest(() => api.dismissNotificationPrompt(), {
-      context: "dismiss notification recommendation",
-      beforeRetry: async () => {
-        const session: Session = await AuthApi.session();
-        if (
-          !session.authenticated ||
-          session.needsOnboarding ||
-          session.user.id !== userId
-        )
-          throw new Error("Account changed");
-      },
-    }).catch(() => {});
+    declineNotificationPrompt(userId);
   }
   function decline() {
     rememberDecline();

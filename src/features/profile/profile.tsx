@@ -57,6 +57,7 @@ import {
   rememberProfile,
 } from "@/features/feed/optimistic-actions";
 import type { Session } from "@/lib/shared-types";
+import { loginPageHref } from "@/features/auth/login-prompt";
 
 function orderPinned(posts: Post[]) {
   return [
@@ -425,10 +426,10 @@ export function ProfilePage({
                 </Button>
               ) : (
                 <Button
-                  render={<a href="/auth/login" />}
+                  render={<Link to={loginPageHref("follow")} />}
                   nativeButton={false}
                   size="sm"
-                  aria-label="Sign in to follow"
+                  aria-label="Log in to follow"
                 >
                   <UserPlus />
                   Follow
@@ -809,7 +810,7 @@ export function ProfilePage({
                 />
               ))}
           {nextCursor && <div ref={sentinel} aria-hidden="true" className="h-px" />}
-          {paging && <PostListSkeleton count={2} label="Loading more…" lockScroll={false} />}
+          {paging && <PostListSkeleton count={2} label="Loading more…" lockScroll={false} divided={false} />}
           {pageError && (
             <div className="space-y-2 py-4 text-center">
               <p role="alert" className="text-sm text-destructive">{pageError}</p>

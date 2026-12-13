@@ -95,6 +95,10 @@ export const ImprintPage = lazyRoute<Record<string, never>>(() => import("@/feat
 export const InvitePage = lazyRoute<
   ComponentProps<typeof import("@/features/invites/invite-page").InvitePage>
 >(() => import("@/features/invites/invite-page").then((m) => ({ default: m.InvitePage })));
+export const LoginPage = lazyRoute<Record<string, never>>(() => import("@/features/auth/login-page").then((m) => ({ default: m.LoginPage })));
+export const OnboardingPage = lazyRoute<
+  ComponentProps<typeof import("@/features/auth/onboarding-page").OnboardingPage>
+>(() => import("@/features/auth/onboarding-page").then((m) => ({ default: m.OnboardingPage })));
 export const PrivacyPage = lazyRoute<Record<string, never>>(() => import("@/features/legal/privacy-page").then((m) => ({ default: m.PrivacyPage })));
 export const TermsPage = lazyRoute<Record<string, never>>(() => import("@/features/legal/terms-page").then((m) => ({ default: m.TermsPage })));
 export const FeedExplainerPage = lazyRoute<Record<string, never>>(() => import("@/features/legal/feed-page").then((m) => ({ default: m.FeedExplainerPage })));

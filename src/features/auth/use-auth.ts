@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, startTransition } from "react";
 import { api, errorMessage, retryRequest, type BannerCrop, type Paint } from "@/lib/api";
 import type { NavigationItem } from "@/lib/navigation-items";
 import { setTranslationAvailable } from "@/lib/translation";
@@ -273,11 +273,36 @@ export function useAuth() {
       }
       setWelcomeUserId(undefined);
     },
-    onboard: (handle: string, pronouns: string, displayName: string) => act(async () => {
+    onboard: (
+      handle: string,
+      pronouns: string,
+      displayName: string,
+      after?: (userId: string) => Promise<void>,
+    ) => act(async () => {
       const user: User = await AuthApi.onboard(handle, pronouns, displayName);
       rememberPendingApproval(user.id);
+      await after?.(user.id);
     }),
     logout,
+    discardSignup: async (then?: () => void) => {
+      setBusy(true);
+      setError("");
+      try {
+        await api.discardSignup();
+      } catch (error) {
+        setError(errorMessage(error));
+        return false;
+      } finally {
+        setBusy(false);
+      }
+      clearRecentSearches();
+      sessionRevision.current++;
+      startTransition(() => {
+        setSession({ authenticated: false });
+        then?.();
+      });
+      return true;
+    },
   };
 }
 export type AuthState = ReturnType<typeof useAuth>;

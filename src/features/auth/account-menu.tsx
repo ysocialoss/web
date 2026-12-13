@@ -25,7 +25,6 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import {
   Popover,
   PopoverContent,
@@ -43,6 +42,7 @@ import { countLabel, useDmUnread } from "@/features/dms/dm-unread";
 import { MessagesBadge } from "@/features/dms/call-badge";
 import type { AuthState } from "./use-auth";
 import { useSessionHint } from "./session-hint";
+import { loginPageHref } from "./login-prompt";
 import {
   ADVENT_DOORS,
   adventDay,
@@ -149,7 +149,6 @@ export function AccountMenu({ auth }: { auth: AuthState }) {
   const openSettings = useContext(AccountSettingsContext);
   const accountTrigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
-  const [confirmLogout, setConfirmLogout] = useState(false);
   const [blockedOpen, setBlockedOpen] = useState(false);
   const { session } = auth;
   useEffect(
@@ -349,7 +348,7 @@ export function AccountMenu({ auth }: { auth: AuthState }) {
                 disabled={auth.busy}
                 onClick={() => {
                   close();
-                  setConfirmLogout(true);
+                  auth.logout();
                 }}
               >
                 Sign out
@@ -359,15 +358,6 @@ export function AccountMenu({ auth }: { auth: AuthState }) {
         </PopoverContent>
       </Popover>
       <BlockedAccountsDialog open={blockedOpen} onOpenChange={setBlockedOpen} />
-      <ConfirmationDialog
-        open={confirmLogout}
-        onOpenChange={setConfirmLogout}
-        title="Sign out of ysocial?"
-        description="You can keep browsing public posts and sign in again whenever you're ready."
-        confirmLabel="Sign out"
-        onConfirm={auth.logout}
-        error={auth.error}
-      />
     </>
   );
 }
@@ -388,7 +378,7 @@ function SignedOutCard({
         <p className="text-xs text-muted-foreground">
           {needsOnboarding
             ? "Choose a handle to finish setting up your profile."
-            : "Sign in with your CNS account to post, reply and follow people."}
+            : "Log in to post, reply and follow people."}
         </p>
       </div>
       {needsOnboarding ? (
@@ -403,11 +393,11 @@ function SignedOutCard({
       ) : (
         <Button
           className="h-9 w-full max-md:h-11"
-          render={<a href="/auth/login" />}
+          render={<Link to={loginPageHref("login")} onClick={onNavigate} />}
           nativeButton={false}
         >
           <LogIn />
-          Log in with CNS
+          Log in or register
         </Button>
       )}
     </div>

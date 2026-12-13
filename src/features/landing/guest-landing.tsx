@@ -1,11 +1,11 @@
-import { useEffect, useRef, type MouseEvent, type MouseEventHandler, type PointerEvent } from "react";
+import { useEffect, useRef, type MouseEventHandler, type PointerEvent } from "react";
 import { Link, useLocation } from "react-router";
 import { ArrowDown, ArrowRight } from "lucide-react";
 import { Feed } from "@/features/feed/feed";
 import { useFeed } from "@/features/feed/use-feed";
 import { TrendingTopicsStrip } from "@/components/account/trending-topics";
 import { SiteLogoLink, SiteWordmark } from "@/components/layout/site-wordmark";
-import { openLoginPrompt } from "@/features/auth/login-prompt";
+import { loginPageHref } from "@/features/auth/login-prompt";
 import type { Session } from "@/lib/shared-types";
 import { GITHUB_URL, inlineFeatures, leftFeatures, rightFeatures, type Feature } from "./landing-features";
 import { HeroSides, scrollToFeed } from "./landing-hero";
@@ -79,7 +79,6 @@ export function GuestLanding({ session, onLogoClick }: { session: Session | null
     root.current.style.setProperty("--gl-my", ((event.clientY / window.innerHeight) * 2 - 1).toFixed(3));
   }
 
-  const join = (event: MouseEvent<HTMLButtonElement>) => openLoginPrompt("join", { opener: event.currentTarget });
 
   return (
     <div ref={root} className="gl">
@@ -97,17 +96,8 @@ export function GuestLanding({ session, onLogoClick }: { session: Session | null
           <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer">Source code</a>
         </nav>
         <div className="gl-header-actions">
-          <button
-            type="button"
-            className="gl-ghost"
-            aria-haspopup="dialog"
-            onClick={(event) => openLoginPrompt("login", { opener: event.currentTarget })}
-          >
-            Log in
-          </button>
-          <button type="button" className="sticker-button sticker-cut gl-header-join" aria-haspopup="dialog" onClick={join}>
-            Join ysocial
-          </button>
+          <Link to={loginPageHref("login")} className="gl-ghost">Log in</Link>
+          <Link to={loginPageHref("join")} className="sticker-button sticker-cut gl-header-join">Join ysocial</Link>
         </div>
       </header>
 
@@ -130,9 +120,9 @@ export function GuestLanding({ session, onLogoClick }: { session: Session | null
             <Link to="/legal/privacy?lang=en">GDPR</Link>, with <Link to="/legal/terms?lang=en#ai">zero AI slop</Link>.
           </p>
           <div className="gl-cta">
-            <button type="button" className="sticker-button sticker-cut" data-size="lg" aria-haspopup="dialog" onClick={join}>
+            <Link to={loginPageHref("join")} className="sticker-button sticker-cut" data-size="lg">
               Get your handle <ArrowRight aria-hidden="true" />
-            </button>
+            </Link>
             <a className="gl-ghost gl-peek" href="#guest-feed" onClick={scrollToFeed}>
               Peek at the feed <ArrowDown aria-hidden="true" />
             </a>
@@ -164,9 +154,9 @@ export function GuestLanding({ session, onLogoClick }: { session: Session | null
       </section>
 
       <div className="gl-dock">
-        <button type="button" className="sticker-button sticker-cut" data-size="lg" aria-haspopup="dialog" onClick={join}>
+        <Link to={loginPageHref("join")} className="sticker-button sticker-cut" data-size="lg">
           Get your handle
-        </button>
+        </Link>
       </div>
     </div>
   );

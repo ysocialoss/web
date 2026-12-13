@@ -26,6 +26,7 @@ import { usePageTitle } from "@/hooks/use-page-title";
 import { ProfileForm } from "@/features/profile/profile-form";
 import { NotificationSettings } from "./notification-settings";
 import { GithubSettings } from "./github-settings";
+import { loginPageHref } from "@/features/auth/login-prompt";
 
 type SettingsUser = Extract<Session, { needsOnboarding: false }>["user"];
 
@@ -57,7 +58,7 @@ export function SettingsPage({ auth }: { auth: AuthState }) {
       ) : session.authenticated ? (
         <Link to="/onboarding">Finish profile</Link>
       ) : (
-        <a href="/auth/login">Sign in</a>
+        <Link to={loginPageHref("login")}>Log in</Link>
       )}
       {session?.authenticated && (
         <Button variant="outline" disabled={auth.busy} onClick={auth.logout}>

@@ -111,6 +111,7 @@
   margin: 0;
   font: 900 clamp(4.4rem, min(14vw, 20svh), 12rem)/0.85 var(--sticker-display);
   letter-spacing: -0.05em;
+  pointer-events: none;
 }
 .gl-title::before {
   content: "\201C" / "";

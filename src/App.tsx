@@ -46,6 +46,7 @@ import { TrendingTopicsStrip } from "@/components/account/trending-topics";
 import { Account, ApprovalBanner } from "@/features/auth/account";
 import { useSessionHint } from "@/features/auth/session-hint";
 import { LoginPromptDialog } from "@/features/auth/login-prompt-dialog";
+import { loginPageHref } from "@/features/auth/login-prompt";
 import { useAuth, type AuthState } from "@/features/auth/use-auth";
 import { setFeedTracking } from "@/features/feed/tracking/tracker";
 import { usePageTitle } from "@/hooks/use-page-title";
@@ -96,6 +97,8 @@ import {
   ReportStatusPage,
   ModerationPage,
   GuestLanding,
+  LoginPage,
+  OnboardingPage,
 } from "@/routes";
 import { AppUpdatePrompt } from "@/features/updates/app-update";
 
@@ -183,6 +186,8 @@ function AppShell() {
   const sessionHint = useSessionHint(auth.session);
   const guestLanding = pathname === "/" &&
     (auth.session ? !auth.session.authenticated : !auth.error && sessionHint === null);
+  const authPage = pathname === "/login" || pathname === "/onboarding" || matchPath("/invite/:code", pathname) !== null;
+  const fullPage = guestLanding || authPage;
   const hideAccountSidebar =
     /^@[a-z0-9_]{3,32}$/.test(profileHandle ?? "") ||
     matchPath("/profile", pathname) !== null || messagesLayout;
@@ -352,8 +357,8 @@ function AppShell() {
           wordmarkReady && matchPath("/asettings", pathname) ? "" : undefined
         }
       >
-        {!threadView && !guestLanding && <MobileHeader auth={auth} onLogoClick={handleLogoClick} />}
-        {awaitingApproval && <div aria-hidden="true" className="h-[calc(4rem+env(safe-area-inset-top))] shrink-0 md:hidden" />}
+        {!threadView && !fullPage && <MobileHeader auth={auth} onLogoClick={handleLogoClick} />}
+        {awaitingApproval && !authPage && <div aria-hidden="true" className="h-[calc(4rem+env(safe-area-inset-top))] shrink-0 md:hidden" />}
         {/* The mobile header floats over the page, so a visible banner must start below it. */}
         <div
           className={cn(
@@ -372,18 +377,18 @@ function AppShell() {
           }
           viewer={viewer}
         />
-        {awaitingApproval && <ApprovalBanner />}
+        {awaitingApproval && !authPage && <ApprovalBanner />}
         <main
           className={cn(
             "grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden md:divide-x md:divide-border",
-            eventsLayout || guestLanding
+            eventsLayout || fullPage
               ? "md:grid-cols-[minmax(0,1fr)] md:divide-x-0"
               : hideAccountSidebar
                 ? "md:grid-cols-[4rem_minmax(0,1fr)] lg:grid-cols-[13rem_minmax(0,1fr)]"
                 : "md:grid-cols-[4rem_minmax(0,1fr)_4rem] lg:grid-cols-[13rem_minmax(0,1fr)_22rem]",
           )}
         >
-          {!eventsLayout && !guestLanding && (
+          {!eventsLayout && !fullPage && (
             <NavigationSidebar
               showAccount={hideAccountSidebar}
               auth={auth}
@@ -395,7 +400,7 @@ function AppShell() {
             aria-label="Main content"
             tabIndex={0}
             className={cn(
-              guestLanding
+              fullPage
                 ? "content-scroll min-h-0 min-w-0 overflow-x-hidden overflow-y-auto overscroll-y-contain"
                 : messagesLayout
                 ? cn(
@@ -405,12 +410,12 @@ function AppShell() {
                       : "max-md:pt-[calc(4rem+env(safe-area-inset-top))] max-md:pb-[calc(4.5rem+env(safe-area-inset-bottom))] max-md:group-has-[[data-top-banner]]/app:pt-0!",
                   )
                 : "content-scroll min-h-0 min-w-0 overflow-x-hidden overflow-y-auto overscroll-y-contain px-4 pt-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] has-[[data-skeleton-scroll-lock]]:overflow-y-hidden sm:px-10 sm:pt-6 md:pb-6 lg:px-12",
-              !messagesLayout && !guestLanding && (awaitingApproval ? "max-md:pt-3" : "max-md:pt-[calc(4.75rem+env(safe-area-inset-top))] max-md:group-has-[[data-top-banner]]/app:pt-3!"),
+              !messagesLayout && !fullPage && (awaitingApproval ? "max-md:pt-3" : "max-md:pt-[calc(4.75rem+env(safe-area-inset-top))] max-md:group-has-[[data-top-banner]]/app:pt-3!"),
             )}
           >
             <Account auth={auth} />
             {eventsLayout && <TopBar auth={auth} onLogoClick={handleLogoClick} />}
-            <Suspense fallback={<RouteFallback />}>
+            <Suspense fallback={<RouteFallback fullPage={fullPage} />}>
             <Routes>
               <Route
                 path="/"
@@ -453,7 +458,7 @@ function AppShell() {
               />
               <Route
                 path="/onboarding"
-                element={<OnboardingRoute session={auth.session} />}
+                element={<OnboardingRoute auth={auth} />}
               />
               <Route
                 path="/login"
@@ -499,12 +504,12 @@ function AppShell() {
             </Routes>
             </Suspense>
           </section>
-          {!hideAccountSidebar && !eventsLayout && !guestLanding && <AccountSidebar auth={auth} />}
+          {!hideAccountSidebar && !eventsLayout && !fullPage && <AccountSidebar auth={auth} />}
         </main>
         <VoiceMiniPlayer />
         <VoiceChatFrame viewerId={viewerId} />
         <IncomingRing />
-        {!threadView && !guestLanding && <MobileNavigation auth={auth} />}
+        {!threadView && !fullPage && <MobileNavigation auth={auth} />}
         <LoginPromptDialog />
       </div>
       </AccountSettingsContext.Provider>
@@ -515,8 +520,9 @@ function AppShell() {
   );
 }
 
-function RouteFallback() {
+function RouteFallback({ fullPage }: { fullPage: boolean }) {
   const { pathname } = useLocation();
+  if (fullPage) return null;
   if (/^\/@/.test(pathname) || pathname === "/profile") return <ProfileSkeleton />;
   if (pathname.startsWith("/messages")) return null;
   if (pathname === "/events" || pathname.startsWith("/events/")) return null;
@@ -575,17 +581,23 @@ function MyProfileRoute({ auth }: { auth: AuthState }) {
     </div>
   );
 }
-function OnboardingRoute({ session }: { session: Session | null }) {
-  usePageTitle("Create your profile");
-  return session?.authenticated && !session.needsOnboarding ? (
-    <Navigate to={`/@${session.user.handle}`} replace />
-  ) : null;
+function OnboardingRoute({ auth }: { auth: AuthState }) {
+  const { session } = auth;
+  if (session === null) return null;
+  if (!session.authenticated) return <Navigate to={loginPageHref("join")} replace />;
+  if (!session.needsOnboarding) return <Navigate to="/" replace />;
+  return (
+    <OnboardingPage
+      auth={auth}
+      suggestedHandle={session.suggestedHandle}
+      suggestedDisplayName={session.suggestedDisplayName}
+    />
+  );
 }
 function LoginRoute({ session }: { session: Session | null }) {
-  usePageTitle("Sign in");
-  return session?.authenticated && !session.needsOnboarding ? (
-    <Navigate to="/" replace />
-  ) : null;
+  if (session?.authenticated)
+    return <Navigate to={session.needsOnboarding ? "/onboarding" : "/"} replace />;
+  return <LoginPage />;
 }
 function InviteRoute({ session }: { session: Session | null }) {
   const { code = "" } = useParams();
