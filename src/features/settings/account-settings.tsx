@@ -31,7 +31,6 @@ import {
 import { DisplayName } from "@/components/display-name";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import {
   Dialog,
   DialogContent,
@@ -389,7 +388,6 @@ function SignedInSettings({
   const [editTab, setEditTab] = useState<ProfileEditTab>("profile");
   const [pictureOpen, setPictureOpen] = useState(false);
   const [blockedOpen, setBlockedOpen] = useState(false);
-  const [confirmLogout, setConfirmLogout] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const { profile } = own;
   const name = user.displayName.trim() || user.handle;
@@ -730,15 +728,6 @@ function SignedInSettings({
               open={blockedOpen}
               onOpenChange={setBlockedOpen}
             />
-            <ConfirmationDialog
-              open={confirmLogout}
-              onOpenChange={setConfirmLogout}
-              title="Sign out of ysocial?"
-              description="You can keep browsing public posts and sign in again whenever you're ready."
-              confirmLabel="Sign out"
-              onConfirm={auth.logout}
-              error={auth.error}
-            />
             <DeleteAccountDialog
               open={deleting}
               onOpenChange={setDeleting}
@@ -772,9 +761,8 @@ function SignedInSettings({
                 <button
                   type="button"
                   aria-label="Sign out"
-                  aria-haspopup="dialog"
                   disabled={auth.busy}
-                  onClick={() => setConfirmLogout(true)}
+                  onClick={auth.logout}
                   className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
                 />
               }

@@ -25,7 +25,6 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import {
   Popover,
   PopoverContent,
@@ -149,7 +148,6 @@ export function AccountMenu({ auth }: { auth: AuthState }) {
   const openSettings = useContext(AccountSettingsContext);
   const accountTrigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
-  const [confirmLogout, setConfirmLogout] = useState(false);
   const [blockedOpen, setBlockedOpen] = useState(false);
   const { session } = auth;
   useEffect(
@@ -349,7 +347,7 @@ export function AccountMenu({ auth }: { auth: AuthState }) {
                 disabled={auth.busy}
                 onClick={() => {
                   close();
-                  setConfirmLogout(true);
+                  auth.logout();
                 }}
               >
                 Sign out
@@ -359,15 +357,6 @@ export function AccountMenu({ auth }: { auth: AuthState }) {
         </PopoverContent>
       </Popover>
       <BlockedAccountsDialog open={blockedOpen} onOpenChange={setBlockedOpen} />
-      <ConfirmationDialog
-        open={confirmLogout}
-        onOpenChange={setConfirmLogout}
-        title="Sign out of ysocial?"
-        description="You can keep browsing public posts and sign in again whenever you're ready."
-        confirmLabel="Sign out"
-        onConfirm={auth.logout}
-        error={auth.error}
-      />
     </>
   );
 }
