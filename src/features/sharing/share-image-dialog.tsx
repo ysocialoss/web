@@ -94,13 +94,13 @@ export function ShareImageDialog({ post, open, onOpenChange }: { post: Post; ope
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-md">
+      <DialogContent className="max-h-[92dvh] overflow-x-hidden overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Share as image</DialogTitle>
           <DialogDescription className="sr-only">Pick a style, then download or share the image.</DialogDescription>
         </DialogHeader>
         <div
-          className="share-carousel relative -mx-6 touch-pan-y select-none overflow-hidden py-2 outline-none"
+          className="share-carousel relative -mx-4 touch-pan-y select-none overflow-hidden py-2 outline-none"
           data-dragging={drag !== 0 ? "" : undefined}
           tabIndex={0}
           aria-roledescription="carousel"
