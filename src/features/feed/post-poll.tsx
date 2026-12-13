@@ -6,8 +6,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { Dialog, DialogTrigger } from "@/components/ui/dialog";
-import { LoginDialogContent } from "@/features/auth/login-dialog-content";
+import { openLoginPrompt } from "@/features/auth/login-prompt";
 import type { Poll } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { watchPoll } from "./live-polls";
@@ -45,7 +44,7 @@ export function PostPoll({
   const privacyLabel = poll.anonymous ? "Anonymous voting" : "Public voting";
   const interactive = canVote || promptLogin;
 
-  const content = (
+  return (
     <fieldset
       ref={fieldset}
       aria-labelledby={titleId}
@@ -91,7 +90,7 @@ export function PostPoll({
               aria-describedby={detailsId}
               title={voteCount}
               className="absolute inset-0 rounded-lg outline-none transition-shadow enabled:cursor-pointer enabled:hover:ring-1 enabled:hover:ring-inset enabled:hover:ring-foreground/25 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none"
-              onClick={canVote ? () => onVote(index) : undefined}
+              onClick={canVote ? () => onVote(index) : promptLogin ? (event) => openLoginPrompt("vote", { opener: event.currentTarget }) : undefined}
             />
           );
           return (
@@ -130,11 +129,7 @@ export function PostPoll({
                 {formatPercent.format(share)}, {voteCount}
                 {selected && ", your vote"}
               </span>
-              {promptLogin ? (
-                <DialogTrigger render={optionButton} />
-              ) : (
-                canVote && optionButton
-              )}
+              {interactive && optionButton}
             </li>
           );
         })}
@@ -149,15 +144,5 @@ export function PostPoll({
       </p>
     </fieldset>
   );
-  return promptLogin ? (
-    <Dialog>
-      {content}
-      <LoginDialogContent
-        title="Log in to vote"
-        description="Sign in with CNS to vote in this poll."
-      />
-    </Dialog>
-  ) : (
-    content
-  );
 }
+

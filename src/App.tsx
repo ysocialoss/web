@@ -44,6 +44,8 @@ import { IconLink } from "@/components/ui/icon-button";
 import { Feed } from "@/features/feed/feed";
 import { TrendingTopicsStrip } from "@/components/account/trending-topics";
 import { Account, ApprovalBanner } from "@/features/auth/account";
+import { useSessionHint } from "@/features/auth/session-hint";
+import { LoginPromptDialog } from "@/features/auth/login-prompt-dialog";
 import { useAuth, type AuthState } from "@/features/auth/use-auth";
 import { setFeedTracking } from "@/features/feed/tracking/tracker";
 import { usePageTitle } from "@/hooks/use-page-title";
@@ -93,6 +95,7 @@ import {
   ReportPage,
   ReportStatusPage,
   ModerationPage,
+  GuestLanding,
 } from "@/routes";
 import { AppUpdatePrompt } from "@/features/updates/app-update";
 
@@ -177,6 +180,9 @@ function AppShell() {
       auth.session.authenticated && !auth.session.needsOnboarding && !auth.session.pendingApproval && !auth.session.ban);
   const threadView = messagesLayout && pathname.replace(/\/+$/, "") !== "/messages";
   const eventsLayout = matchPath("/events/*", pathname) !== null || pathname.replace(/\/+$/, "") === "/events";
+  const sessionHint = useSessionHint(auth.session);
+  const guestLanding = pathname === "/" &&
+    (auth.session ? !auth.session.authenticated : !auth.error && sessionHint === null);
   const hideAccountSidebar =
     /^@[a-z0-9_]{3,32}$/.test(profileHandle ?? "") ||
     matchPath("/profile", pathname) !== null || messagesLayout;
@@ -346,7 +352,7 @@ function AppShell() {
           wordmarkReady && matchPath("/asettings", pathname) ? "" : undefined
         }
       >
-        {!threadView && <MobileHeader auth={auth} onLogoClick={handleLogoClick} />}
+        {!threadView && !guestLanding && <MobileHeader auth={auth} onLogoClick={handleLogoClick} />}
         {awaitingApproval && <div aria-hidden="true" className="h-[calc(4rem+env(safe-area-inset-top))] shrink-0 md:hidden" />}
         {/* The mobile header floats over the page, so a visible banner must start below it. */}
         <div
@@ -370,14 +376,14 @@ function AppShell() {
         <main
           className={cn(
             "grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden md:divide-x md:divide-border",
-            eventsLayout
+            eventsLayout || guestLanding
               ? "md:grid-cols-[minmax(0,1fr)] md:divide-x-0"
               : hideAccountSidebar
                 ? "md:grid-cols-[4rem_minmax(0,1fr)] lg:grid-cols-[13rem_minmax(0,1fr)]"
                 : "md:grid-cols-[4rem_minmax(0,1fr)_4rem] lg:grid-cols-[13rem_minmax(0,1fr)_22rem]",
           )}
         >
-          {!eventsLayout && (
+          {!eventsLayout && !guestLanding && (
             <NavigationSidebar
               showAccount={hideAccountSidebar}
               auth={auth}
@@ -389,7 +395,9 @@ function AppShell() {
             aria-label="Main content"
             tabIndex={0}
             className={cn(
-              messagesLayout
+              guestLanding
+                ? "content-scroll min-h-0 min-w-0 overflow-x-hidden overflow-y-auto overscroll-y-contain"
+                : messagesLayout
                 ? cn(
                     "flex min-h-0 min-w-0 flex-col overflow-hidden",
                     threadView
@@ -397,14 +405,23 @@ function AppShell() {
                       : "max-md:pt-[calc(4rem+env(safe-area-inset-top))] max-md:pb-[calc(4.5rem+env(safe-area-inset-bottom))] max-md:group-has-[[data-top-banner]]/app:pt-0!",
                   )
                 : "content-scroll min-h-0 min-w-0 overflow-x-hidden overflow-y-auto overscroll-y-contain px-4 pt-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] has-[[data-skeleton-scroll-lock]]:overflow-y-hidden sm:px-10 sm:pt-6 md:pb-6 lg:px-12",
-              !messagesLayout && (awaitingApproval ? "max-md:pt-3" : "max-md:pt-[calc(4.75rem+env(safe-area-inset-top))] max-md:group-has-[[data-top-banner]]/app:pt-3!"),
+              !messagesLayout && !guestLanding && (awaitingApproval ? "max-md:pt-3" : "max-md:pt-[calc(4.75rem+env(safe-area-inset-top))] max-md:group-has-[[data-top-banner]]/app:pt-3!"),
             )}
           >
             <Account auth={auth} />
             {eventsLayout && <TopBar auth={auth} onLogoClick={handleLogoClick} />}
             <Suspense fallback={<RouteFallback />}>
             <Routes>
-              <Route path="/" element={<HomeFeed session={auth.session} />} />
+              <Route
+                path="/"
+                element={
+                  guestLanding ? (
+                    <GuestHome session={auth.session} onLogoClick={handleLogoClick} />
+                  ) : (
+                    <HomeFeed session={auth.session} />
+                  )
+                }
+              />
               <Route path="/following" element={<FollowingFeed session={auth.session} />} />
               <Route
                 path="/posts/:id"
@@ -482,12 +499,13 @@ function AppShell() {
             </Routes>
             </Suspense>
           </section>
-          {!hideAccountSidebar && !eventsLayout && <AccountSidebar auth={auth} />}
+          {!hideAccountSidebar && !eventsLayout && !guestLanding && <AccountSidebar auth={auth} />}
         </main>
         <VoiceMiniPlayer />
         <VoiceChatFrame viewerId={viewerId} />
         <IncomingRing />
-        {!threadView && <MobileNavigation auth={auth} />}
+        {!threadView && !guestLanding && <MobileNavigation auth={auth} />}
+        <LoginPromptDialog />
       </div>
       </AccountSettingsContext.Provider>
       </NamePaintPreferencesContext.Provider>
@@ -509,6 +527,10 @@ function RouteFallback() {
 function HomeFeed({ session }: { session: Session | null }) {
   usePageTitle("Feed");
   return <HomeFeedList session={session} surface="latest" header={<TrendingTopicsStrip />} />;
+}
+function GuestHome({ session, onLogoClick }: { session: Session | null; onLogoClick: (event: MouseEvent<HTMLAnchorElement>) => void }) {
+  usePageTitle("Say why");
+  return <GuestLanding session={session} onLogoClick={onLogoClick} />;
 }
 function FollowingFeed({ session }: { session: Session | null }) {
   usePageTitle("Following");

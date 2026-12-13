@@ -91,9 +91,7 @@ test("live refresh removes a deleted post without inserting an older post at the
   });
 
   await page.goto("/");
-  await expect(
-    page.getByRole("button", { name: "What's on your mind?" }),
-  ).toBeVisible();
+  await expect(page.locator("article[id^='post-']").first()).toBeVisible();
   await page.waitForLoadState("networkidle");
   const feed = page.locator("article[id^='post-']");
   await expect(feed.first()).toContainText(deleted.content);

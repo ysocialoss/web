@@ -2,7 +2,6 @@ import type { MouseEventHandler } from "react";
 import { Plus, UserRound } from "lucide-react";
 import { NavLink } from "react-router";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogTrigger } from "@/components/ui/dialog";
 import { useNewPostTarget } from "@/features/feed/new-post-target";
 import {
   Tooltip,
@@ -16,7 +15,7 @@ import { countLabel, useDmUnread } from "@/features/dms/dm-unread";
 import { MessagesBadge } from "@/features/dms/call-badge";
 import { LegalMenu } from "./legal-menu";
 import { AccountMenu } from "@/features/auth/account-menu";
-import { LoginDialogContent } from "@/features/auth/login-dialog-content";
+import { openLoginPrompt } from "@/features/auth/login-prompt";
 import type { AuthState } from "@/features/auth/use-auth";
 import { NotificationsBell } from "@/features/notifications/notifications";
 import { useNotifications } from "@/features/notifications/notifications-context";
@@ -152,29 +151,26 @@ export function NavigationSidebar({
             </Tooltip>
           ))}
           {!profilePath && (
-            <Dialog>
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <DialogTrigger
-                      aria-label="Profile"
-                      className={`${navItemClass} ${inactiveNavItemClass}`}
-                    >
-                      <UserRound
-                        aria-hidden="true"
-                        className="size-5 shrink-0 transition-transform duration-200 group-hover/nav:scale-110"
-                      />
-                      <span className="hidden lg:inline">Profile</span>
-                    </DialogTrigger>
-                  }
-                />
-                <TooltipContent side="right">Profile</TooltipContent>
-              </Tooltip>
-              <LoginDialogContent
-                title="Log in to view your profile"
-                description="Sign in with CNS to access your profile."
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <button
+                    type="button"
+                    aria-label="Profile"
+                    aria-haspopup="dialog"
+                    className={`${navItemClass} ${inactiveNavItemClass}`}
+                    onClick={(event) => openLoginPrompt("profile", { opener: event.currentTarget })}
+                  >
+                    <UserRound
+                      aria-hidden="true"
+                      className="size-5 shrink-0 transition-transform duration-200 group-hover/nav:scale-110"
+                    />
+                    <span className="hidden lg:inline">Profile</span>
+                  </button>
+                }
               />
-            </Dialog>
+              <TooltipContent side="right">Profile</TooltipContent>
+            </Tooltip>
           )}
           {hidden.length > 0 && profilePath && (
             <HiddenNavigation items={hidden} profilePath={profilePath} />

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { signInForFeed } from "./signed-in";
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -42,8 +43,7 @@ function post(index: number) {
 const posts = Array.from({ length: 40 }, (_, index) => post(index));
 
 test("going back from a post lands on the same feed post on mobile", async ({ page }) => {
-  await page.route("**/auth/me", (route) => route.fulfill({ json: { authenticated: false } }));
-  await page.route("**/api/**", (route) => route.fulfill({ json: {} }));
+  await signInForFeed(page);
   await page.route("**/api/posts", (route) =>
     route.fulfill({ json: { posts, nextCursor: null, serverNow: new Date().toISOString() } }),
   );

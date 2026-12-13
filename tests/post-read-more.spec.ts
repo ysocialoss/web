@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { signInForFeed } from "./signed-in";
 
 for (const reducedMotion of ["no-preference", "reduce"] as const) {
   test(`long feed posts expand and collapse with motion set to ${reducedMotion}`, async ({
@@ -26,10 +27,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
       reposts: 0,
       reposted: false,
     };
-    await page.route("**/api/**", (route) => route.fulfill({ json: {} }));
-    await page.route("**/auth/me", (route) =>
-      route.fulfill({ json: { authenticated: false } }),
-    );
+    await signInForFeed(page);
     await page.route("**/api/posts", (route) =>
       route.fulfill({
         json: { posts: [post], nextCursor: null, serverNow: post.createdAt },

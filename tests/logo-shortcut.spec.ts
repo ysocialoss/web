@@ -58,7 +58,6 @@ for (const mobile of [false, true]) {
     await expect.poll(opacity).toBe("1");
     await logo.click();
     await expect(page).toHaveURL(/\/$/);
-    if (!mobile) await expect(root).toHaveAttribute("data-logo-fades", "2");
     await expect.poll(opacity).toBe("0");
 
     if (!mobile) {

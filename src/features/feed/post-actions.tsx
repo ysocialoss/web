@@ -17,6 +17,7 @@ import { trackFeedEvent } from "./tracking/tracker";
 import { Count } from "@/components/ui/count";
 import type { Post } from "@/lib/api";
 import { toast } from "@/components/ui/toast-manager";
+import { openLoginPrompt } from "@/features/auth/login-prompt";
 import type { FeedState } from "./use-feed";
 import { QuoteDialog } from "./quote-dialog";
 
@@ -58,17 +59,14 @@ export function PostActions({ post, feed }: { post: Post; feed: FeedState }) {
   // Signed-out people get an explanation instead of dead, greyed-out buttons.
   function react(action: "like" | "repost" | "quote", run: () => unknown) {
     if (feed.canPost) return void run();
+    if (!feed.authenticated) return void openLoginPrompt(action);
     toast.add({
-      title: feed.authenticated
-        ? `Choose a handle to ${action} posts`
-        : `Log in to ${action} posts`,
+      title: `Choose a handle to ${action} posts`,
       timeout: 4000,
-      actionProps: feed.authenticated
-        ? {
-            children: "Finish profile",
-            onClick: () => location.assign("/onboarding"),
-          }
-        : { children: "Log in", onClick: () => location.assign("/auth/login") },
+      actionProps: {
+        children: "Finish profile",
+        onClick: () => location.assign("/onboarding"),
+      },
     });
   }
   return (

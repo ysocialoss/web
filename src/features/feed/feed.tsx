@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { Link } from "react-router";
 import { cn } from "@/lib/utils";
 import { Ellipsis, RotateCcw } from "lucide-react";
@@ -36,6 +36,7 @@ export function Feed({
   emptyMessage = "No posts yet.",
   surface,
   floater,
+  between,
 }: {
   feed: FeedState;
   surface?: FeedSurface;
@@ -45,6 +46,7 @@ export function Feed({
   showComposer?: boolean;
   emptyMessage?: string;
   floater?: ReactNode;
+  between?: (position: number) => ReactNode;
 }) {
   const sentinel = useRef<HTMLDivElement>(null);
   const composerBox = useRef<HTMLDivElement>(null);
@@ -114,20 +116,22 @@ export function Feed({
         {feed.feedPosts
           .filter((post) => !selfReplyIds.has(post.id))
           .map((post, position) => (
-            <div
-              key={post.id}
-              ref={rememberHeight}
-              data-feed-post={post.id}
-              style={knownHeight(post.id)}
-              className={cn(
-                "max-md:[contain-intrinsic-size:auto_9rem] max-md:[content-visibility:auto]",
-                feed.enteringIds.has(post.id) && "live-enter",
-              )}
-            >
-              <FeedTrackingContext.Provider value={{ surface, position }}>
-                <FeedItem post={post} feed={feed} />
-              </FeedTrackingContext.Provider>
-            </div>
+            <Fragment key={post.id}>
+              <div
+                ref={rememberHeight}
+                data-feed-post={post.id}
+                style={knownHeight(post.id)}
+                className={cn(
+                  "max-md:[contain-intrinsic-size:auto_9rem] max-md:[content-visibility:auto]",
+                  feed.enteringIds.has(post.id) && "live-enter",
+                )}
+              >
+                <FeedTrackingContext.Provider value={{ surface, position }}>
+                  <FeedItem post={post} feed={feed} />
+                </FeedTrackingContext.Provider>
+              </div>
+              {between?.(position)}
+            </Fragment>
           ))}
         {feed.loading && (
           <PostListSkeleton
