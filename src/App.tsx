@@ -366,7 +366,7 @@ function AppShell() {
             !threadView && !awaitingApproval && "max-md:has-[[data-top-banner]]:mt-[calc(4rem+env(safe-area-inset-top))]",
           )}
         >
-          <ConnectionBanner />
+          {!fullPage && <ConnectionBanner />}
           <UpdateBanner signedIn={Boolean(viewer)} />
           <RecoveryBanner signedIn={Boolean(viewer) && !awaitingApproval && !threadView} />
         </div>
