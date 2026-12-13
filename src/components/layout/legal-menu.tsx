@@ -1,4 +1,4 @@
-import { Bug, CodeXml, Equal, FileText, Flag, Mail, Megaphone } from "lucide-react";
+import { Bug, CodeXml, Equal, FileText, Flag, Mail, Megaphone, Trophy } from "lucide-react";
 import { IconButton } from "@/components/ui/icon-button";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { cn } from "@/lib/utils";
@@ -10,6 +10,7 @@ export function LegalMenu({ className }: { className?: string }) {
     <ActionMenu
       items={[
         { kind: "action", label: "What's new", icon: Megaphone, onClick: openChangelog },
+        { kind: "link", label: "Events", icon: Trophy, to: "/events" },
         { kind: "link", label: "Report", icon: Flag, to: "/report" },
         { kind: "link", label: "Found a bug?", icon: Bug, to: "/bug" },
         { kind: "link", label: "Privacy", icon: FileText, to: "/legal/privacy" },
