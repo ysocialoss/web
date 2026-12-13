@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { signInForFeed } from "./signed-in";
 
 const author = {
   id: "88888888-8888-4888-8888-888888888888",
@@ -41,10 +42,7 @@ test("a post image reserves its space and shows a blurhash until it loads", asyn
   };
   const release = Promise.withResolvers<void>();
 
-  await page.route("**/auth/me", (route) =>
-    route.fulfill({ json: { authenticated: false } }),
-  );
-  await page.route("**/api/**", (route) => route.fulfill({ json: {} }));
+  await signInForFeed(page);
   await page.route("**/api/posts", (route) =>
     route.fulfill({
       json: {
