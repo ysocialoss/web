@@ -43,50 +43,65 @@ export function ComposerSkeleton() {
   );
 }
 
-function PostPlaceholder({ short = false }: { short?: boolean }) {
+const placeholderLines = [["w-11/12", "w-3/5"], ["w-4/5"], ["w-full", "w-2/3"], ["w-1/2"]];
+
+function PostPlaceholder({ index }: { index: number }) {
+  const lines = placeholderLines[index % placeholderLines.length];
   return (
-    <div className="flex items-start gap-3 py-5">
-      <Skeleton className="size-9 shrink-0 rounded-[30%] [corner-shape:squircle]" />
-      <div className="min-w-0 flex-1">
-        <div className="flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1">
-          <Skeleton className="h-3.5 w-24 max-w-[45%]" />
-          <Skeleton className="h-3 w-16 max-w-[30%]" />
-          <Skeleton className="h-3 w-12" />
-        </div>
-        <div className="mt-2 space-y-2 py-1">
-          <Skeleton className="h-3.5 w-full" />
-          <Skeleton className={`h-3.5 ${short ? "w-3/5" : "w-11/12"}`} />
-          {!short && <Skeleton className="h-3.5 w-2/3" />}
-        </div>
-        <div className="mt-3 flex flex-wrap items-center gap-2 sm:gap-4">
-          {[0, 1, 2, 3].map((action) => (
-            <div key={action} className="flex h-8 items-center gap-2 px-1.5">
-              <Skeleton className="size-3.5 rounded-sm" />
-              {action < 3 && <Skeleton className="h-3 w-3" />}
-            </div>
-          ))}
+    <div className="py-5">
+      <div className="flex items-start gap-3">
+        <Skeleton className="size-9 shrink-0 rounded-[30%] [corner-shape:squircle]" />
+        <div className="min-w-0 flex-1">
+          <div className="flex h-5 items-center gap-2">
+            <Skeleton className="h-3.5 w-20 max-w-[35%]" />
+            <Skeleton className="h-3 w-16 max-w-[25%]" />
+            <Skeleton className="h-3 w-14 max-w-[20%]" />
+          </div>
+          <div className="mt-2">
+            {lines.map((width, line) => (
+              <div key={line} className="flex h-5 items-center">
+                <Skeleton className={`h-3.5 ${width}`} />
+              </div>
+            ))}
+          </div>
+          <div className="-ml-2 mt-1.5 flex items-center gap-1 sm:gap-3">
+            {[0, 1, 2, 3].map((action) => (
+              <div key={action} className="flex h-8 items-center gap-1.5 px-2">
+                <Skeleton className="size-3.5 rounded-full" />
+                {action < 3 && <Skeleton className="h-3 w-2" />}
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </div>
   );
 }
 
+function PostPlaceholders({ count, divided }: { count: number; divided: boolean }) {
+  return (
+    <div className={divided ? "divide-y divide-border" : undefined}>
+      {Array.from({ length: count }, (_, index) => (
+        <PostPlaceholder key={index} index={index} />
+      ))}
+    </div>
+  );
+}
+
 export function PostListSkeleton({
-  count = 3,
+  count = 4,
   label = "Loading posts…",
   lockScroll = true,
+  divided = true,
 }: {
   count?: number;
   label?: string;
   lockScroll?: boolean;
+  divided?: boolean;
 }) {
   return (
     <LoadingSkeleton label={label} lockScroll={lockScroll}>
-      <div className="divide-y divide-border">
-        {Array.from({ length: count }, (_, index) => (
-          <PostPlaceholder key={index} short={index % 2 === 1} />
-        ))}
-      </div>
+      <PostPlaceholders count={count} divided={divided} />
     </LoadingSkeleton>
   );
 }
@@ -98,43 +113,32 @@ export function ProfileSkeleton() {
         <Skeleton className="aspect-3/1 w-full rounded-xl" />
         <Skeleton className="absolute -bottom-8 left-4 size-16 rounded-[30%] ring-4 ring-background [corner-shape:squircle]" />
       </div>
-      <div className="flex items-start justify-between gap-3">
-        <div className="space-y-2 py-1">
-          <Skeleton className="h-5 w-40" />
-          <Skeleton className="h-3.5 w-24" />
-        </div>
+      <div className="flex h-6 items-center">
+        <Skeleton className="h-5 w-32" />
       </div>
-      <div className="mt-3 flex gap-4">
-        {[0, 1].map((stat) => (
-          <div key={stat} className="flex h-5 items-center gap-1.5">
-            <Skeleton className="h-3.5 w-6" />
-            <Skeleton className="h-3.5 w-16" />
-          </div>
+      <div className="flex h-5 items-center">
+        <Skeleton className="h-3.5 w-20" />
+      </div>
+      <div className="mt-1 flex h-7 items-center">
+        <Skeleton className="h-3.5 w-16" />
+      </div>
+      <div className="mt-2 flex h-5 items-center gap-4">
+        {[0, 1, 2].map((stat) => (
+          <Skeleton key={stat} className="h-3.5 w-18" />
         ))}
       </div>
-      <div className="mt-3 space-y-2 py-1">
-        <Skeleton className="h-3.5 w-full" />
-        <Skeleton className="h-3.5 w-3/4" />
-      </div>
-      <div className="my-4 flex h-4 items-center gap-2">
+      <div className="mt-3 flex h-5 items-center gap-2">
         <Skeleton className="size-3.5" />
         <Skeleton className="h-3 w-32" />
       </div>
-      <div className="flex gap-2 border-b pb-3">
+      <div className="-mx-1 mt-3 flex h-11 border-b">
         {[0, 1, 2].map((tab) => (
-          <div
-            key={tab}
-            className="flex h-9 flex-1 items-center justify-center"
-          >
-            <Skeleton className="size-4" />
+          <div key={tab} className="flex flex-1 items-center justify-center">
+            <Skeleton className="h-3.5 w-14" />
           </div>
         ))}
       </div>
-      <div className="divide-y divide-border">
-        <PostPlaceholder />
-        <PostPlaceholder short />
-        <PostPlaceholder />
-      </div>
+      <PostPlaceholders count={3} divided={false} />
     </LoadingSkeleton>
   );
 }

@@ -809,7 +809,7 @@ export function ProfilePage({
                 />
               ))}
           {nextCursor && <div ref={sentinel} aria-hidden="true" className="h-px" />}
-          {paging && <PostListSkeleton count={2} label="Loading more…" lockScroll={false} />}
+          {paging && <PostListSkeleton count={2} label="Loading more…" lockScroll={false} divided={false} />}
           {pageError && (
             <div className="space-y-2 py-4 text-center">
               <p role="alert" className="text-sm text-destructive">{pageError}</p>
