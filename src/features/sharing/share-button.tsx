@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useRef, useState } from "react";
-import { Check, Link2, LoaderCircle, Plus, SendHorizontal } from "lucide-react";
+import { Check, ImageIcon, Link2, LoaderCircle, Plus, SendHorizontal, Share2 } from "lucide-react";
 import { Link } from "react-router";
 import { DisplayName } from "@/components/display-name";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -7,10 +7,12 @@ import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { toast } from "@/components/ui/toast-manager";
-import { dmError, type DmUser } from "@/features/dms/dm-api";
+import { GroupAvatar, groupTitle } from "@/features/dms/group-avatar";
+import { dmError, type Conversation, type DmUser } from "@/features/dms/dm-api";
 import { type LocalDevice } from "@/features/dms/dm-crypto";
-import { recentContacts, sendTextTo, type Recent } from "@/features/dms/dm-send";
-import { errorMessage } from "@/lib/api";
+import { recentContacts, sendTextTo, sendTextToConversation, type Recent } from "@/features/dms/dm-send";
+import { Input } from "@/components/ui/input";
+import { errorMessage, type Post } from "@/lib/api";
 import { writeClipboard } from "@/lib/clipboard";
 import { lazyRoute } from "@/lib/lazy-route";
 import { cn } from "@/lib/utils";
@@ -19,6 +21,10 @@ import { cn } from "@/lib/utils";
 const NewMessageDialog = lazyRoute<
   React.ComponentProps<typeof import("@/features/dms/new-message-dialog").NewMessageDialog>
 >(() => import("@/features/dms/new-message-dialog").then((m) => ({ default: m.NewMessageDialog })));
+
+const ShareImageDialog = lazyRoute<
+  React.ComponentProps<typeof import("./share-image-dialog").ShareImageDialog>
+>(() => import("./share-image-dialog").then((m) => ({ default: m.ShareImageDialog })));
 
 const LONG_PRESS_MS = 520;
 const name = (user: DmUser) => user.displayName.trim() || user.handle;
@@ -68,6 +74,7 @@ type ShareTarget =
 
 export function ShareButton({
   target,
+  post,
   viewerId,
   disabled = false,
   open: controlledOpen,
@@ -76,6 +83,7 @@ export function ShareButton({
   onShared,
 }: {
   target: ShareTarget;
+  post?: Post;
   viewerId: string | null;
   disabled?: boolean;
   open?: boolean;
@@ -93,6 +101,11 @@ export function ShareButton({
   const [recent, setRecent] = useState<Recent>();
   const [extra, setExtra] = useState<DmUser[]>([]);
   const [selected, setSelected] = useState<DmUser[]>([]);
+  const [chosenGroups, setChosenGroups] = useState<Conversation[]>([]);
+  const [note, setNote] = useState("");
+  const [imaging, setImaging] = useState(false);
+  const [imageLoaded, setImageLoaded] = useState(false);
+  if (imaging && !imageLoaded) setImageLoaded(true);
   const [status, setStatus] = useState<Record<string, Status>>({});
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
@@ -151,8 +164,23 @@ export function ShareButton({
     setSelected((current) => current.some(({ id }) => id === user.id) ? current.filter(({ id }) => id !== user.id) : [...current, user]);
   }
 
+  function toggleGroup(group: Conversation) {
+    setError("");
+    setChosenGroups((current) => current.some(({ id }) => id === group.id) ? current.filter(({ id }) => id !== group.id) : [...current, group]);
+  }
+
+  async function nativeShare() {
+    try {
+      await navigator.share({ url: link });
+      onShared?.();
+    } catch (reason) {
+      if (!(reason instanceof DOMException && reason.name === "AbortError")) await copy();
+    }
+  }
+
   async function sendAll(device: LocalDevice) {
-    if (sending || !selected.length) return;
+    if (sending || !(selected.length + chosenGroups.length)) return;
+    const text = note.trim() ? `${note.trim()}\n${link}` : link;
     setSending(true);
     setError("");
     const failed: DmUser[] = [];
@@ -160,7 +188,7 @@ export function ShareButton({
     for (const user of selected) {
       setStatus((current) => ({ ...current, [user.id]: "sending" }));
       try {
-        await sendTextTo(device, user.handle, link, AbortSignal.timeout(20_000));
+        await sendTextTo(device, user.handle, text, AbortSignal.timeout(20_000));
         setStatus((current) => ({ ...current, [user.id]: "sent" }));
       } catch (reason) {
         failed.push(user);
@@ -172,10 +200,27 @@ export function ShareButton({
         });
       }
     }
+    const failedGroups: Conversation[] = [];
+    for (const group of chosenGroups) {
+      setStatus((current) => ({ ...current, [group.id]: "sending" }));
+      try {
+        await sendTextToConversation(device, group.id, text, AbortSignal.timeout(20_000));
+        setStatus((current) => ({ ...current, [group.id]: "sent" }));
+      } catch (reason) {
+        failedGroups.push(group);
+        message = `Couldn’t send to ${groupTitle(group.name, group.members, device.userId)}. ${dmError(reason)}`;
+        setStatus((current) => {
+          const next = { ...current };
+          delete next[group.id];
+          return next;
+        });
+      }
+    }
     setSelected(failed);
+    setChosenGroups(failedGroups);
     setSending(false);
-    if (failed.length < selected.length) onShared?.();
-    if (failed.length) setError(message);
+    if (failed.length + failedGroups.length < selected.length + chosenGroups.length) onShared?.();
+    if (failed.length || failedGroups.length) setError(message);
     else {
       closing.current = window.setTimeout(() => setOpen(false), 900);
     }
@@ -196,6 +241,8 @@ export function ShareButton({
           window.clearTimeout(closing.current);
           setStatus({});
           setSelected([]);
+          setChosenGroups([]);
+          setNote("");
           setExtra([]);
           setError("");
         }
@@ -244,6 +291,26 @@ export function ShareButton({
                 {copied ? <Check aria-hidden="true" className="size-5" /> : <Link2 aria-hidden="true" className="size-5" />}
               </span>
             </Tile>
+            {post && (
+              <Tile caption="Image" onClick={() => { setOpen(false); setImaging(true); }}>
+                <span className={cn(circle, "grid place-items-center bg-muted text-foreground")}>
+                  <ImageIcon aria-hidden="true" className="size-5" />
+                </span>
+              </Tile>
+            )}
+            {typeof navigator.share === "function" && (
+              <Tile caption="Apps" onClick={() => void nativeShare()}>
+                <span className={cn(circle, "grid place-items-center bg-muted text-foreground")}>
+                  <Share2 aria-hidden="true" className="size-5" />
+                </span>
+              </Tile>
+            )}
+            {ready && ready.groups.map((group) => (
+              <Tile key={group.id} caption={status[group.id] === "sent" ? "Sent" : groupTitle(group.name, group.members, ready.device.userId)}
+                selected={chosenGroups.some(({ id }) => id === group.id)} status={status[group.id]} onClick={() => toggleGroup(group)}>
+                <GroupAvatar members={group.members} selfId={ready.device.userId} size="lg" className={circle} />
+              </Tile>
+            ))}
             {ready && people.map((person) => (
               <Tile key={person.id} caption={status[person.id] === "sent" ? "Sent" : <DisplayName user={person} name={name(person)} />}
                 selected={selected.some(({ id }) => id === person.id)} status={status[person.id]} onClick={() => toggle(person)}>
@@ -277,13 +344,21 @@ export function ShareButton({
           ) : null}
           {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
           {ready && (
-            <Button type="button" disabled={!selected.length || sending} onClick={() => void sendAll(ready.device)} className="w-full">
+            <Input value={note} maxLength={200} onChange={(event) => setNote(event.target.value)} placeholder="Add a message (optional)" aria-label="Message" />
+          )}
+          {ready && (
+            <Button type="button" disabled={!(selected.length + chosenGroups.length) || sending} onClick={() => void sendAll(ready.device)} className="w-full">
               {sending ? <LoaderCircle aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : <SendHorizontal aria-hidden="true" />}
-              {sending ? "Sending…" : selected.length > 1 ? `Send to ${selected.length} people` : selected.length ? `Send to ${name(selected[0])}` : "Send"}
+              {sending ? "Sending…" : selected.length + chosenGroups.length > 1 ? `Send to ${selected.length + chosenGroups.length} chats` : selected.length ? `Send to ${name(selected[0]!)}` : chosenGroups.length ? `Send to ${groupTitle(chosenGroups[0]!.name, chosenGroups[0]!.members, ready.device.userId)}` : "Send"}
             </Button>
           )}
         </PopoverContent>
       </Popover>
+      {post && imageLoaded && (
+        <Suspense fallback={null}>
+          <ShareImageDialog post={post} open={imaging} onOpenChange={setImaging} />
+        </Suspense>
+      )}
       {ready && (picking || pickerLoaded) && (
         <Suspense fallback={null}>
         <NewMessageDialog

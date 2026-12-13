@@ -202,6 +202,7 @@ export function PostActions({ post, feed }: { post: Post; feed: FeedState }) {
       })()}
       <ShareButton
         target={{ kind: "post", id: post.id }}
+        post={post}
         viewerId={feed.viewerId}
         disabled={optimistic}
         onShared={() => trackFeedEvent("share", post.id)}
