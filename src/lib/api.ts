@@ -1043,6 +1043,7 @@ export const api = {
   invites: (signal?: AbortSignal) =>
     request("/api/invites", invitesSchema, "GET", undefined, signal),
   createInvite: () => request("/api/invites", inviteSchema, "POST"),
+  discardSignup: () => request("/auth/me", z.undefined(), "DELETE"),
   revokeInvite: (id: string) =>
     request(`/api/invites/${encodeURIComponent(id)}`, z.undefined(), "DELETE"),
   checkInvite: (code: string, signal?: AbortSignal) =>

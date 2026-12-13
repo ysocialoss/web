@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { ArrowLeft, ArrowRight, Bell, Check, Clock, LoaderCircle, SlidersHorizontal } from "lucide-react";
 import { PronounsField } from "@/features/profile/pronouns-field";
 import { useHandleAvailability } from "@/features/profile/use-handle-availability";
 import { enablePush, supportsPush } from "@/features/notifications/enable-push";
 import { declineNotificationPrompt } from "@/features/notifications/notification-prompt";
+import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
+import { toast } from "@/components/ui/toast-manager";
 import { usePageTitle } from "@/hooks/use-page-title";
 import { api } from "@/lib/api";
 import { AuthShell, AuthSteps, InitialAvatar } from "./auth-shell";
@@ -25,7 +27,7 @@ export function OnboardingPage({
   suggestedHandle,
   suggestedDisplayName = "",
 }: {
-  auth: Pick<AuthState, "busy" | "error" | "onboard" | "logout">;
+  auth: Pick<AuthState, "busy" | "error" | "onboard" | "logout" | "discardSignup">;
   suggestedHandle: string;
   suggestedDisplayName?: string;
 }) {
@@ -39,6 +41,8 @@ export function OnboardingPage({
   const [notify, setNotify] = useState(false);
   const [notifyNote, setNotifyNote] = useState("");
   const [picked, setPicked] = useState<boolean | null>(null);
+  const [discarding, setDiscarding] = useState(false);
+  const navigate = useNavigate();
   const title = useRef<HTMLHeadingElement>(null);
   const availability = useHandleAvailability(handle);
   const handleTaken = availability === "taken";
@@ -81,6 +85,14 @@ export function OnboardingPage({
     if (done) forgetInvite();
     else setPicked(null);
   }
+  async function discard() {
+    const done = await auth.discardSignup(() => navigate("/", { replace: true }));
+    if (!done) return false;
+    forgetInvite();
+    toast.add({ type: "success", title: "Account deleted", description: "Everything we got from your login is gone." });
+    return true;
+  }
+
   return (
     <AuthShell
       label="Set up your profile"
@@ -88,7 +100,10 @@ export function OnboardingPage({
       tone={sticker.tone}
       size={step === 2 ? "wide" : undefined}
       action={
-        <button type="button" className="ap-top-link" disabled={auth.busy} onClick={auth.logout}>Log out</button>
+        <span className="ap-top-actions">
+          <button type="button" className="ap-top-link" disabled={auth.busy} onClick={() => setDiscarding(true)}>Delete account</button>
+          <button type="button" className="ap-top-link" disabled={auth.busy} onClick={auth.logout}>Log out</button>
+        </span>
       }
     >
       <AuthSteps labels={labels} current={step + offset} />
@@ -248,6 +263,16 @@ export function OnboardingPage({
           </div>
         </>
       )}
+      <ConfirmationDialog
+        open={discarding}
+        onOpenChange={setDiscarding}
+        title="Delete your account?"
+        description="You haven't finished setting up, so this only removes what we got from your login, like your name and picture. You can sign up again any time."
+        confirmLabel="Delete account"
+        destructive
+        onConfirm={discard}
+        error={auth.error}
+      />
     </AuthShell>
   );
 }

@@ -26,6 +26,8 @@
 .ap-wordmark .site-wordmark-tint { display: none; }
 .ap-top-link { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 0.9rem; border-radius: 999px; color: var(--muted-foreground); font-weight: 600; font-size: 0.9rem; cursor: pointer; }
 .ap-top-link:hover { color: var(--foreground); background: var(--sticker-surface); }
+.ap-top-actions { display: flex; align-items: center; gap: 0.25rem; }
+
 .ap-main { display: grid; place-items: center; padding: 2.5rem 1.25rem 2rem; }
 .ap-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem 1.2rem; padding: 1rem 1.5rem calc(1.5rem + env(safe-area-inset-bottom)); font-size: 0.8rem; color: var(--muted-foreground); }
 .ap-foot a:hover { color: var(--foreground); }

@@ -73,3 +73,30 @@ test("onboarding is one page that saves the feed choice and goes straight to the
   await expect(page.getByText("You're on the waitlist.")).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
+
+test("people can delete an unfinished signup from the onboarding page", async ({ page }) => {
+  let deleted = false;
+  await page.route("**/api/**", (route) => route.fulfill({ json: {} }));
+  await page.route("**/api/profiles/*/availability", (route) => route.fulfill({ json: { available: true } }));
+  await page.route("**/auth/me", (route) => {
+    if (route.request().method() === "DELETE") {
+      deleted = true;
+      return route.fulfill({ status: 204 });
+    }
+    return route.fulfill({
+      json: deleted
+        ? { authenticated: false }
+        : { authenticated: true, needsOnboarding: true, user: null, avatarUrl: null, suggestedHandle: "dustson", suggestedDisplayName: "Dust" },
+    });
+  });
+
+  await page.goto("/onboarding");
+  await page.getByRole("button", { name: "Delete account" }).click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toContainText("You can sign up again any time.");
+  await dialog.getByRole("button", { name: "Delete account" }).click();
+  await page.waitForURL((url) => url.pathname === "/");
+  expect(deleted).toBe(true);
+  await expect(page.getByText("Account deleted")).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe("/");
+});
