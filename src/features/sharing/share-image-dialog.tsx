@@ -1,5 +1,5 @@
-import { useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Copy, Download, LoaderCircle, Share2 } from "lucide-react";
+import { useRef, useState, type CSSProperties } from "react";
+import { Copy, Download, LoaderCircle, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
@@ -8,7 +8,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import type { Post } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { ShareCard } from "./share-card";
-import { paletteName, shareFormats, shareStyles, type ShareFormatId } from "./share-card-styles";
+import { carouselSlots, paletteName, shareFormats, shareStyles, type ShareFormatId } from "./share-card-styles";
 import { canCopyImages, canShareImages, exportErrorMessage, exportScale, isCancel, type ExportAction } from "./share-export";
 
 const swatch: Record<string, string> = {
@@ -17,7 +17,7 @@ const swatch: Record<string, string> = {
   sunrise: "#ffc29a", lime: "#16db65", bubblegum: "#ff8cc6", sky: "#7cc0ff", day: "#ffffff", violet: "#8b5cf6",
 };
 
-const swipeDistance = 40;
+const swipeDistance = 48;
 
 async function render(card: HTMLElement, width: number) {
   const { domToBlob } = await import("modern-screenshot");
@@ -38,7 +38,8 @@ export function ShareImageDialog({ post, open, onOpenChange }: { post: Post; ope
   const [copyable] = useState(canCopyImages);
   const [shareable] = useState(canShareImages);
   const preview = useRef<HTMLElement | null>(null);
-  const swipe = useRef<number | null>(null);
+  const swipe = useRef<{ x: number; moved: boolean } | null>(null);
+  const [drag, setDrag] = useState(0);
   const style = shareStyles[styleIndex]!;
   const palette = style.palettes[Math.min(paletteIndex, style.palettes.length - 1)]!;
   const size = shareFormats.find(({ id }) => id === format)!;
@@ -98,26 +99,67 @@ export function ShareImageDialog({ post, open, onOpenChange }: { post: Post; ope
           <DialogTitle>Share as image</DialogTitle>
           <DialogDescription className="sr-only">Pick a style, then download or share the image.</DialogDescription>
         </DialogHeader>
-        <div className="flex items-center gap-2">
-          <Button type="button" variant="ghost" size="icon" aria-label="Previous style" onClick={() => move(-1)}><ChevronLeft /></Button>
-          <div
-            className="mx-auto flex min-w-0 flex-1 touch-pan-y justify-center"
-            onPointerDown={(event) => { swipe.current = event.clientX; }}
-            onPointerUp={(event) => {
-              const start = swipe.current;
-              swipe.current = null;
-              if (start === null || Math.abs(event.clientX - start) < swipeDistance) return;
-              move(event.clientX < start ? 1 : -1);
-            }}
-            onPointerCancel={() => { swipe.current = null; }}
-          >
-            <div className="w-full" style={{ maxWidth: `min(100%, calc(50dvh * ${size.width / size.height}))` }}>
-              <div className="overflow-hidden rounded-xl shadow-sm">
-                <ShareCard ref={preview} post={post} style={style.id} palette={palette} format={format} stats={stats} onStatsAvailable={setStatsAvailable} />
-              </div>
-            </div>
+        <div
+          className="share-carousel relative -mx-6 touch-pan-y select-none overflow-hidden py-2 outline-none"
+          data-dragging={drag !== 0 ? "" : undefined}
+          tabIndex={0}
+          aria-roledescription="carousel"
+          aria-label="Style preview"
+          onKeyDown={(event) => {
+            if (event.key === "ArrowLeft") move(-1);
+            if (event.key === "ArrowRight") move(1);
+          }}
+          onPointerDown={(event) => {
+            if (event.pointerType === "mouse" && event.button !== 0) return;
+            swipe.current = { x: event.clientX, moved: false };
+          }}
+          onPointerMove={(event) => {
+            const start = swipe.current;
+            if (!start) return;
+            const distance = event.clientX - start.x;
+            if (!start.moved && Math.abs(distance) < 6) return;
+            if (!start.moved) event.currentTarget.setPointerCapture(event.pointerId);
+            start.moved = true;
+            setDrag(distance);
+          }}
+          onPointerUp={(event) => {
+            const start = swipe.current;
+            swipe.current = null;
+            setDrag(0);
+            if (!start?.moved) return;
+            const distance = event.clientX - start.x;
+            if (Math.abs(distance) >= swipeDistance) move(distance < 0 ? 1 : -1);
+          }}
+          onPointerCancel={() => { swipe.current = null; setDrag(0); }}
+        >
+          <div className="relative mx-auto" style={{ width: `min(62%, calc(50dvh * ${size.width / size.height}))`, aspectRatio: `${size.width} / ${size.height}` }}>
+            {carouselSlots(styleIndex, shareStyles.length).map(({ index, offset }) => {
+              const entry = shareStyles[index]!;
+              const center = offset === 0;
+              return (
+                <div
+                  key={entry.id}
+                  className="share-slot absolute inset-0"
+                  data-offset={offset}
+                  style={{ "--slot-offset": offset, "--slot-drag": `${drag}px` } as CSSProperties}
+                  onClick={center ? undefined : () => move(offset)}
+                  aria-hidden={!center}
+                >
+                  <div className="overflow-hidden rounded-xl shadow-sm" inert={!center}>
+                    <ShareCard
+                      ref={center ? preview : undefined}
+                      post={post}
+                      style={entry.id}
+                      palette={center ? palette : entry.palettes[0]!}
+                      format={format}
+                      stats={stats}
+                      onStatsAvailable={center ? setStatsAvailable : undefined}
+                    />
+                  </div>
+                </div>
+              );
+            })}
           </div>
-          <Button type="button" variant="ghost" size="icon" aria-label="Next style" onClick={() => move(1)}><ChevronRight /></Button>
         </div>
         <div className="flex flex-wrap justify-center gap-1.5" role="group" aria-label="Style">
           {shareStyles.map((entry, index) => (

@@ -67,3 +67,10 @@ export function cardAvatarUrl(user: { id: string; avatarUrl: string | null }) {
   if (user.avatarUrl.startsWith("/") && !user.avatarUrl.startsWith("//")) return user.avatarUrl;
   return `/api/avatars/identity/${encodeURIComponent(user.id)}`;
 }
+
+export function carouselSlots(current: number, count: number, reach = 2) {
+  const slots: { index: number; offset: number }[] = [];
+  const span = Math.min(reach, Math.floor((count - 1) / 2));
+  for (let offset = -span; offset <= span; offset++) slots.push({ index: (current + offset + count) % count, offset });
+  return slots;
+}

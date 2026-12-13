@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cardAvatarUrl, echoLine, formatDuration, formatShareCount, normalizeWave, paletteName, pollShares, textSize } from "../src/features/sharing/share-card-styles.ts";
+import { cardAvatarUrl, carouselSlots, echoLine, formatDuration, formatShareCount, normalizeWave, paletteName, pollShares, textSize } from "../src/features/sharing/share-card-styles.ts";
 
 test("text size shrinks as the text grows and attachments raise the minimum", () => {
   assert.equal(textSize(20, false), "xl");
@@ -49,4 +49,10 @@ test("card avatars stay on the same origin", () => {
 
 test("palette names read as words", () => {
   assert.equal(paletteName("bubblegum"), "Bubblegum");
+});
+
+test("the carousel shows neighbours on both sides and wraps around", () => {
+  assert.deepEqual(carouselSlots(0, 8), [{ index: 6, offset: -2 }, { index: 7, offset: -1 }, { index: 0, offset: 0 }, { index: 1, offset: 1 }, { index: 2, offset: 2 }]);
+  assert.deepEqual(carouselSlots(1, 3).map(({ index }) => index), [0, 1, 2]);
+  assert.deepEqual(carouselSlots(0, 1), [{ index: 0, offset: 0 }]);
 });

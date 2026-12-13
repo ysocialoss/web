@@ -574,3 +574,21 @@
 .sc-body { display: contents; }
 
 .sc[data-plain] .sc-meta { display: none; }
+
+.share-carousel {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
+}
+.share-slot {
+  --slot-distance: max(var(--slot-offset), calc(var(--slot-offset) * -1));
+  transform: translateX(calc(var(--slot-offset) * 96% + var(--slot-drag))) scale(calc(1 - min(var(--slot-distance), 1) * 0.14));
+  opacity: calc(1 - min(var(--slot-distance), 1) * 0.45 - max(var(--slot-distance) - 1, 0) * 0.55);
+  z-index: calc(10 - var(--slot-distance));
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1), opacity 320ms ease, filter 320ms ease;
+  will-change: transform;
+}
+.share-slot:not([data-offset="0"]) { cursor: pointer; filter: saturate(0.85); }
+.share-carousel[data-dragging] .share-slot { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .share-slot { transition: opacity 150ms ease; }
+}
