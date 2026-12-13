@@ -108,6 +108,11 @@ const bar = (page: Page) => page.locator("[data-voice-chat-bar]");
 const fullscreen = (page: Page) => page.locator("[data-voice-chat-fullscreen]");
 const stage = (page: Page) => fullscreen(page).locator("[data-call-stage]");
 const streamTile = (page: Page) => fullscreen(page).locator(`[data-call-tile="stream:${host.id}"]`);
+const videoFilter = (page: Page) =>
+  page.evaluate((id) => {
+    const video = document.querySelector<HTMLVideoElement>(`[data-stream-video="${id}"]`);
+    return video ? getComputedStyle(video).filter : null;
+  }, host.id);
 const videoWidth = (page: Page) =>
   page.evaluate((id) => document.querySelector<HTMLVideoElement>(`[data-stream-video="${id}"]`)?.videoWidth ?? 0, host.id);
 
@@ -152,10 +157,12 @@ test("people share a screen, watch it in tiles, see viewers and go full screen",
 
     await expect.poll(() => videoWidth(b.page), { timeout: 20_000 }).toBeGreaterThan(0);
     expect(await videoWidth(b.page)).toBeLessThanOrEqual(640);
+    await expect.poll(() => videoFilter(b.page)).toMatch(/blur\(.+brightness\(0\.5\)/);
 
     await streamTile(b.page).getByRole("button", { name: "Watch Stream" }).click();
     await expect(stage(b.page)).toHaveAttribute("data-call-stage", "focus");
     await expect.poll(() => b.watching.at(-1), { timeout: 10_000 }).toEqual([host.id]);
+    await expect.poll(() => videoFilter(b.page)).toBe("none");
     await expect.poll(() => videoWidth(b.page), { timeout: 30_000 }).toBeGreaterThan(640);
 
     const own = streamTile(a.page);
@@ -203,6 +210,17 @@ test("people share a screen, watch it in tiles, see viewers and go full screen",
     await menu.locator(`[data-stop-watching="${host.id}"]`).click();
     await expect.poll(() => b.watching.at(-1), { timeout: 10_000 }).toEqual([]);
     await expect(viewers).toHaveAttribute("data-stream-viewers", "0", { timeout: 15_000 });
+    await expect(streamTile(b.page).getByRole("button", { name: "Watch Stream" })).toBeVisible();
+    await expect.poll(() => videoFilter(b.page)).toMatch(/blur/);
+
+    await streamTile(b.page).click({ position: { x: 20, y: 20 } });
+    await expect(stage(b.page)).toHaveAttribute("data-call-stage", "grid");
+    expect(b.watching.at(-1)).toEqual([]);
+    await streamTile(b.page).click({ position: { x: 20, y: 20 } });
+    await expect(stage(b.page)).toHaveAttribute("data-call-stage", "focus");
+    await expect.poll(() => b.watching.at(-1), { timeout: 10_000 }).toEqual([host.id]);
+    await expect(viewers).toHaveAttribute("data-stream-viewers", "1", { timeout: 15_000 });
+    await expect.poll(() => videoFilter(b.page)).toBe("none");
 
     await fullscreen(a.page).getByRole("button", { name: "Stop streaming" }).click();
     await expect(stage(b.page)).toHaveCount(0, { timeout: 15_000 });

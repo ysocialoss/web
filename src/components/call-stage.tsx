@@ -157,6 +157,8 @@ const PersonTile = memo(function PersonTile({ person }: { person: VoiceChatPerso
   );
 });
 
+const STREAM_KEY = "stream:";
+
 const StreamTile = memo(function StreamTile({
   stream,
   owner,
@@ -318,7 +320,11 @@ const StreamTile = memo(function StreamTile({
               muted
               playsInline
               data-stream-video={stream.ownerId}
-              className="size-full bg-black object-contain"
+              data-stream-preview={watched ? undefined : ""}
+              className={cn(
+                "size-full bg-black object-contain transition-[filter,scale] duration-300 motion-reduce:transition-none",
+                !watched && "scale-110 blur-lg brightness-50",
+              )}
             />
           </div>
         </div>
@@ -336,8 +342,7 @@ const StreamTile = memo(function StreamTile({
           className="absolute inset-0 m-auto h-9 w-fit rounded-md bg-black/55 px-4 text-white backdrop-blur-sm hover:bg-black/70"
           onClick={(event) => {
             event.stopPropagation();
-            toggleWatch(stream.ownerId, true);
-            onFocus(`stream:${stream.ownerId}`);
+            onFocus(`${STREAM_KEY}${stream.ownerId}`);
           }}
         >
           Watch Stream
@@ -553,8 +558,21 @@ export default function CallStage({
   const ref = useRef<HTMLDivElement>(null);
   const { width, height } = useSize(ref);
   const [focused, setFocused] = useState<string | null>(null);
-  const toggle = useCallback((key: string) => setFocused((current) => (current === key ? null : key)), []);
-  const focusOn = useCallback((key: string) => setFocused(key), []);
+  const focusedNow = useRef(focused);
+  useEffect(() => {
+    focusedNow.current = focused;
+  }, [focused]);
+  const focusOn = useCallback((key: string) => {
+    if (key.startsWith(STREAM_KEY)) toggleWatch(key.slice(STREAM_KEY.length), true);
+    setFocused(key);
+  }, []);
+  const toggle = useCallback(
+    (key: string) => {
+      if (focusedNow.current === key) setFocused(null);
+      else focusOn(key);
+    },
+    [focusOn],
+  );
   const [menu, setMenu] = useState<string | null>(null);
   const changeMenu = useCallback((key: string, open: boolean) => setMenu((current) => (open ? key : current === key ? null : current)), []);
   const [aspects, setAspects] = useState<Record<string, number>>({});
@@ -570,7 +588,7 @@ export default function CallStage({
   }, [chat.people, chat.streams]);
   const tiles: Tile[] = [
     ...chat.streams.map((stream): Tile => ({
-      key: `stream:${stream.ownerId}`,
+      key: `${STREAM_KEY}${stream.ownerId}`,
       kind: "stream",
       stream,
       owner: people.get(stream.ownerId),
