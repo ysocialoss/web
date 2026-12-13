@@ -37,6 +37,7 @@
     "linkifyjs": "^4.4.0",
     "livekit-client": "^2.25.0",
     "lucide-react": "^1.70.0",
+    "modern-screenshot": "^4.7.0",
     "motion": "^12.43.0",
     "react": "^19.3.1",
     "react-audio-visualize": "^1.2.0",
