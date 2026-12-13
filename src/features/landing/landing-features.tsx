@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { ArrowRight, ShieldCheck, Users } from "lucide-react";
 import { ShareCard } from "@/features/sharing/share-card";
 import type { Post } from "@/lib/api";
-import { openLoginPrompt } from "@/features/auth/login-prompt";
+import { loginPageHref } from "@/features/auth/login-prompt";
 import { waveHeights } from "./landing-scroll";
 
 export const GITHUB_URL = "https://github.com/ysocialoss";
@@ -165,14 +165,9 @@ export const rightFeatures: Feature[] = [
       <div className="gl-card gl-card-cta sticker-cut" data-tone="lime">
         <h3>Vibing with it?</h3>
         <p>Your handle is waiting.</p>
-        <button
-          type="button"
-          className="sticker-button sticker-cut"
-          aria-haspopup="dialog"
-          onClick={(event) => openLoginPrompt("join", { opener: event.currentTarget })}
-        >
+        <Link to={loginPageHref("join")} className="sticker-button sticker-cut">
           Get your handle
-        </button>
+        </Link>
       </div>
     ),
   },

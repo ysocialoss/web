@@ -10,11 +10,13 @@ export function PronounsField({
   onChange,
   disabled,
   required,
+  hideLabel,
 }: {
   value: string;
   onChange: (value: string) => void;
   disabled?: boolean;
   required?: boolean;
+  hideLabel?: boolean;
 }) {
   const id = useId();
   const [recommendations, setRecommendations] = useState<Recommendations>();
@@ -49,7 +51,7 @@ export function PronounsField({
 
   return (
     <div className="space-y-3">
-      <label htmlFor={id} className="block text-sm font-medium">
+      <label htmlFor={id} className={hideLabel ? "sr-only" : "block text-sm font-medium"}>
         Pronouns
       </label>
       <Autocomplete.Root

@@ -57,6 +57,7 @@ import {
   rememberProfile,
 } from "@/features/feed/optimistic-actions";
 import type { Session } from "@/lib/shared-types";
+import { loginPageHref } from "@/features/auth/login-prompt";
 
 function orderPinned(posts: Post[]) {
   return [
@@ -425,10 +426,10 @@ export function ProfilePage({
                 </Button>
               ) : (
                 <Button
-                  render={<a href="/auth/login" />}
+                  render={<Link to={loginPageHref("follow")} />}
                   nativeButton={false}
                   size="sm"
-                  aria-label="Sign in to follow"
+                  aria-label="Log in to follow"
                 >
                   <UserPlus />
                   Follow

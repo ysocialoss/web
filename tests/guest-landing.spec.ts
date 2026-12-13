@@ -38,13 +38,14 @@ test("guests get the landing page with the real feed and a sticker login prompt"
   await expect(page.getByText("Hello from the feed")).toBeAttached();
   await expect(page.getByRole("navigation", { name: "Main navigation" })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Join ysocial" }).click({ force: true });
-  const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("heading", { name: "Grab your handle" })).toBeVisible();
-  await expect(dialog.locator(".login-prompt-text")).toHaveCount(0);
-  await expect(dialog.getByRole("link", { name: "Log in with CNS" })).toHaveAttribute("href", "/auth/login");
-  await dialog.getByRole("button", { name: "Nah, just looking" }).click();
-  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Join ysocial" })).toHaveAttribute("href", "/login?from=join");
+  await expect(page.getByRole("link", { name: "Log in", exact: true })).toHaveAttribute("href", "/login?from=login");
+  await page.getByRole("link", { name: "Get your handle" }).first().click({ force: true });
+  await page.waitForURL((url) => url.pathname === "/login" && url.searchParams.get("from") === "join");
+  await expect(page.getByRole("heading", { name: "Grab your handle" })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.goBack();
+  await expect(page.getByRole("heading", { level: 1, name: "Say why" })).toBeVisible();
 
   await page.locator(".content-scroll").evaluate((scroller) => {
     scroller.style.scrollBehavior = "auto";
@@ -53,6 +54,7 @@ test("guests get the landing page with the real feed and a sticker login prompt"
   await page.getByRole("button", { name: "Like post" }).first().click();
   await expect(page.getByRole("dialog").getByRole("heading", { name: "Show some love" })).toBeVisible();
   await expect(page.getByRole("dialog")).toContainText("Make an account to like posts.");
+  await expect(page.getByRole("dialog").getByRole("link", { name: "Log in or register" })).toHaveAttribute("href", "/login?from=like");
 });
 
 test("signed-in people keep the plain feed", async ({ page }) => {

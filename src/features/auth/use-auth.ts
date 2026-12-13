@@ -273,9 +273,15 @@ export function useAuth() {
       }
       setWelcomeUserId(undefined);
     },
-    onboard: (handle: string, pronouns: string, displayName: string) => act(async () => {
+    onboard: (
+      handle: string,
+      pronouns: string,
+      displayName: string,
+      after?: (userId: string) => Promise<void>,
+    ) => act(async () => {
       const user: User = await AuthApi.onboard(handle, pronouns, displayName);
       rememberPendingApproval(user.id);
+      await after?.(user.id);
     }),
     logout,
   };

@@ -1,6 +1,6 @@
-import { useState } from "react";
-import { Link, useLocation } from "react-router";
-import { BadgeCheck, Clock, RotateCcw } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Link, Navigate, useLocation } from "react-router";
+import { Clock, RotateCcw } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { IconButton } from "@/components/ui/icon-button";
 import { Button } from "@/components/ui/button";
@@ -10,9 +10,8 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
-  DialogFooter,
 } from "@/components/ui/dialog";
-import { Onboarding } from "./onboarding";
+import { toast } from "@/components/ui/toast-manager";
 import { AccountGates, ModerationNoticeBanner } from "@/features/legal/account-gates";
 import type { AuthState } from "./use-auth";
 
@@ -21,10 +20,10 @@ export function ApprovalBanner() {
     <Alert className="flex shrink-0 items-center justify-center gap-2 rounded-none border-x-0 border-t-0 py-1.5">
       <AlertTitle className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
         <Clock className="size-4" aria-hidden="true" />
-        Awaiting approval
+        You're on the waitlist.
       </AlertTitle>
       <AlertDescription className="hidden whitespace-nowrap sm:block">
-        You can browse while your account is reviewed.
+        Look around, we'll let you know when you're in.
       </AlertDescription>
     </Alert>
   );
@@ -33,12 +32,16 @@ export function ApprovalBanner() {
 export function Account({ auth }: { auth: AuthState }) {
   const { session } = auth;
   const location = useLocation();
-  const signInError = location.pathname === "/login"
-    ? new URLSearchParams(location.search).get("error")
-    : null;
+  const { showApprovalWelcome, dismissApprovalWelcome } = auth;
+  useEffect(() => {
+    if (!showApprovalWelcome) return;
+    toast.add({ type: "success", title: "You're in!", description: "You're off the waitlist. Go say hi." });
+    dismissApprovalWelcome();
+  }, [showApprovalWelcome, dismissApprovalWelcome]);
   const onLegalPage = ["/legal/", "/contact", "/report"].some((prefix) => location.pathname.startsWith(prefix));
+  const onAuthPage = location.pathname === "/onboarding" || location.pathname.startsWith("/invite/");
   if (session?.authenticated && session.needsOnboarding && !onLegalPage) {
-    return <Onboarding auth={auth} suggestedHandle={session.suggestedHandle} suggestedDisplayName={session.suggestedDisplayName} />;
+    return onAuthPage ? null : <Navigate to="/onboarding" replace />;
   }
   const ban = session?.authenticated && !session.needsOnboarding ? session.ban : null;
   const userId = session?.authenticated && !session.needsOnboarding ? session.user.id : null;
@@ -51,25 +54,6 @@ export function Account({ auth }: { auth: AuthState }) {
       {gates}
       {userId && <ModerationNoticeBanner userId={userId} />}
       {ban && <BanNotice key={ban.at} ban={ban} />}
-      {auth.showApprovalWelcome && (
-        <Dialog open onOpenChange={(open) => { if (!open) auth.dismissApprovalWelcome(); }}>
-          <DialogContent className="gap-6 sm:max-w-md">
-            <DialogHeader className="items-center gap-3 px-3 pt-4 text-center">
-              <span className="grid size-12 place-items-center rounded-full bg-muted">
-                <BadgeCheck aria-hidden="true" className="size-7" />
-              </span>
-              <DialogTitle className="text-2xl font-semibold">Welcome to ysocial</DialogTitle>
-              <DialogDescription className="max-w-xs text-balance leading-relaxed">
-                <span className="mb-1 block font-medium text-foreground">You just got verified!</span>
-                You’re off the waitlist. Share your first post, reply to someone in the feed, or make your profile your own.
-              </DialogDescription>
-            </DialogHeader>
-            <DialogFooter>
-              <Button onClick={auth.dismissApprovalWelcome}>Continue</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      )}
       {auth.error && (
         <div className="flex items-center justify-between gap-2">
           <p role="alert" className="text-sm text-destructive">
@@ -80,13 +64,6 @@ export function Account({ auth }: { auth: AuthState }) {
           </IconButton>
         </div>
       )}
-      {signInError !== null && (
-          <p role="alert" className="text-sm text-destructive">
-            {signInError === "account_banned" ? "This account is banned."
-              : signInError === "account_deleted" ? "This account was removed."
-                : "Sign-in failed. Try signing in again."}
-          </p>
-        )}
     </section>
   );
 }

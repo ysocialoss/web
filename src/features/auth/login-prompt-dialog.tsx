@@ -4,7 +4,7 @@ import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { Mic, SlidersHorizontal, Users, X } from "lucide-react";
 import "@/features/landing/sticker.css";
 import "./login-prompt.css";
-import { closeLoginPrompt, readLoginPrompt, subscribeLoginPrompt, type LoginPrompt } from "./login-prompt";
+import { closeLoginPrompt, loginPageHref, readLoginPrompt, subscribeLoginPrompt, type LoginPrompt } from "./login-prompt";
 
 export function LoginPromptDialog() {
   const prompt = useSyncExternalStore(subscribeLoginPrompt, readLoginPrompt, () => null);
@@ -38,9 +38,15 @@ export function LoginPromptDialog() {
               <li><Mic aria-hidden="true" />Voice posts</li>
               <li><Users aria-hidden="true" />Your friends</li>
             </ul>
-            <a ref={login} href="/auth/login" className="sticker-button sticker-cut login-prompt-go" data-size="lg">
-              Log in with CNS
-            </a>
+            <Link
+              ref={login}
+              to={content ? loginPageHref(content.kind, content.name) : "/login"}
+              className="sticker-button sticker-cut login-prompt-go"
+              data-size="lg"
+              onClick={closeLoginPrompt}
+            >
+              Log in or register
+            </Link>
             <DialogPrimitive.Close className="login-prompt-later">Nah, just looking</DialogPrimitive.Close>
             <p className="login-prompt-legal">
               By signing up you confirm that you are at least 16 and accept the{" "}

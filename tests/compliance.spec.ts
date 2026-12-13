@@ -124,9 +124,9 @@ test("the contact form sends a message and a filled honeypot is passed along", a
 test("nothing is tracked until the feed choice is made, and keeping it off is saved", async ({ page }) => {
   const calls = await setup(page, { feedChoiceNeeded: true });
   await page.goto("/");
-  const dialog = page.getByRole("dialog", { name: "Personalize your feed?" });
+  const dialog = page.getByRole("dialog", { name: "Your feed, your call" });
   await expect(dialog).toBeVisible();
-  await expect(dialog).toContainText("Which posts appeared on your screen");
+  await expect(dialog).toContainText("Posts you see and open");
   await page.waitForTimeout(1200);
   await page.evaluate(() => {
     Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
@@ -134,7 +134,7 @@ test("nothing is tracked until the feed choice is made, and keeping it off is sa
   });
   await page.waitForTimeout(300);
   expect(calls.filter((call) => call.path === "events")).toHaveLength(0);
-  await dialog.getByRole("button", { name: "Keep off" }).click();
+  await dialog.getByRole("button", { name: "Keep it simple" }).click();
   await expect.poll(() => calls.find((call) => call.path === "preferences")?.body).toEqual({ personalize: false });
 });
 

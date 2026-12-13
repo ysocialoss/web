@@ -60,7 +60,7 @@ test.describe("mobile onboarding", () => {
     await page.goto("/onboarding");
     await page.getByRole("button", { name: "Continue", exact: true }).tap();
     await expect(
-      page.getByRole("heading", { name: "What are your pronouns?" }),
+      page.getByRole("heading", { name: "Make it yours" }),
     ).toBeVisible();
     await expect(page.getByRole("button", { name: "Back" })).toBeInViewport({
       ratio: 1,
@@ -163,26 +163,22 @@ test("onboarding and profile editing save suggested and custom pronouns", async 
   const next = page.getByRole("button", { name: "Continue", exact: true });
   const handle = page.getByRole("textbox", { name: "Handle" });
   await expect(
-    page.getByRole("heading", { name: "Choose your handle" }),
+    page.getByRole("heading", { name: "Pick your handle" }),
   ).toBeVisible();
   await handle.fill("taken_handle");
-  await expect(page.getByText("That handle is already taken.")).toBeVisible();
+  await expect(page.getByText("Someone got there first. Try another one.")).toBeVisible();
   await expect(next).toBeDisabled();
   await handle.fill(user.handle);
   await next.click();
   await expect(
-    page.getByRole("heading", { name: "What are your pronouns?" }),
+    page.getByRole("heading", { name: "Make it yours" }),
   ).toBeFocused();
   expect(profileCreations).toBe(0);
 
-  const create = page.getByRole("button", { name: "Create profile" });
-  await expect(next).toBeDisabled();
-  const skip = page.getByRole("checkbox", {
-    name: "Leave pronouns off my profile",
-  });
-  await skip.check();
+  await expect(page.getByRole("button", { name: "Skip", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(next).toBeEnabled();
-  await skip.uncheck();
+  await page.getByRole("button", { name: "Something else" }).click();
+  await expect(next).toBeDisabled();
 
   const field = page.getByRole("combobox", { name: "Pronouns" });
   const createPosition = await next.boundingBox();
@@ -207,17 +203,12 @@ test("onboarding and profile editing save suggested and custom pronouns", async 
   await expect(field).toHaveValue("hän");
   expect(profileCreations).toBe(0);
   await next.click();
-  await expect(page.getByRole("heading", { name: "Almost done" })).toBeVisible();
-  await expect(create).toBeDisabled();
-  await page.getByRole("checkbox", { name: "I am at least 16 years old." }).check();
-  await expect(create).toBeDisabled();
-  await page.getByRole("checkbox", { name: /I accept the Terms of use/ }).check();
-  await create.click();
-  await expect(create).toBeHidden();
-  expect(profileCreations).toBe(1);
+  await expect(page.getByRole("heading", { name: "Your feed, your call" })).toBeVisible();
+  await page.getByRole("button", { name: /Keep it simple/ }).click();
+  await expect.poll(() => profileCreations).toBe(1);
+  await page.waitForURL((url) => url.pathname === "/");
 
-  await page.waitForURL(`**/@${user.handle}`);
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.goto(`/@${user.handle}`);
   await expect(page.getByText("hän", { exact: true })).toBeVisible();
   const edit = page.getByRole("button", { name: "Edit profile", exact: true });
   const done = page.getByRole("button", { name: "Done", exact: true });

@@ -42,6 +42,7 @@ import { countLabel, useDmUnread } from "@/features/dms/dm-unread";
 import { MessagesBadge } from "@/features/dms/call-badge";
 import type { AuthState } from "./use-auth";
 import { useSessionHint } from "./session-hint";
+import { loginPageHref } from "./login-prompt";
 import {
   ADVENT_DOORS,
   adventDay,
@@ -377,7 +378,7 @@ function SignedOutCard({
         <p className="text-xs text-muted-foreground">
           {needsOnboarding
             ? "Choose a handle to finish setting up your profile."
-            : "Sign in with your CNS account to post, reply and follow people."}
+            : "Log in to post, reply and follow people."}
         </p>
       </div>
       {needsOnboarding ? (
@@ -392,11 +393,11 @@ function SignedOutCard({
       ) : (
         <Button
           className="h-9 w-full max-md:h-11"
-          render={<a href="/auth/login" />}
+          render={<Link to={loginPageHref("login")} onClick={onNavigate} />}
           nativeButton={false}
         >
           <LogIn />
-          Log in with CNS
+          Log in or register
         </Button>
       )}
     </div>

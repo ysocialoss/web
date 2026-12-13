@@ -91,6 +91,7 @@ import {
 import { cn } from "@/lib/utils";
 import { AuthApi } from "@ysocialoss/shared";
 import type { NamePaintPreference, Session } from "@/lib/shared-types";
+import { loginPageHref } from "@/features/auth/login-prompt";
 
 type SignedInUser = Extract<Session, { needsOnboarding: false }>["user"];
 
@@ -158,8 +159,8 @@ export function AccountSettingsModal({
       <Notice
         title="Sign in to manage your account"
         action={
-          <Button render={<a href="/auth/login" />} nativeButton={false}>
-            Log in with CNS
+          <Button render={<Link to={loginPageHref("login")} />} nativeButton={false}>
+            Log in or register
           </Button>
         }
       />

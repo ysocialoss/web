@@ -40,6 +40,7 @@ async function verifyAccount(userId: string, signal?: AbortSignal) {
 }
 
 import { BannerFrame, FRAME_SPACE, useCosmetics } from "@/features/advent/cosmetics";
+import { loginPageHref } from "@/features/auth/login-prompt";
 
 export function ProfileCard({
   session,
@@ -260,9 +261,9 @@ export function ProfileCard({
             <h2 id="profile-heading" className="text-sm font-semibold">
               Welcome to ysocial
             </h2>
-            <a className="text-sm underline" href="/auth/login">
-              Sign in with CNS
-            </a>
+            <Link className="text-sm underline" to={loginPageHref("login")}>
+              Log in or register
+            </Link>
           </>
         )}
       </div>

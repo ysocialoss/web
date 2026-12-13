@@ -9,12 +9,16 @@ export type LoginPromptKind =
   | "join"
   | "follow"
   | "login"
-  | "profile";
+  | "profile"
+  | "invite";
+
+const kinds: readonly LoginPromptKind[] = ["like", "reply", "repost", "quote", "vote", "voice", "post", "join", "follow", "login", "profile", "invite"];
 
 export type LoginPrompt = {
   kind: LoginPromptKind;
   title: string;
   description: string;
+  name?: string;
   opener: HTMLElement | null;
 };
 
@@ -45,7 +49,23 @@ export function loginPromptCopy(kind: LoginPromptKind, name?: string) {
       return { title: "This could be you", description: "Make an account to get your own profile." };
     case "join":
       return { title: "Grab your handle", description: "" };
+    case "invite":
+      return { title: "Skip the line", description: "Join ysocial without waiting in the waitlist." };
   }
+}
+
+export function loginPageHref(kind: LoginPromptKind, name?: string) {
+  const query = new URLSearchParams({ from: kind });
+  if (name) query.set("name", name);
+  return `/login?${query}`;
+}
+
+export function readLoginIntent(search: string) {
+  const query = new URLSearchParams(search);
+  const from = query.get("from");
+  const kind = kinds.find((item) => item === from) ?? "login";
+  const name = query.get("name")?.slice(0, 80) || undefined;
+  return { kind, name, ...loginPromptCopy(kind, name) };
 }
 
 let current: LoginPrompt | null = null;
@@ -59,6 +79,7 @@ export function openLoginPrompt(kind: LoginPromptKind, options: { name?: string;
   const opener = options.opener ?? (typeof document === "undefined" ? null : document.activeElement);
   current = {
     kind,
+    name: options.name,
     ...loginPromptCopy(kind, options.name),
     opener: opener && "focus" in opener ? (opener as HTMLElement) : null,
   };

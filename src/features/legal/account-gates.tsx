@@ -13,6 +13,7 @@ import {
 import { api, errorMessage } from "@/lib/api";
 import type { AuthState } from "@/features/auth/use-auth";
 import { AuthApi } from "@ysocialoss/shared";
+import { FeedDataLists } from "@/features/auth/feed-data-lists";
 
 export const collectedFeedData = [
   { en: "Which posts appeared on your screen and roughly how long they stayed visible", de: "Welche Beiträge auf deinem Bildschirm erschienen und wie lange sie ungefähr sichtbar waren" },
@@ -42,38 +43,24 @@ export function FeedChoiceDialog({ onDone }: { onDone: () => void }) {
     <Dialog open onOpenChange={(_open, details) => details.cancel()}>
       <DialogContent showCloseButton={false} className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
         <DialogHeader className="gap-2">
-          <DialogTitle className="text-xl font-semibold">Personalize your feed?</DialogTitle>
+          <DialogTitle className="text-xl font-semibold">Your feed, your call</DialogTitle>
           <DialogDescription className="leading-relaxed">
-            ysocial is learning to suggest posts you will like. If you turn this on, we record how you use the
-            feed on ysocial, only to make your feed better. Nothing from other websites or apps is used, and nothing
-            is used for advertising, sold or passed to third parties.
+            We can tune your feed to what you're into. Here's the whole deal.
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-3 text-sm">
-          <p className="font-medium">What is recorded</p>
-          <ul className="list-disc space-y-1.5 pl-5 text-muted-foreground">
-            {collectedFeedData.map((item) => <li key={item.en}>{item.en}</li>)}
-          </ul>
-          <p className="text-muted-foreground">
-            Viewing data is deleted after 180 days, interactions after 12 months. You can change your choice or clear
-            everything at any time in Settings, Privacy and safety. Turning this on also uses your earlier likes,
-            reposts, saves, replies, quotes and follows as starting signals.
-          </p>
-          <p className="text-muted-foreground">
-            Legal basis: your consent (Art. 6(1)(a) GDPR), which you can withdraw at any time. Details are in the{" "}
-            <Link to="/legal/privacy" target="_blank" className="underline underline-offset-4">privacy policy</Link> and on{" "}
-            <Link to="/legal/feed" target="_blank" className="underline underline-offset-4">how the feed works</Link>.
-          </p>
-        </div>
+        <FeedDataLists />
+        <p className="text-xs text-muted-foreground">
+          Details in the <Link to="/legal/privacy?lang=en" target="_blank" className="underline underline-offset-4">privacy policy</Link>.
+        </p>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <DialogFooter className="gap-2">
           <Button variant="outline" disabled={busy !== null} onClick={() => void choose(false)}>
             {busy === "off" && <LoaderCircle aria-hidden="true" className="animate-spin" />}
-            Keep off
+            Keep it simple
           </Button>
           <Button disabled={busy !== null} onClick={() => void choose(true)}>
             {busy === "on" && <LoaderCircle aria-hidden="true" className="animate-spin" />}
-            Turn on
+            Tune it for me
           </Button>
         </DialogFooter>
       </DialogContent>
