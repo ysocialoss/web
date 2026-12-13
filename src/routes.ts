@@ -2,6 +2,10 @@ import type { ComponentProps } from "react";
 import { matchPath } from "react-router";
 import { lazyRoute } from "@/lib/lazy-route";
 
+export const GuestLanding = lazyRoute<
+  ComponentProps<typeof import("@/features/landing/guest-landing").GuestLanding>
+>(() => import("@/features/landing/guest-landing").then((m) => ({ default: m.GuestLanding })));
+
 export const ProfilePage = lazyRoute<
   ComponentProps<typeof import("@/features/profile/profile").ProfilePage>
 >(() => import("@/features/profile/profile").then((m) => ({ default: m.ProfilePage })));
