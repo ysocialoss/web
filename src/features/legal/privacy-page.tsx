@@ -2,7 +2,7 @@ import { LegalLayout } from "./legal-layout";
 import { useOperator } from "./use-operator";
 import { collectedFeedData } from "./account-gates";
 
-export const privacyVersion = "2026-12-12";
+export const privacyVersion = "2026-12-13";
 
 const storageKeys = [
   { key: "theme, branding", de: "Gewähltes Farbschema und Logo", en: "Chosen colour scheme and logo" },
@@ -29,6 +29,7 @@ const retention = [
   { de: "Vom Bildfilter markierte Uploads", en: "Uploads flagged by the image filter", value: { de: "7 Tage", en: "7 days" } },
   { de: "Kontaktnachrichten", en: "Contact messages", value: { de: "3 Monate nach Bearbeitung, unbearbeitet 12 Monate", en: "3 months after handling, 12 months if unhandled" } },
   { de: "Sitzungen", en: "Sessions", value: { de: "Bis zur Abmeldung, höchstens 30 Tage", en: "Until you log out, at most 30 days" } },
+  { de: "Angefangene Anmeldungen ohne Profil", en: "Unfinished signups without a profile", value: { de: "30 Tage nach der letzten Anmeldung", en: "30 days after the last sign-in" } },
 ];
 
 const hashMatchingRetention = { de: "Hinweise auf Missbrauchsdarstellungen (nur Prüfsumme und Metadaten)", en: "Child sexual abuse material incidents (hash and metadata only)", value: { de: "12 Monate oder solange ein Verfahren läuft", en: "12 months or while proceedings are ongoing" } };
@@ -53,7 +54,7 @@ export function PrivacyPage() {
           <p>Datenschutzanfragen: {mail}. Ein Datenschutzbeauftragter ist nicht benannt, weil die gesetzlichen Voraussetzungen (Art. 37 DSGVO, § 38 BDSG) nicht vorliegen.</p>
 
           <h2>2. Anmeldung über CNS</h2>
-          <p>Die Anmeldung erfolgt über CNS, den Login-Dienst desselben Betreibers. Dabei erhalten wir eine pseudonyme Kennung, Benutzername, Name und Profilbild aus deinem CNS-Konto (Scopes <code>openid profile</code>). Die Zugangstoken werden verschlüsselt gespeichert und beim Abmelden oder Löschen widerrufen. Rechtsgrundlage: Vertragserfüllung (Art. 6 Abs. 1 lit. b DSGVO).</p>
+          <p>Die Anmeldung erfolgt über CNS, den Login-Dienst desselben Betreibers. Dabei erhalten wir eine pseudonyme Kennung, Benutzername, Name und Profilbild aus deinem CNS-Konto (Scopes <code>openid profile</code>). Die Zugangstoken werden verschlüsselt gespeichert und beim Abmelden oder Löschen widerrufen. Rechtsgrundlage: Vertragserfüllung (Art. 6 Abs. 1 lit. b DSGVO). Brichst du die Einrichtung nach der Anmeldung ab, bleiben nur diese Angaben gespeichert. Du kannst sie auf der Einrichtungsseite mit „Delete account“ sofort entfernen; ohne Anmeldung löschen wir sie nach 30 Tagen automatisch.</p>
 
           <h2>3. Konto, Profil und Inhalte</h2>
           <p>Wir speichern Handle, Anzeigename, Bio, Pronomen, Avatar, Banner, Beiträge, Antworten, Umfragen, Sprachnachrichten, Bilder sowie Likes, Reposts, Lesezeichen, Follows und Blockierungen. Öffentliche Beiträge und Profile sind für alle sichtbar. Du musst keinen echten Namen verwenden; Pseudonyme sind ausdrücklich erlaubt (§ 19 TDDDG). Neue Konten werden manuell von einer Warteliste freigeschaltet. Die Warteliste dient dazu, Missbrauch zu verhindern und das Wachstum von ysocial in der Beta-Phase gesund zu halten. Wenn du jemanden einlädst oder über einen Einladungslink beitrittst, speichern wir, welches Konto die Einladung erstellt und welches sie eingelöst hat, bis zur Löschung des Kontos, damit das Einladungslimit nicht umgangen werden kann. Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO.</p>
@@ -142,7 +143,7 @@ export function PrivacyPage() {
           <p>Privacy requests: {mail}. No data protection officer is appointed because the legal requirements (Art. 37 GDPR, § 38 BDSG) are not met.</p>
 
           <h2>2. Signing in with CNS</h2>
-          <p>You sign in through CNS, the login service run by the same operator. We receive a pseudonymous identifier, username, name and profile picture from your CNS account (scopes <code>openid profile</code>). Access tokens are stored encrypted and revoked when you log out or delete your account. Legal basis: performance of a contract (Art. 6(1)(b) GDPR).</p>
+          <p>You sign in through CNS, the login service run by the same operator. We receive a pseudonymous identifier, username, name and profile picture from your CNS account (scopes <code>openid profile</code>). Access tokens are stored encrypted and revoked when you log out or delete your account. Legal basis: performance of a contract (Art. 6(1)(b) GDPR). If you sign in but don't finish setting up, only these details are kept. You can remove them right away with "Delete account" on the setup page, and we delete them automatically after 30 days without a sign-in.</p>
 
           <h2>3. Account, profile and content</h2>
           <p>We store your handle, display name, bio, pronouns, avatar, banner, posts, replies, polls, voice notes and images, as well as likes, reposts, bookmarks, follows and blocks. Public posts and profiles are visible to everyone. You never need to use your real name; pseudonyms are explicitly allowed (§ 19 TDDDG). New accounts are approved manually from a waitlist. The waitlist exists to prevent abuse and to support healthy growth of ysocial during its beta phase. If you invite someone or join through an invite link, we store which account created the invite and which account redeemed it, until the account is deleted; invites are kept until the account is deleted, so that the invite limit cannot be reset. Legal basis: Art. 6(1)(b) GDPR.</p>
