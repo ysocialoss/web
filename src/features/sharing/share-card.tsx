@@ -1,8 +1,8 @@
-import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import "./share-card.css";
 import { gifMediaUrl, postImageUrl, songCoverUrl, type Post } from "@/lib/api";
 import {
-  formatDuration, formatShareCount, normalizeWave, pollShares, textSize, textSizes,
+  cardAvatarUrl, echoLine, formatDuration, formatShareCount, normalizeWave, pollShares, songProgress, textSize, textSizes,
   type ShareFormatId, type ShareStyleId,
 } from "./share-card-styles";
 
@@ -17,12 +17,19 @@ export function fitCard(card: HTMLElement, size: string) {
   card.dataset.size = size;
   delete card.dataset.compact;
   card.style.removeProperty("--sc-lines");
-  if (!card.querySelector(".sc-frame")) return;
+  if (!card.querySelector(".sc-frame")) return markClamped(card);
   if (overflowing(card)) card.dataset.compact = "";
   let level = textSizes.indexOf(size as (typeof textSizes)[number]);
   while (overflowing(card) && level < textSizes.length - 1) card.dataset.size = textSizes[++level]!;
   let lines = parseInt(getComputedStyle(card).getPropertyValue("--sc-lines"), 10);
   while (overflowing(card) && lines > 2) card.style.setProperty("--sc-lines", String(--lines));
+  markClamped(card);
+}
+
+export function markClamped(card: HTMLElement) {
+  for (const text of card.querySelectorAll<HTMLElement>(".sc-text, .sc-quote p")) {
+    text.toggleAttribute("data-clamped", text.scrollHeight > text.clientHeight + 1);
+  }
 }
 
 function rich(text: string): ReactNode[] {
@@ -49,7 +56,7 @@ function Attachment({ post }: { post: Post }) {
       <div className="sc-song">
         <div className="sc-disc">{cover && <img src={cover} alt="" />}</div>
         <div className="sc-track"><span className="sc-track-title">{song.title}</span><span className="sc-track-artist">{song.artist}</span></div>
-        <div className="sc-progress"><span>0:00</span><span className="sc-bar"><i style={{ "--sc-at": "0%" } as Cssvars} /></span><span>{formatDuration(song.duration)}</span></div>
+        <div className="sc-progress"><span>{formatDuration(song.duration * songProgress)}</span><span className="sc-bar"><i style={{ "--sc-at": `${songProgress * 100}%` } as Cssvars} /></span><span>{formatDuration(song.duration)}</span></div>
       </div>
     );
   }
@@ -107,13 +114,24 @@ function kindOf(post: Post) {
   return "text";
 }
 
-export function ShareCard({ post, style, palette, format, stats, fitKey, ref }: {
+function AuthorAvatar({ url, name }: { url: string | null; name: string }) {
+  const [failed, setFailed] = useState(false);
+  if (!url || failed) return <span className="sc-avatar sc-initials">{name.slice(0, 1)}</span>;
+  return <img className="sc-avatar" src={url} alt="" onError={() => setFailed(true)} />;
+}
+
+function metaShown(card: HTMLElement) {
+  const meta = card.querySelector<HTMLElement>(".sc-meta");
+  return !!meta && getComputedStyle(meta).display !== "none";
+}
+
+export function ShareCard({ post, style, palette, format, stats, onStatsAvailable, ref }: {
   post: Post;
   style: ShareStyleId;
   palette: string;
   format: ShareFormatId;
   stats: boolean;
-  fitKey?: string;
+  onStatsAvailable?: (available: boolean) => void;
   ref?: React.Ref<HTMLElement>;
 }) {
   const own = useRef<HTMLElement | null>(null);
@@ -122,12 +140,19 @@ export function ShareCard({ post, style, palette, format, stats, fitKey, ref }: 
   useLayoutEffect(() => {
     const card = own.current;
     if (!card) return;
-    fitCard(card, size);
-    const refit = () => fitCard(card, size);
+    const fit = () => {
+      delete card.dataset.plain;
+      fitCard(card, size);
+      onStatsAvailable?.(metaShown(card));
+      if (stats) return;
+      card.dataset.plain = "";
+      fitCard(card, size);
+    };
+    fit();
     const images = [...card.querySelectorAll("img")].filter((image) => !image.complete);
-    images.forEach((image) => image.addEventListener("load", refit, { once: true }));
-    return () => images.forEach((image) => image.removeEventListener("load", refit));
-  }, [post, style, palette, format, stats, size, fitKey]);
+    images.forEach((image) => image.addEventListener("load", fit, { once: true }));
+    return () => images.forEach((image) => image.removeEventListener("load", fit));
+  }, [post, style, palette, format, stats, size, onStatsAvailable]);
   const date = new Intl.DateTimeFormat(undefined, { year: "numeric", month: "short", day: "numeric" }).format(new Date(post.createdAt));
   const name = post.author.displayName.trim() || post.author.handle;
   const setRef = (node: HTMLElement | null) => {
@@ -137,19 +162,17 @@ export function ShareCard({ post, style, palette, format, stats, fitKey, ref }: 
   };
   return (
     <article ref={setRef} className="sc" data-style={style} data-palette={palette} data-format={format} data-size={size} data-kind={kind} data-plain={stats ? undefined : ""}>
-      <div className="sc-bg" />
-      <div className="sc-echo" aria-hidden="true">{Array.from({ length: 7 }, (_, index) => <span key={index}>{name} {name}</span>)}</div>
+      <div className="sc-bg"><span className="sc-art" /></div>
+      <div className="sc-echo" aria-hidden="true">{Array.from({ length: 7 }, (_, index) => <span key={index}>{echoLine(name)}</span>)}</div>
       <div className="sc-frame">
         <header className="sc-head">
           <span className="sc-wordmark" />
-          <span className="sc-sticker"><span className="sc-hat" /></span>
+          <span className="sc-sticker"><span className="sc-sticker-cut" /><span className="sc-hat" /></span>
           <span className="sc-note"><span className="sc-hat" />Shared from ysocial</span>
         </header>
         <div className="sc-post">
           <div className="sc-author">
-            {post.author.avatarUrl
-              ? <img className="sc-avatar" src={post.author.avatarUrl} alt="" />
-              : <span className="sc-avatar sc-initials">{name.slice(0, 1)}</span>}
+            <AuthorAvatar key={post.author.id} url={cardAvatarUrl(post.author)} name={name} />
             <span className="sc-who"><span className="sc-name">{name}</span><span className="sc-handle">@{post.author.handle}</span></span>
           </div>
           <div className="sc-body">

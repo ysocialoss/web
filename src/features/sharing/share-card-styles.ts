@@ -50,3 +50,20 @@ export function normalizeWave(wave: number[], bars = 36) {
     return Math.max(12, Math.round((value / peak) * 100));
   });
 }
+
+export function echoLine(name: string, minLength = 40) {
+  const word = name.trim() || "ysocial";
+  return Array.from({ length: Math.max(2, Math.ceil((minLength + 1) / (word.length + 1))) }, () => word).join(" ");
+}
+
+export const songProgress = 0.35;
+
+export function paletteName(id: string) {
+  return id.charAt(0).toUpperCase() + id.slice(1);
+}
+
+export function cardAvatarUrl(user: { id: string; avatarUrl: string | null }) {
+  if (!user.avatarUrl) return null;
+  if (user.avatarUrl.startsWith("/") && !user.avatarUrl.startsWith("//")) return user.avatarUrl;
+  return `/api/avatars/identity/${encodeURIComponent(user.id)}`;
+}
