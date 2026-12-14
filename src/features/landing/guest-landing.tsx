@@ -34,7 +34,7 @@ export function GuestLanding({ session, onLogoClick }: { session: Session | null
     const scroller = page?.closest<HTMLElement>(".content-scroll");
     if (!page || !scroller) return;
     const tilting = pointer.current;
-    const driven = [...page.querySelectorAll<HTMLElement>(".gl-hero, .gl-deck, .gl-dock")];
+    const driven = [...page.querySelectorAll<HTMLElement>(".gl-hero, .gl-dock")];
     let frame = 0;
     let lastValue = "";
     const update = () => {
@@ -49,6 +49,7 @@ export function GuestLanding({ session, onLogoClick }: { session: Session | null
       if (value !== lastValue) {
         lastValue = value;
         driven.forEach((node) => node.style.setProperty("--gl-p", value));
+        deck.current?.style.setProperty("--gl-deck-p", value);
       }
       header.current?.toggleAttribute("data-scrolled", top > 16);
       deck.current?.toggleAttribute("data-flat", progress >= 1);

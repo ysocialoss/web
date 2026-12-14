@@ -1,3 +1,9 @@
+@property --gl-deck-p {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
 .gl {
   --gl-p: 0;
   --gl-mx: 0;
@@ -261,27 +267,26 @@
   scroll-margin-top: 0;
 }
 .gl-deck {
-  --gl-t: calc(1 - var(--gl-p));
   grid-column: 2;
   position: relative;
   min-width: 0;
   transform-origin: 50% 0;
   transform:
     perspective(1800px)
-    rotateX(calc(var(--gl-t) * 30deg))
-    rotateZ(calc(var(--gl-t) * -5deg))
-    scale(calc(0.9 + var(--gl-p) * 0.1));
+    rotateX(calc((1 - var(--gl-deck-p)) * 30deg))
+    rotateZ(calc((1 - var(--gl-deck-p)) * -5deg))
+    scale(calc(0.9 + var(--gl-deck-p) * 0.1));
   clip-path: inset(-4rem -6rem calc(100% - 135svh) -6rem round 2rem);
 }
 .gl-deck:not([data-flat]) { will-change: transform; }
-.gl-deck > :not(.gl-deck-frame, .gl-deck-glare) { --gl-p: 0; --gl-t: 0; }
+.gl-deck-frame, .gl-deck-glare { --gl-deck-p: inherit; }
 .gl-deck[data-flat] { clip-path: none; transform: none; }
 .gl-deck-frame {
   position: absolute;
   inset: -1rem -1.5rem;
   z-index: -1;
   border-radius: 2rem;
-  --gl-fade: max(0, 1 - var(--gl-p) * 1.15);
+  --gl-fade: max(0, 1 - var(--gl-deck-p) * 1.15);
   background: color-mix(in oklab, var(--sticker-deck) calc(var(--gl-fade) * 100%), var(--background));
   box-shadow:
     inset 0 0 0 1px color-mix(in oklab, var(--border) calc(var(--gl-fade) * 100%), transparent),
@@ -310,7 +315,7 @@
   pointer-events: none;
   background: linear-gradient(to bottom, var(--gl-shine), transparent 60%);
   mix-blend-mode: soft-light;
-  opacity: calc(1 - var(--gl-p) * 1.4);
+  opacity: calc(1 - var(--gl-deck-p) * 1.4);
 }
 .gl-deck[data-flat] .gl-deck-glare, .gl-deck[data-flat] .gl-deck-frame::after { display: none; }
 
@@ -441,9 +446,9 @@
   .gl-deck {
     transform:
       perspective(1200px)
-      rotateX(calc(var(--gl-t) * 22deg))
-      rotateZ(calc(var(--gl-t) * -3deg))
-      scale(calc(0.94 + var(--gl-p) * 0.06));
+      rotateX(calc((1 - var(--gl-deck-p)) * 22deg))
+      rotateZ(calc((1 - var(--gl-deck-p)) * -3deg))
+      scale(calc(0.94 + var(--gl-deck-p) * 0.06));
   }
   .gl-dock {
     position: fixed;
