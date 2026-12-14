@@ -120,7 +120,9 @@
   line-height: var(--sc-text-leading);
   letter-spacing: var(--sc-text-tracking);
   overflow-wrap: anywhere;
-  max-height: calc(var(--sc-lines) * 1lh);
+  padding-block: 0.12em;
+  margin-block: -0.12em;
+  max-height: calc(var(--sc-lines) * 1lh + 0.24em);
   overflow: hidden;
 }
 .sc [data-clamped] {
