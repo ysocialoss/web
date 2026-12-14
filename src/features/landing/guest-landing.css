@@ -93,10 +93,16 @@
   pointer-events: none;
   user-select: none;
   translate: 0 calc(var(--gl-p) * -12vh);
+  contain: layout paint style;
 }
-.gl-echo span { animation: gl-drift 60s linear infinite; }
+.gl-echo span {
+  width: max-content;
+  will-change: transform;
+  animation: gl-drift 90s linear infinite;
+}
+.gl-hero[data-off] .gl-echo span { animation-play-state: paused; }
 .gl-echo span:nth-child(even) { animation-direction: reverse; }
-@keyframes gl-drift { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@keyframes gl-drift { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-50%, 0, 0); } }
 
 .gl-hero-copy {
   position: relative;
