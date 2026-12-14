@@ -145,6 +145,10 @@ function Gift() {
 export type ArtKind = "trophy" | "coin" | "star" | "heart" | "gift" | "sparkle-cyan" | "sparkle-pink" | "sparkle-lime";
 
 export function EventSticker({ kind }: { kind: ArtKind }): ReactNode {
+  return <span className="sticker-lift block size-full"><StickerArt kind={kind} /></span>;
+}
+
+function StickerArt({ kind }: { kind: ArtKind }): ReactNode {
   if (kind === "trophy") return <Trophy />;
   if (kind === "coin") return <Coin />;
   if (kind === "star") return <Star />;

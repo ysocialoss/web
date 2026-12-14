@@ -113,7 +113,7 @@ export function BannerFrame({ className }: { className?: string }) {
       alt=""
       aria-hidden="true"
       draggable={false}
-      className={cn("pointer-events-none absolute z-[5] h-auto max-w-none select-none", className)}
+      className={cn("sticker-lift pointer-events-none absolute z-[5] h-auto max-w-none select-none", className)}
       style={{
         left: `${(-FRAME.left / frameBox) * 100}%`,
         top: 0,

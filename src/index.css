@@ -164,6 +164,9 @@
   70% { transform: scale(0.92); }
   100% { transform: scale(1); }
 }
+.sticker-lift {
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.14)) drop-shadow(0 3px 5px rgb(0 0 0 / 0.16));
+}
 .event-art-float {
   animation: event-art-float 5s ease-in-out infinite;
 }
