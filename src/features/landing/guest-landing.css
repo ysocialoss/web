@@ -181,7 +181,7 @@
 .gl-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem; }
 .gl-steps button { display: grid; padding: 0.5rem 0.1rem; cursor: pointer; border-radius: 0.4rem; }
 .gl-steps i { display: block; width: 100%; height: 4px; border-radius: 4px; background: #e8e8e8; overflow: hidden; }
-.gl-steps i::after { content: ""; display: block; height: 100%; background: var(--sticker-forest); transform: scaleX(0); transform-origin: left; }
+.gl-steps i::after { content: ""; display: block; height: 100%; background: var(--sticker-forest); transform: scaleX(0); transform-origin: left; will-change: transform; }
 .gl-steps button[data-done] i::after { transform: scaleX(1); }
 .gl-steps button[aria-selected="true"] i::after { animation: gl-step-fill 4200ms linear forwards; }
 .gl-stepper:hover .gl-steps button[aria-selected="true"] i::after,
@@ -291,12 +291,16 @@
 .gl-deck-frame::after {
   content: "";
   position: absolute;
-  inset: 0;
-  background: linear-gradient(110deg, transparent 35%, var(--gl-shine) 45%, transparent 55%) 0 0 / 300% 100% no-repeat;
+  top: 0;
+  left: 0;
+  width: 300%;
+  height: min(100%, 140svh);
+  background: linear-gradient(110deg, transparent 35%, var(--gl-shine) 45%, transparent 55%);
   opacity: var(--gl-fade);
   animation: gl-shine 5.5s var(--sticker-ease) infinite;
 }
-@keyframes gl-shine { 0% { background-position: 120% 0; } 60%, 100% { background-position: -40% 0; } }
+.gl-deck[data-flat] .gl-deck-frame::after { display: none; }
+@keyframes gl-shine { 0% { transform: translateX(-80%); } 60%, 100% { transform: translateX(26.667%); } }
 .gl-deck-glare {
   position: absolute;
   inset: -1rem -1.5rem auto;
