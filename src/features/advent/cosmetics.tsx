@@ -119,11 +119,6 @@ export function frameOverhang(fit: FrameFit = "edge") {
   return `${(top / banner) * 100}%`;
 }
 
-export function frameRoom(fit: FrameFit = "edge") {
-  const { side, top, banner } = frameGeometry(fit);
-  const outer = banner + 2 * side;
-  return { marginInline: `${(side / outer) * 100}%`, marginTop: `${(top / outer) * 100}%` };
-}
 
 export function BannerFrame({ className, fit = "edge" }: { className?: string; fit?: FrameFit }) {
   const { side, top, banner } = frameGeometry(fit);
@@ -132,6 +127,7 @@ export function BannerFrame({ className, fit = "edge" }: { className?: string; f
       src="/christmas-frame.png"
       alt=""
       aria-hidden="true"
+      data-banner-frame=""
       draggable={false}
       className={cn("sticker-lift pointer-events-none absolute z-[5] h-auto max-w-none select-none", className)}
       style={{

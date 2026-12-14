@@ -39,7 +39,7 @@ async function verifyAccount(userId: string, signal?: AbortSignal) {
     throw new ApiError(403, "retry_account_changed");
 }
 
-import { BannerFrame, frameRoom, useCosmetics } from "@/features/advent/cosmetics";
+import { BannerFrame, frameOverhang, useCosmetics } from "@/features/advent/cosmetics";
 import { loginPageHref } from "@/features/auth/login-prompt";
 
 export function ProfileCard({
@@ -88,7 +88,7 @@ export function ProfileCard({
     !session.ban;
   return (
     <section aria-labelledby="profile-heading">
-      <div className="relative aspect-[3/1] rounded-xl bg-linear-to-br from-muted to-muted/40" style={cosmetics.frame ? frameRoom() : undefined}>
+      <div className="relative aspect-[3/1] rounded-xl bg-linear-to-br from-muted to-muted/40" style={cosmetics.frame ? { marginTop: frameOverhang() } : undefined}>
         {user?.bannerUrl && (
           <BannerImage
             src={gifMediaUrl(user.bannerUrl)}
