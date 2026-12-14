@@ -79,6 +79,21 @@ test("legal pages render in German and English and the imprint handles a missing
   await expect(page.getByRole("alert")).toContainText("Anbieterangaben");
 });
 
+test("the AI slop sticker highlights the AI clauses in the terms", async ({ page }) => {
+  await setup(page, null);
+  await page.goto("/");
+  await page.getByRole("link", { name: "AI slop", exact: true }).click();
+  await expect(page).toHaveURL(/\/legal\/terms\?lang=en#ai$/);
+  const marks = page.locator("mark");
+  await expect(marks).toHaveCount(2);
+  await expect(marks.nth(0)).toContainText("5.12 AI-generated content.");
+  await expect(marks.nth(0)).toBeInViewport();
+  await expect(marks.nth(1)).toContainText("such as AI-generated content (5.12)");
+  await page.goto("/legal/terms?lang=en");
+  await expect(page.getByText("5.12 AI-generated content.")).toBeVisible();
+  await expect(marks).toHaveCount(0);
+});
+
 test("the imprint shows the configured operator and the DSA contact point", async ({ page }) => {
   await setup(page, null);
   await page.route("**/api/legal/operator", (route) => route.fulfill({
