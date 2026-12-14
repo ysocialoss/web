@@ -33,6 +33,7 @@ export function GuestLanding({ session, onLogoClick }: { session: Session | null
     const page = root.current;
     const scroller = page?.closest<HTMLElement>(".content-scroll");
     if (!page || !scroller) return;
+    const tilting = pointer.current;
     const driven = [...page.querySelectorAll<HTMLElement>(".gl-hero, .gl-deck, .gl-dock")];
     let frame = 0;
     let lastValue = "";
@@ -80,7 +81,7 @@ export function GuestLanding({ session, onLogoClick }: { session: Session | null
     window.addEventListener("resize", schedule);
     return () => {
       cancelAnimationFrame(frame);
-      cancelAnimationFrame(pointer.current.frame);
+      cancelAnimationFrame(tilting.frame);
       scroller.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
     };
