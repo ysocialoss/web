@@ -5,7 +5,6 @@ import { PronounsField } from "@/features/profile/pronouns-field";
 import { useHandleAvailability } from "@/features/profile/use-handle-availability";
 import { enablePush, supportsPush } from "@/features/notifications/enable-push";
 import { declineNotificationPrompt } from "@/features/notifications/notification-prompt";
-import { Button } from "@/components/ui/button";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { toast } from "@/components/ui/toast-manager";
 import { usePageTitle } from "@/hooks/use-page-title";
@@ -45,14 +44,11 @@ export function OnboardingPage({
   const [customPronouns, setCustomPronouns] = useState("");
   const [notify, setNotify] = useState(false);
   const [notifyNote, setNotifyNote] = useState("");
-  const [picked, setPicked] = useState<boolean | null>(null);
-  const [confirming, setConfirming] = useState(false);
+  const [personalize, setPersonalize] = useState(true);
   const [saving, setSaving] = useState(false);
   const [discarding, setDiscarding] = useState(false);
   const navigate = useNavigate();
   const title = useRef<HTMLHeadingElement>(null);
-  const confirmation = useRef<HTMLDivElement>(null);
-  const pickedButton = useRef<HTMLButtonElement>(null);
   const availability = useHandleAvailability(handle);
   const handleTaken = availability === "taken";
   const handleReady = availability === "available" || availability === "error";
@@ -61,16 +57,10 @@ export function OnboardingPage({
   const offset = invite ? 1 : 0;
   const pushAvailable = supportsPush();
   const sticker = stickers[step];
-  const pickedChoice = feedChoices.find((choice) => choice.personalize === picked);
 
   useEffect(() => {
     title.current?.focus();
   }, [step]);
-
-  useEffect(() => {
-    if (picked === null) return;
-    (confirming ? confirmation : pickedButton).current?.focus();
-  }, [picked, confirming]);
 
   async function toggleNotifications() {
     setNotifyNote("");
@@ -88,7 +78,7 @@ export function OnboardingPage({
     setNotify(true);
   }
 
-  async function finish(personalize: boolean) {
+  async function finish() {
     if (auth.busy) return;
     setSaving(true);
     const done = await auth.onboard(handle, pronounsFor(pronounChoice, customPronouns), displayName.trim(), async (userId) => {
@@ -192,7 +182,6 @@ export function OnboardingPage({
         {step === 1 && (
           <>
             <h1 ref={title} tabIndex={-1} className="ap-title">Make it yours</h1>
-            <p className="ap-text">Skip whatever you like, you can change it later.</p>
             <div className="ap-field" role="group" aria-labelledby="onboarding-pronouns">
               <span id="onboarding-pronouns" className="ap-label">Pronouns</span>
               <div className="ap-chips">
@@ -245,74 +234,45 @@ export function OnboardingPage({
         )}
       </form>
       {step === 2 && (
-        <>
-          <h1 ref={title} tabIndex={-1} className="ap-title">Your feed, your call</h1>
-          <p className="ap-text">We can tune your feed to what you're into. Here's the whole deal.</p>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void finish();
+          }}
+        >
+          <h1 ref={title} tabIndex={-1} className="ap-title">It's your feed</h1>
           <FeedDataLists />
-          <div className="ap-decide">
-            <div
-              className="ap-choice"
-              data-shown={!confirming || undefined}
-              data-returning={(!confirming && picked !== null) || undefined}
-              inert={confirming}
-            >
-              {feedChoices.map(({ personalize, title, text, Icon }) => (
-                <button
-                  key={title}
-                  ref={picked === personalize ? pickedButton : undefined}
-                  type="button"
-                  data-main={personalize ? "" : undefined}
-                  data-picked={(confirming && picked === personalize) || undefined}
-                  disabled={auth.busy}
-                  onClick={() => {
-                    setPicked(personalize);
-                    setConfirming(true);
-                  }}
-                >
-                  <b><Icon aria-hidden="true" />{title}</b>
-                  <span>{text}</span>
-                </button>
-              ))}
-            </div>
-            <div
-              ref={confirmation}
-              role="group"
-              tabIndex={-1}
-              aria-labelledby="onboarding-confirm-title"
-              aria-describedby="onboarding-confirm-text"
-              className="ap-confirm"
-              data-shown={confirming || undefined}
-              inert={!confirming}
-            >
-              <div>
-                <b id="onboarding-confirm-title">{pickedChoice?.title}?</b>
-                <span id="onboarding-confirm-text">{pickedChoice?.text}</span>
-              </div>
-              <div className="ap-confirm-actions">
-                <Button type="button" variant="outline" size="lg" disabled={auth.busy} onClick={() => setConfirming(false)}>Cancel</Button>
-                <Button type="button" size="lg" disabled={auth.busy} onClick={() => picked !== null && void finish(picked)}>
-                  {saving && <LoaderCircle className="ap-spin" aria-hidden="true" />}
-                  Confirm
-                </Button>
-              </div>
-            </div>
+          <div className="ap-choice" role="radiogroup" aria-label="Your feed">
+            {feedChoices.map(({ personalize: value, title, text, Icon }) => (
+              <button
+                key={title}
+                type="button"
+                role="radio"
+                aria-checked={personalize === value}
+                disabled={auth.busy}
+                onClick={() => setPersonalize(value)}
+              >
+                <b><Icon aria-hidden="true" />{title}</b>
+                <span>{text}</span>
+              </button>
+            ))}
           </div>
           <p className="ap-legal">
-            By confirming, you state that you're 16 or older and accept the{" "}
+            By selecting finish, you state that you're 16 or older and accept the{" "}
             <Link to="/legal/terms?lang=en" target="_blank">terms</Link>. More in the{" "}
             <Link to="/legal/privacy?lang=en" target="_blank">privacy policy</Link>.
           </p>
           {auth.error && <p role="alert" className="ap-error">{auth.error}</p>}
           <div className="ap-nav">
-            <button type="button" className="ap-back" disabled={auth.busy} onClick={() => {
-              setPicked(null);
-              setConfirming(false);
-              setStep(1);
-            }}>
+            <button type="button" className="ap-back" disabled={auth.busy} onClick={() => setStep(1)}>
               <ArrowLeft aria-hidden="true" />Back
             </button>
+            <button type="submit" className="sticker-button sticker-cut ap-next" disabled={auth.busy}>
+              {saving && <LoaderCircle className="ap-spin" aria-hidden="true" />}
+              Finish
+            </button>
           </div>
-        </>
+        </form>
       )}
       <ConfirmationDialog
         open={discarding}
