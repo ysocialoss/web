@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, cloneElement, useEffect, useRef, useState } from "react";
 import { Check, ImageIcon, Link2, LoaderCircle, Plus, SendHorizontal, Share2 } from "lucide-react";
 import { Link } from "react-router";
 import { DisplayName } from "@/components/display-name";
@@ -109,6 +109,7 @@ export function ShareButton({
   const [status, setStatus] = useState<Record<string, Status>>({});
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  const [armed, setArmed] = useState(false);
   const [picking, setPicking] = useState(false);
   const [pickerLoaded, setPickerLoaded] = useState(false);
   if (picking && !pickerLoaded) setPickerLoaded(true);
@@ -229,6 +230,46 @@ export function ShareButton({
   const icon = "col-start-1 row-start-1 transition-[opacity,scale,rotate] duration-300 ease-out";
   const ready = recent?.state === "ready" ? recent : undefined;
   const people = ready ? [...ready.people, ...extra.filter((user) => !ready.people.some(({ id }) => id === user.id))] : [];
+  const triggerButton = (
+    <IconButton
+      variant="ghost"
+      size="sm"
+      label={copied ? "Link copied" : "Share"}
+      disabled={disabled}
+      className={cn("gap-1.5 px-2 text-muted-foreground [-webkit-touch-callout:none] select-none", copied && "text-primary")}
+      onContextMenu={(event) => event.preventDefault()}
+      onPointerDown={(event) => {
+        if (event.button !== 0) return;
+        held.current = false;
+        clearTimeout(press.current);
+        press.current = setTimeout(() => {
+          held.current = true;
+          void copy();
+        }, LONG_PRESS_MS);
+      }}
+      onPointerUp={() => clearTimeout(press.current)}
+      onPointerLeave={() => clearTimeout(press.current)}
+      onPointerCancel={() => clearTimeout(press.current)}
+    />
+  );
+  const triggerIcons = (
+    <span className="grid place-items-center" aria-live="polite">
+      <SendHorizontal className={cn(icon, copied ? "scale-50 -rotate-45 opacity-0" : "scale-100 opacity-100")} />
+      <Check className={cn(icon, copied ? "scale-100 rotate-0 opacity-100" : "scale-50 rotate-45 opacity-0")} />
+    </span>
+  );
+  if (!armed && !open && !hiddenTrigger)
+    return cloneElement(triggerButton, {
+      onClick: () => {
+        if (held.current) {
+          held.current = false;
+          return;
+        }
+        setArmed(true);
+        setOpen(true);
+      },
+      children: triggerIcons,
+    });
   return (
     <>
       <Popover open={open} onOpenChange={(next) => {
@@ -253,35 +294,7 @@ export function ShareButton({
             render={<span aria-hidden="true" tabIndex={-1} className="pointer-events-none absolute right-0 bottom-0 size-px" />}
           />
         ) : (
-        <PopoverTrigger
-          render={
-            <IconButton
-              variant="ghost"
-              size="sm"
-              label={copied ? "Link copied" : "Share"}
-              disabled={disabled}
-              className={cn("gap-1.5 px-2 text-muted-foreground [-webkit-touch-callout:none] select-none", copied && "text-primary")}
-              onContextMenu={(event) => event.preventDefault()}
-              onPointerDown={(event) => {
-                if (event.button !== 0) return;
-                held.current = false;
-                clearTimeout(press.current);
-                press.current = setTimeout(() => {
-                  held.current = true;
-                  void copy();
-                }, LONG_PRESS_MS);
-              }}
-              onPointerUp={() => clearTimeout(press.current)}
-              onPointerLeave={() => clearTimeout(press.current)}
-              onPointerCancel={() => clearTimeout(press.current)}
-            />
-          }
-        >
-          <span className="grid place-items-center" aria-live="polite">
-            <SendHorizontal className={cn(icon, copied ? "scale-50 -rotate-45 opacity-0" : "scale-100 opacity-100")} />
-            <Check className={cn(icon, copied ? "scale-100 rotate-0 opacity-100" : "scale-50 rotate-45 opacity-0")} />
-          </span>
-        </PopoverTrigger>
+          <PopoverTrigger render={triggerButton}>{triggerIcons}</PopoverTrigger>
         )}
         <PopoverContent align="end" className="w-[26rem] max-w-[calc(100vw-1.5rem)] gap-3 p-4">
           <PopoverTitle className="text-sm font-semibold">Share {target.kind}</PopoverTitle>
