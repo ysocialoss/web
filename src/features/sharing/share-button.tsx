@@ -226,7 +226,7 @@ export function ShareButton({
     }
   }
 
-  const icon = "col-start-1 row-start-1 transition-all duration-300 ease-out";
+  const icon = "col-start-1 row-start-1 transition-[opacity,scale,rotate] duration-300 ease-out";
   const ready = recent?.state === "ready" ? recent : undefined;
   const people = ready ? [...ready.people, ...extra.filter((user) => !ready.people.some(({ id }) => id === user.id))] : [];
   return (
