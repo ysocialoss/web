@@ -2,6 +2,7 @@ import type { ComponentProps } from "react";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
+import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
 import {
   Tooltip,
   TooltipContent,
@@ -9,6 +10,16 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useCanHover } from "@/hooks/use-can-hover";
+
+const iconTooltip = TooltipPrimitive.createHandle<string>();
+
+export function IconButtonTooltip() {
+  return (
+    <TooltipPrimitive.Root data-slot="tooltip" handle={iconTooltip}>
+      {({ payload }) => payload && <TooltipContent>{payload}</TooltipContent>}
+    </TooltipPrimitive.Root>
+  );
+}
 
 export function IconButton({
   label,
@@ -20,14 +31,13 @@ export function IconButton({
   if (!canHover)
     return <Button size={size} variant={variant} aria-label={label} {...props} />;
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button size={size} variant={variant} aria-label={label} {...props} />
-        }
-      />
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
+    <TooltipTrigger
+      handle={iconTooltip}
+      payload={label}
+      render={
+        <Button size={size} variant={variant} aria-label={label} {...props} />
+      }
+    />
   );
 }
 
