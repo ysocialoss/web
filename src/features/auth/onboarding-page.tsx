@@ -103,7 +103,6 @@ export function OnboardingPage({
       label="Set up your profile"
       tag={sticker.tag}
       tone={sticker.tone}
-      size={step === 2 ? "wide" : undefined}
       action={
         <span className="ap-top-actions">
           <button type="button" className="ap-top-link" disabled={auth.busy} onClick={() => setDiscarding(true)}>Delete account</button>

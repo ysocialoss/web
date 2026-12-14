@@ -4,7 +4,8 @@
   --ap-field: 3.2rem;
   --ap-radius: 2rem;
   --ap-inner-radius: 1.1rem;
-  --ap-w: 32rem;
+  --ap-w: 36rem;
+  --ap-h: 36.25rem;
   --ap-bounce: linear(0, 0.34 8%, 0.78 16%, 1.08 24%, 1.17 31%, 1.14 38%, 1.03 48%, 0.97 57%, 0.965 63%, 0.99 74%, 1.008 84%, 1);
   position: relative;
   isolation: isolate;
@@ -15,7 +16,6 @@
   background: var(--background);
   color: var(--foreground);
 }
-.ap[data-size="wide"] { --ap-w: 36rem; }
 
 .ap-echo { position: absolute; inset: 0; z-index: -1; display: grid; align-content: center; gap: 0.2rem; rotate: -8deg; scale: 1.25; pointer-events: none; user-select: none; }
 .ap-echo span { font: 900 clamp(4rem, 11vw, 9rem)/0.9 var(--sticker-display); letter-spacing: -0.04em; color: var(--ap-echo); white-space: nowrap; }
@@ -37,11 +37,17 @@
   --sticker-fill: var(--sticker-deck);
   --sticker-cut-w: 6px;
   position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   width: min(100%, var(--ap-w));
+  min-height: var(--ap-h);
   padding: 2.4rem 2.1rem 1.9rem;
   border-radius: var(--ap-radius);
   box-shadow: 0 2rem 4rem -1.2rem rgb(0 0 0 / 0.45);
 }
+.ap-card > form { display: flex; flex: 1; flex-direction: column; }
+.ap-card .ap-nav:last-child { margin-top: auto; padding-top: 1.8rem; }
 .ap-card :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .ap-card [tabindex="-1"]:focus-visible { outline: none; }
 .ap-hat { position: absolute; top: -3.1rem; left: -2.4rem; width: 7.6rem; rotate: -18deg; --sticker-hat: var(--sticker-brand); }
@@ -151,7 +157,7 @@
 
 @media (max-width: 520px) {
   .ap-main { padding: 2.6rem 1rem 1.5rem; align-items: start; }
-  .ap-card { padding: 2.2rem 1.3rem 1.5rem; }
+  .ap-card { min-height: 0; padding: 2.2rem 1.3rem 1.5rem; }
   .ap-title { font-size: 2.3rem; }
   .ap-hat { left: -1.2rem; top: -2.7rem; width: 6.2rem; }
   .ap-tag { right: -0.5rem; }

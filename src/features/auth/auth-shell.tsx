@@ -13,18 +13,16 @@ export function AuthShell({
   action,
   tag,
   tone = "sky",
-  size,
   label,
 }: {
   children: ReactNode;
   action?: ReactNode;
   tag: string;
   tone?: "sky" | "white" | "dark";
-  size?: "wide";
   label: string;
 }) {
   return (
-    <div className="ap" data-size={size}>
+    <div className="ap">
       <div className="ap-echo" aria-hidden="true">
         {echoLines.map((line, index) => <span key={index}>{`${line} `.repeat(6)}</span>)}
       </div>
