@@ -2,6 +2,7 @@ import { api, errorMessage, retryRequest, type Post, type Poll, type Profile, ty
 import { showRetryToast as retryToast } from "@/lib/retry-toast";
 import { toast } from "@/components/ui/toast-manager";
 import { extractTopics } from "@/lib/topics";
+import { sameValue } from "@/lib/same-value";
 import { ApiError, AuthApi } from "@ysocialoss/shared";
 import type { Session } from "@/lib/shared-types";
 
@@ -103,7 +104,8 @@ export function rememberPosts(
       replyOperations.get(key)?.size
     )
       continue;
-    hidden.delete(key);
+    if (hidden.delete(key)) changed = true;
+    if (sameValue(posts.get(key)?.value, post)) continue;
     posts.set(key, { value: post, revision });
     changed = true;
   }
