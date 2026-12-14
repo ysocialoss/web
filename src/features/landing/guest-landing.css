@@ -414,6 +414,7 @@
 .gl-wave { display: flex; align-items: center; gap: 3px; height: 2rem; }
 .gl-wave i { flex: 1; height: var(--h); border-radius: 2px; background: currentColor; }
 .gl-wave-speaking i { transform-origin: center; animation: gl-speak 900ms ease-in-out infinite alternate; animation-delay: var(--d); }
+.gl-wave-speaking:not([data-on-screen]) i { animation-play-state: paused; }
 @keyframes gl-speak { 0% { transform: scaleY(0.25); } 60% { transform: scaleY(1); } 100% { transform: scaleY(0.5); } }
 
 .gl-inline { display: none; }
