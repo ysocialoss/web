@@ -435,18 +435,20 @@
     background-image: linear-gradient(90deg, transparent 42%, rgb(255 255 255 / 22%) 50%, transparent 58%), var(--paint-gradient);
     background-repeat: no-repeat;
     background-size: 250% 100%, 100% 100%;
-    animation: name-paint-sweep 4s ease-in-out infinite;
   }
 
   .name-paint[data-paint-interpolation="step"]:not([data-paint-static]) {
     --name-paint-stripe-width: 3em;
     background-repeat: repeat-x;
     background-size: var(--name-paint-stripe-width) 100%;
-    animation: name-paint-stripes 4s linear infinite;
   }
 
-  .name-paint:not([data-paint-visible]) {
-    animation-play-state: paused;
+  .name-paint:is([data-paint-live][data-paint-visible], :hover):not([data-paint-static], [data-paint-interpolation="step"]) {
+    animation: name-paint-sweep 4s ease-in-out infinite;
+  }
+
+  .name-paint[data-paint-interpolation="step"]:is([data-paint-live][data-paint-visible], :hover):not([data-paint-static]) {
+    animation: name-paint-stripes 4s linear infinite;
   }
 }
 
@@ -549,15 +551,10 @@
   }
 
   .content-scroll {
-    --scrollbar-thumb: color-mix(in oklch, var(--muted-foreground) 24%, transparent);
+    --scrollbar-thumb: color-mix(in oklch, var(--muted-foreground) 32%, transparent);
     scrollbar-width: thin;
     scrollbar-color: var(--scrollbar-thumb) transparent;
     scrollbar-gutter: stable;
-  }
-
-  .content-scroll:hover,
-  .content-scroll:focus-visible {
-    --scrollbar-thumb: color-mix(in oklch, var(--muted-foreground) 40%, transparent);
   }
 
   .content-scroll::-webkit-scrollbar {

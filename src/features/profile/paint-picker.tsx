@@ -152,6 +152,7 @@ export function PaintPicker({
               >
                 <DisplayName
                   user={{ displayName: name, paint }}
+                  live
                   className="max-w-full truncate font-semibold"
                 />
                 <span className="flex items-center gap-1 text-xs text-muted-foreground">

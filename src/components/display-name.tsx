@@ -12,6 +12,7 @@ type DisplayNameProps = {
   className?: string;
   as?: ElementType;
   star?: boolean;
+  live?: boolean;
 };
 
 export function DisplayName({
@@ -20,18 +21,21 @@ export function DisplayName({
   className,
   as: Component = "span",
   star: withStar = true,
+  live = false,
 }: DisplayNameProps) {
   const { namePaintsDisabled, namePaintAnimationsDisabled } = useContext(NamePaintPreferencesContext);
   const star = useEveStar(user);
   const paint = namePaintsDisabled ? null : user.paint;
   const shown = withStar ? star : null;
+  const animated = live && !namePaintAnimationsDisabled;
   const nameClassName = cn(className, paint && paintClassName, shown && "min-w-0 overflow-hidden text-ellipsis");
   const text = paint ? (
     <Component
-      ref={namePaintAnimationsDisabled ? undefined : observeNamePaint}
+      ref={animated ? observeNamePaint : undefined}
       className={nameClassName}
       style={paintStyle(paint.definition)}
       data-paint-static={namePaintAnimationsDisabled || undefined}
+      data-paint-live={animated || undefined}
       data-paint-interpolation={paint.definition.kind === "linear" ? paint.definition.interpolation : undefined}
     >
       {name}

@@ -127,7 +127,7 @@ function BadgePreview({ viewer, year }: { viewer: Viewer; year: number }) {
                 </Avatar>
               </div>
               <h1 className="min-w-0 text-xl font-semibold wrap-anywhere">
-                <DisplayName user={profile} />
+                <DisplayName user={profile} live />
               </h1>
               <p className="text-sm text-muted-foreground">@{profile.handle}</p>
               <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1.5">
@@ -221,7 +221,7 @@ function SnowPreview({ viewer }: { viewer: Viewer }) {
         </Avatar>
         <div className="min-w-0 pt-2">
           <p className="truncate text-lg font-semibold">
-            <DisplayName user={viewer} />
+            <DisplayName user={viewer} live />
           </p>
           <p className="truncate text-sm text-muted-foreground">
             @{viewer.handle}

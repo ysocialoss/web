@@ -528,7 +528,7 @@ function SignedInSettings({
                       </div>
                       <div className="mt-3 min-w-0">
                         <p className="text-lg leading-tight font-semibold wrap-anywhere">
-                          <DisplayName user={user} name={name} />
+                          <DisplayName user={user} name={name} live />
                         </p>
                         <p className="mt-0.5 text-sm wrap-anywhere text-muted-foreground">
                           @{user.handle}
@@ -750,7 +750,7 @@ function SignedInSettings({
           </Avatar>
           <div className="min-w-0 flex-1 leading-tight">
             <p className="truncate text-sm font-medium">
-              <DisplayName user={user} name={name} />
+              <DisplayName user={user} name={name} live />
             </p>
             <p className="truncate text-xs text-muted-foreground">
               @{user.handle}

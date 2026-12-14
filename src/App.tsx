@@ -40,7 +40,7 @@ import { leaveVoiceChat } from "@/lib/voice-chat";
 import { VoiceChatFrame } from "@/components/voice-chat-frame";
 import { Toaster } from "@/components/ui/toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { IconLink } from "@/components/ui/icon-button";
+import { IconButtonTooltip, IconLink } from "@/components/ui/icon-button";
 import { Feed } from "@/features/feed/feed";
 import { TrendingTopicsStrip } from "@/components/account/trending-topics";
 import { Account, ApprovalBanner } from "@/features/auth/account";
@@ -110,6 +110,7 @@ const MAX_RESTORE_FRAMES = 180;
 function AppRoot() {
   return (
     <TooltipProvider delay={250}>
+      <IconButtonTooltip />
       <Toaster>
         <StagingNotice />
         <AppUpdatePrompt />

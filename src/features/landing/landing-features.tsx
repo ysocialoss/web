@@ -42,9 +42,23 @@ export function FlipChoice() {
   );
 }
 
+let waveObserver: IntersectionObserver | undefined;
+
+function observeWave(element: HTMLElement | null) {
+  if (!element || typeof IntersectionObserver === "undefined") return;
+  waveObserver ??= new IntersectionObserver((entries) => {
+    for (const { target, isIntersecting } of entries) target.toggleAttribute("data-on-screen", isIntersecting);
+  });
+  waveObserver.observe(element);
+  return () => {
+    waveObserver?.unobserve(element);
+    element.removeAttribute("data-on-screen");
+  };
+}
+
 export function SpeakingWave({ count, className }: { count: number; className?: string }) {
   return (
-    <span className={`gl-wave gl-wave-speaking ${className ?? ""}`} aria-hidden="true">
+    <span ref={observeWave} className={`gl-wave gl-wave-speaking ${className ?? ""}`} aria-hidden="true">
       {waveHeights(count).map((height, index) => (
         <i key={index} style={{ "--h": `${height}%`, "--d": `${-((index * 137) % 900)}ms` } as CSSProperties} />
       ))}

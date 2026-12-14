@@ -183,7 +183,7 @@ test("both display names in account settings animate the equipped paint", async 
     scrollport.append(element, spacer);
     scrollport.scrollTop = 100;
   });
-  await expect(name).toHaveCSS("animation-play-state", "paused");
+  await expect(name).toHaveCSS("animation-name", "none");
   await expect(name).toHaveCSS("background-image", /linear-gradient/);
   await name.scrollIntoViewIfNeeded();
   await expect(name).toHaveCSS("animation-play-state", "running");

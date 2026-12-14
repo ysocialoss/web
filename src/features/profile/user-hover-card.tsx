@@ -155,7 +155,7 @@ function UserCardBody({ card }: { card: ProfileCard }) {
               to={`/@${profile.handle}`}
               className="block truncate text-base leading-tight font-semibold outline-none hover:underline focus-visible:underline"
             >
-              <DisplayName user={profile} name={name} />
+              <DisplayName user={profile} name={name} live />
             </Link>
             <TwitchLive handle={profile.handle} />
           </div>
