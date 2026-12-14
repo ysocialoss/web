@@ -5,6 +5,7 @@
   --ap-radius: 2rem;
   --ap-inner-radius: 1.1rem;
   --ap-w: 32rem;
+  --ap-bounce: linear(0, 0.34 8%, 0.78 16%, 1.08 24%, 1.17 31%, 1.14 38%, 1.03 48%, 0.97 57%, 0.965 63%, 0.99 74%, 1.008 84%, 1);
   position: relative;
   isolation: isolate;
   display: grid;
@@ -126,9 +127,12 @@
 .ap-toggle[aria-checked="true"] .ap-switch::after { translate: 1.2rem; background: var(--background); }
 
 
-.ap-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; margin: 1.3rem 0 0; }
+.ap-decide { display: grid; margin: 1.3rem 0 0; }
+.ap-decide > * { grid-area: 1 / 1; }
+.ap-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
 .ap-choice button { display: grid; align-content: start; gap: 0.25rem; padding: 1rem; border-radius: var(--ap-inner-radius); background: var(--sticker-surface); text-align: left; cursor: pointer; transition: transform 300ms var(--sticker-spring), background 150ms ease; }
 .ap-choice button:hover:not(:disabled) { transform: scale(1.03) rotate(-1deg); }
+.ap-choice button:active:not(:disabled) { transform: scale(0.94); }
 .ap-choice button:disabled { cursor: progress; opacity: 0.7; }
 .ap-choice b { display: flex; align-items: center; gap: 0.45rem; font: 800 1.1rem/1.1 var(--sticker-display); }
 .ap-choice b svg { width: 1.1rem; height: 1.1rem; flex: none; }
@@ -136,6 +140,33 @@
 .ap-choice button[data-main] { --sticker-fill: var(--sticker-brand); --sticker-cut-w: 3px; background: linear-gradient(var(--sticker-fill), var(--sticker-fill)) padding-box, linear-gradient(var(--sticker-cut), var(--sticker-cut)) border-box; border: var(--sticker-cut-w) solid transparent; color: var(--sticker-forest); box-shadow: 0 0.7rem 1.4rem -0.5rem rgb(0 0 0 / 0.35); }
 .ap-choice button[data-main] span { color: color-mix(in oklab, var(--sticker-forest) 75%, transparent); }
 .ap-choice button:not([data-main]) { border: 3px solid transparent; }
+
+/* The picked card bounces before it leaves, the other one just drops away. */
+.ap-choice:not([data-shown]) button { opacity: 0; scale: 0.7; transition: scale 200ms ease-in, opacity 160ms ease-in; }
+.ap-choice:not([data-shown]) button[data-picked] { z-index: 1; animation: ap-pop 380ms both; }
+.ap-choice[data-returning] button { animation: ap-return 600ms 120ms var(--ap-bounce) backwards; }
+.ap-choice[data-returning] button:nth-child(2) { animation-delay: 190ms; }
+@keyframes ap-return { from { opacity: 0; scale: 0.7; } }
+@keyframes ap-pop {
+  0% { opacity: 1; scale: 0.95; animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1); }
+  45% { opacity: 1; scale: 1.09; animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.4); }
+  100% { opacity: 0; scale: 0.6; }
+}
+
+.ap-confirm { display: flex; flex-wrap: wrap; align-content: center; align-items: center; justify-content: space-between; gap: 0.8rem; }
+.ap-confirm b { display: block; font: 800 1.1rem/1.1 var(--sticker-display); }
+.ap-confirm span { font-size: 0.85rem; color: var(--muted-foreground); }
+.ap-confirm-actions { display: flex; gap: 0.6rem; margin-left: auto; }
+.ap-confirm > :first-child { transform-origin: left; }
+.ap-confirm > :first-child, .ap-confirm-actions > * { opacity: 0; scale: 0.5; transition: scale 160ms ease-in, opacity 120ms ease-in, background-color 150ms ease; }
+.ap-confirm[data-shown] > :first-child, .ap-confirm[data-shown] .ap-confirm-actions > * { opacity: 1; scale: 1; transition: scale 650ms var(--ap-delay) var(--ap-bounce), opacity 140ms var(--ap-delay) ease, background-color 150ms ease; }
+.ap-confirm[data-shown] .ap-confirm-actions > :disabled { opacity: 0.5; }
+.ap-confirm > :first-child { --ap-delay: 370ms; }
+.ap-confirm-actions > :first-child { --ap-delay: 420ms; }
+.ap-confirm-actions > :last-child { --ap-delay: 470ms; }
+/* A double click on a choice must not land on the button that replaces it. */
+.ap-confirm[data-shown] .ap-confirm-actions { animation: ap-arm 550ms steps(1, end); }
+@keyframes ap-arm { from { pointer-events: none; } to { pointer-events: auto; } }
 
 .ap-nav { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; margin: 1.8rem 0 0; }
 .ap-back { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 0.8rem; border-radius: 999px; color: var(--muted-foreground); font-weight: 600; cursor: pointer; }
@@ -159,4 +190,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .ap-provider, .ap-chip, .ap-choice button, .ap-switch::after { transition: none; }
+  .ap-choice button, .ap-choice:not([data-shown]) button, .ap-confirm > :first-child, .ap-confirm-actions > *,
+  .ap-confirm[data-shown] > :first-child, .ap-confirm[data-shown] .ap-confirm-actions > * { scale: 1; transition: opacity 120ms ease; }
+  .ap-choice:not([data-shown]) button[data-picked], .ap-choice[data-returning] button { animation: none; }
 }
