@@ -193,7 +193,7 @@ export function ProfileCard({
                   id="profile-heading"
                   className="block truncate text-sm font-semibold hover:underline"
                 >
-                  <DisplayName user={user} />
+                  <DisplayName user={user} live />
                 </span>
                 <span className="block truncate text-xs text-muted-foreground hover:underline">
                   @{user.handle}
@@ -241,7 +241,7 @@ export function ProfileCard({
           ) : (
             <>
               <h2 id="profile-heading" className="text-sm font-semibold">
-                <DisplayName user={user} />
+                <DisplayName user={user} live />
               </h2>
               <Link
                 className="text-xs text-muted-foreground"

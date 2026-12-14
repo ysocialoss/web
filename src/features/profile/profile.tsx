@@ -627,7 +627,7 @@ export function ProfilePage({
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-x-1.5">
                 <h1 className="min-w-0 wrap-anywhere text-xl font-semibold">
-                  <DisplayName user={profile.profile} />
+                  <DisplayName user={profile.profile} live />
                 </h1>
                 <TwitchLive handle={profile.profile.handle} />
               </div>
