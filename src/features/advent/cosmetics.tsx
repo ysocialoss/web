@@ -100,10 +100,19 @@ export function ChristmasBadgeArt({ className }: { className?: string }) {
   );
 }
 
-const FRAME = { width: 1810, height: 637, left: 178, right: 1632, top: 102 };
-const frameBox = FRAME.right - FRAME.left;
+const FRAME = { width: 1810, height: 637, left: 119, right: 1686, top: 76, inkLeft: 4, inkTop: 5 };
+const frameBanner = FRAME.right - FRAME.left;
+const frameReach = (FRAME.left - FRAME.inkLeft) / frameBanner;
 
 export const FRAME_SPACE = { side: "10%", top: "6%" };
+export const FRAME_RISE = `${((FRAME.top - FRAME.inkTop) / frameBanner) * 100}%`;
+
+export function frameRoom(padding: string) {
+  return {
+    marginTop: FRAME_RISE,
+    marginInline: `max(0px, calc((${frameReach * 100}% - ${padding}) / ${1 + 2 * frameReach}))`,
+  };
+}
 
 export function BannerFrame({ className }: { className?: string }) {
   return (
@@ -111,12 +120,13 @@ export function BannerFrame({ className }: { className?: string }) {
       src="/christmas-frame.png"
       alt=""
       aria-hidden="true"
+      data-banner-frame=""
       draggable={false}
-      className={cn("pointer-events-none absolute z-[5] h-auto max-w-none select-none", className)}
+      className={cn("sticker-lift pointer-events-none absolute z-[5] h-auto max-w-none select-none", className)}
       style={{
-        left: `${(-FRAME.left / frameBox) * 100}%`,
+        left: `${(-FRAME.left / frameBanner) * 100}%`,
         top: 0,
-        width: `${(FRAME.width / frameBox) * 100}%`,
+        width: `${(FRAME.width / frameBanner) * 100}%`,
         transform: `translateY(${(-FRAME.top / FRAME.height) * 100}%)`,
       }}
     />

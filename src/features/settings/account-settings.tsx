@@ -1,4 +1,4 @@
-import { BADGE_DAY, BannerFrame, FRAME_DAY, FRAME_SPACE, SNOW_DAY, useCosmetics } from "@/features/advent/cosmetics";
+import { BADGE_DAY, BannerFrame, FRAME_DAY, frameRoom, SNOW_DAY, useCosmetics } from "@/features/advent/cosmetics";
 import { setRewardEnabled, useRewards, type Reward } from "@/features/advent/advent-store";
 import { EVE_DAY, EveStarArt, eveStarShown, eveTierFor } from "@/features/advent/eve-star";
 import {
@@ -445,8 +445,8 @@ function SignedInSettings({
             {editable && (
               <>
                 <Section title="Account">
-                  <div className="overflow-hidden rounded-lg border bg-card text-card-foreground">
-                    <div className={`relative aspect-3/1 bg-linear-to-br from-muted to-muted/40${cosmetics.frame ? " rounded-xl" : ""}`} style={cosmetics.frame ? { marginInline: FRAME_SPACE.side, marginTop: FRAME_SPACE.top } : undefined}>
+                  <div className={`rounded-lg border bg-card text-card-foreground${cosmetics.frame ? " [--frame-pad:1rem] sm:[--frame-pad:2rem]" : " overflow-hidden"}`} style={cosmetics.frame ? frameRoom("var(--frame-pad)") : undefined}>
+                    <div className={`relative aspect-3/1 bg-linear-to-br from-muted to-muted/40${cosmetics.frame ? " rounded-xl" : ""}`}>
                       {user.bannerUrl && (
                         <BannerImage
                           src={gifMediaUrl(user.bannerUrl)}
@@ -473,7 +473,7 @@ function SignedInSettings({
                         }}
                       />
                     </div>
-                    <div className="px-4 pb-4 sm:px-5">
+                    <div className="relative z-10 px-4 pb-4 sm:px-5">
                       <div className="flex items-start justify-between gap-3">
                         <Tooltip>
                           <TooltipTrigger
@@ -510,7 +510,7 @@ function SignedInSettings({
                         <Button
                           size="sm"
                           variant="outline"
-                          className="mt-3"
+                          className={cosmetics.frame ? "mt-6" : "mt-3"}
                           aria-haspopup="dialog"
                           disabled={!profile}
                           onClick={() => edit("profile")}

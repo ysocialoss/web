@@ -28,7 +28,8 @@ export function fitCard(card: HTMLElement, size: string) {
 
 export function markClamped(card: HTMLElement) {
   for (const text of card.querySelectorAll<HTMLElement>(".sc-text, .sc-quote p")) {
-    text.toggleAttribute("data-clamped", text.scrollHeight > text.clientHeight + 1);
+    const slack = parseFloat(getComputedStyle(text).lineHeight) / 2 || 1;
+    text.toggleAttribute("data-clamped", text.scrollHeight > text.clientHeight + slack);
   }
 }
 
@@ -88,7 +89,7 @@ function Attachment({ post }: { post: Post }) {
     const { author, content } = quote.post;
     return (
       <div className="sc-quote">
-        <div className="sc-author"><span className="sc-avatar sc-initials">{author.displayName.slice(0, 1)}</span><span className="sc-who"><span className="sc-name">{author.displayName}</span><span className="sc-handle">@{author.handle}</span></span></div>
+        <div className="sc-author"><AuthorAvatar key={author.id} url={cardAvatarUrl(author)} name={author.displayName.trim() || author.handle} /><span className="sc-who"><span className="sc-name">{author.displayName.trim() || author.handle}</span><span className="sc-handle">@{author.handle}</span></span></div>
         <p>{content}</p>
       </div>
     );

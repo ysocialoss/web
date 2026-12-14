@@ -13,7 +13,10 @@ import { deckProgress, inlineFeatureAt, railStates } from "./landing-scroll";
 import "./sticker.css";
 import "./guest-landing.css";
 
-const echoLines = ["say why", "your feed your rules", "built with you", "say why"];
+const echoLines = ["say why", "your feed your rules", "built with you", "say why"].map((line) => {
+  const half = `${line} `.repeat(Math.ceil(64 / (line.length + 1)));
+  return half + half;
+});
 
 export function GuestLanding({ session, onLogoClick }: { session: Session | null; onLogoClick: MouseEventHandler<HTMLAnchorElement> }) {
   const feed = useFeed(session, undefined, true, undefined, undefined, undefined, "latest");
@@ -23,25 +26,33 @@ export function GuestLanding({ session, onLogoClick }: { session: Session | null
   const stage = useRef<HTMLElement>(null);
   const deck = useRef<HTMLDivElement>(null);
   const rails = useRef<(HTMLDivElement | null)[]>([]);
+  const hero = useRef<HTMLElement>(null);
+  const pointer = useRef({ frame: 0, x: 0, y: 0 });
 
   useEffect(() => {
     const page = root.current;
     const scroller = page?.closest<HTMLElement>(".content-scroll");
     if (!page || !scroller) return;
+    const tilting = pointer.current;
     const driven = [...page.querySelectorAll<HTMLElement>(".gl-hero, .gl-deck, .gl-dock")];
     let frame = 0;
+    let lastValue = "";
     const update = () => {
       frame = 0;
       const top = scroller.scrollTop;
       const height = scroller.clientHeight;
-      const progress = deckProgress(top, height);
-      const value = progress.toFixed(4);
-      driven.forEach((node) => node.style.setProperty("--gl-p", value));
-      header.current?.toggleAttribute("data-scrolled", top > 16);
-      deck.current?.toggleAttribute("data-flat", progress >= 1);
       const stageTop = stage.current
         ? stage.current.getBoundingClientRect().top - scroller.getBoundingClientRect().top + top
         : 0;
+      const progress = deckProgress(top, height);
+      const value = progress.toFixed(4);
+      if (value !== lastValue) {
+        lastValue = value;
+        driven.forEach((node) => node.style.setProperty("--gl-p", value));
+      }
+      header.current?.toggleAttribute("data-scrolled", top > 16);
+      deck.current?.toggleAttribute("data-flat", progress >= 1);
+      hero.current?.toggleAttribute("data-off", top > height * 1.2);
       rails.current.forEach((rail, side) => {
         if (!rail) return;
         const cards = [...rail.children] as HTMLElement[];
@@ -55,8 +66,10 @@ export function GuestLanding({ session, onLogoClick }: { session: Session | null
           lead: 0.55 - side * 0.45,
         });
         cards.forEach((card, index) => {
-          card.dataset.state = states[index];
-          card.inert = states[index] !== "in";
+          const state = states[index]!;
+          if (card.dataset.state === state) return;
+          card.dataset.state = state;
+          card.inert = state !== "in";
         });
       });
     };
@@ -68,17 +81,26 @@ export function GuestLanding({ session, onLogoClick }: { session: Session | null
     window.addEventListener("resize", schedule);
     return () => {
       cancelAnimationFrame(frame);
+      cancelAnimationFrame(tilting.frame);
       scroller.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
     };
   }, []);
 
   function tilt(event: PointerEvent<HTMLElement>) {
-    if (event.pointerType !== "mouse" || !root.current) return;
-    root.current.style.setProperty("--gl-mx", ((event.clientX / window.innerWidth) * 2 - 1).toFixed(3));
-    root.current.style.setProperty("--gl-my", ((event.clientY / window.innerHeight) * 2 - 1).toFixed(3));
+    if (event.pointerType !== "mouse") return;
+    const state = pointer.current;
+    state.x = (event.clientX / window.innerWidth) * 2 - 1;
+    state.y = (event.clientY / window.innerHeight) * 2 - 1;
+    if (state.frame) return;
+    state.frame = requestAnimationFrame(() => {
+      state.frame = 0;
+      hero.current?.querySelectorAll<HTMLElement>(".gl-hero-side").forEach((side) => {
+        side.style.setProperty("--gl-mx", state.x.toFixed(3));
+        side.style.setProperty("--gl-my", state.y.toFixed(3));
+      });
+    });
   }
-
 
   return (
     <div ref={root} className="gl">
@@ -101,9 +123,9 @@ export function GuestLanding({ session, onLogoClick }: { session: Session | null
         </div>
       </header>
 
-      <section className="gl-hero" onPointerMove={tilt} aria-labelledby="guest-title">
+      <section ref={hero} className="gl-hero" onPointerMove={tilt} aria-labelledby="guest-title">
         <div className="gl-echo" aria-hidden="true">
-          {echoLines.map((line, index) => <span key={index}>{`${line} `.repeat(8)}</span>)}
+          {echoLines.map((line, index) => <span key={index}>{line}</span>)}
         </div>
         <div className="gl-hero-copy">
           <h1 id="guest-title" className="gl-title" aria-label="Say why">

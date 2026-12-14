@@ -48,7 +48,7 @@ export function ProfileHoverLink({
         side="bottom"
         align="start"
         sideOffset={8}
-        className="w-80 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl bg-popover/95 p-0 shadow-xl ring-1 ring-foreground/10 backdrop-blur-xl"
+        className="w-80 max-w-[calc(100vw-1.5rem)] rounded-2xl bg-popover/95 p-0 shadow-xl ring-1 ring-foreground/10 backdrop-blur-xl"
       >
         <UserHoverCard handle={handle} />
       </HoverCardContent>

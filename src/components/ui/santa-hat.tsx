@@ -15,7 +15,7 @@ export function SantaHat() {
               alt=""
               draggable={false}
               className={cn(
-                "absolute top-[-72%] z-10 w-[63%] max-w-none select-none",
+                "sticker-lift absolute top-[-72%] z-10 w-[63%] max-w-none select-none",
                 hatSide === "left" ? "left-[-31%] rotate-[-28deg]" : "left-[68%] rotate-[28deg]",
               )}
             />
@@ -31,7 +31,7 @@ export function SantaHat() {
       alt=""
       aria-hidden="true"
       draggable={false}
-      className="pointer-events-none absolute top-[-44%] left-[50%] z-10 w-[85%] max-w-none rotate-[10deg] select-none"
+      className="sticker-lift pointer-events-none absolute top-[-44%] left-[50%] z-10 w-[85%] max-w-none rotate-[10deg] select-none"
     />
   );
 }

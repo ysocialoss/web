@@ -1,4 +1,4 @@
-import { BannerFrame, FRAME_SPACE, useCosmetics } from "@/features/advent/cosmetics";
+import { BannerFrame, useCosmetics } from "@/features/advent/cosmetics";
 import { useState } from "react";
 import { Link } from "react-router";
 import { format } from "date-fns";
@@ -87,8 +87,8 @@ function UserCardBody({ card }: { card: ProfileCard }) {
 
   return (
     <div className="relative">
-      <div className="relative" style={cosmetics.frame ? { margin: `${FRAME_SPACE.top} ${FRAME_SPACE.side} 0` } : undefined}>
-      <div className={`relative aspect-[3.4/1] overflow-hidden bg-linear-to-br from-mention/40 via-mention-surface to-muted${cosmetics.frame ? " rounded-xl" : ""}`}>
+      <div className="relative">
+      <div className={`relative aspect-[3.4/1] overflow-hidden rounded-t-2xl bg-linear-to-br from-mention/40 via-mention-surface to-muted${cosmetics.frame ? " rounded-b-xl" : ""}`}>
         {profile.bannerUrl ? (
           <BannerImage
             src={gifMediaUrl(profile.bannerUrl)}

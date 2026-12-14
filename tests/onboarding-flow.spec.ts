@@ -63,18 +63,14 @@ test("onboarding is one page that saves the feed choice and goes straight to the
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByRole("button", { name: "he/him" }).click();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Your feed, your call" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "It's your feed" })).toBeVisible();
   await expect(page.getByText("Track you outside ysocial")).toBeVisible();
-  await page.getByRole("button", { name: /Keep it simple/ }).dblclick();
-  await expect(page.getByRole("group", { name: "Keep it simple?" })).toBeFocused();
-  await expect(page.locator(".ap-choice")).toHaveAttribute("inert", "");
-  await page.getByRole("button", { name: "Cancel", exact: true }).click();
-  await expect(page.getByRole("button", { name: /Keep it simple/ })).toBeFocused();
-  await expect(page.locator(".ap-confirm")).toHaveAttribute("inert", "");
-  await page.getByRole("button", { name: /Tune it for me/ }).click();
-  await expect(page.getByRole("group", { name: "Tune it for me?" })).toBeVisible();
+  await expect(page.getByRole("radio", { name: /Tune it for me/ })).toBeChecked();
+  await page.getByRole("radio", { name: /Keep it simple/ }).click();
+  await expect(page.getByRole("radio", { name: /Keep it simple/ })).toBeChecked();
+  await page.getByRole("radio", { name: /Tune it for me/ }).click();
   expect(created).toEqual([]);
-  await page.getByRole("button", { name: "Confirm", exact: true }).click();
+  await page.getByRole("button", { name: "Finish", exact: true }).click();
 
   await page.waitForURL((url) => url.pathname === "/");
   expect(created).toEqual([{ handle: "dustson", pronouns: "he/him", displayName: "Dust", acceptTerms: true, ageConfirmed: true }]);

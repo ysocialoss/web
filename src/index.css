@@ -164,6 +164,25 @@
   70% { transform: scale(0.92); }
   100% { transform: scale(1); }
 }
+:root {
+  --sticker-drop-near: rgb(0 0 0 / 0.16);
+  --sticker-drop-far: rgb(0 0 0 / 0.18);
+  --sticker-drop: drop-shadow(0 0.1rem 0.12rem var(--sticker-drop-near)) drop-shadow(0 0.4rem 0.6rem var(--sticker-drop-far));
+  --sticker-box-drop: 0 0.1rem 0.15rem var(--sticker-drop-near), 0 0.45rem 0.9rem -0.1rem var(--sticker-drop-far);
+}
+:root.dark {
+  --sticker-drop-near: rgb(0 0 0 / 0.9);
+  --sticker-drop-far: rgb(0 0 0 / 0.85);
+}
+.sticker-lift {
+  filter: var(--sticker-drop);
+}
+.event-art-float {
+  animation: event-art-float 5s ease-in-out infinite;
+}
+@keyframes event-art-float {
+  50% { transform: translateY(-12px) rotate(5deg); }
+}
 @keyframes advent-float {
   0%, 100% { transform: translateY(0) rotate(0deg); }
   50% { transform: translateY(-4px) rotate(-1.5deg); }

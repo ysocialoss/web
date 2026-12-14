@@ -39,7 +39,7 @@
   color: var(--sticker-forest);
   font: 750 1rem/1 var(--sticker-display);
   white-space: nowrap;
-  box-shadow: 0 0.6rem 1.4rem -0.4rem rgb(0 0 0 / 0.35);
+  box-shadow: var(--sticker-box-drop);
   rotate: -2deg;
   cursor: pointer;
   transition: transform 300ms var(--sticker-spring);
@@ -57,7 +57,7 @@
   aspect-ratio: 115.63 / 73.45;
   filter:
     drop-shadow(0 2px 0 #e6e6e3) drop-shadow(0 2px 0 #e6e6e3) drop-shadow(0 2px 0 #c9c9c4)
-    drop-shadow(0 0.9rem 1rem rgb(0 0 0 / 0.3));
+    var(--sticker-drop);
 }
 .sticker-hat::before, .sticker-hat::after { content: ""; position: absolute; inset: 0; }
 .sticker-hat::before { background: var(--sticker-cut); mask: url(/share/hat-outline.svg) center / contain no-repeat; }
@@ -71,7 +71,7 @@
   font: 900 1.25rem/0.95 var(--sticker-display);
   letter-spacing: -0.02em;
   white-space: nowrap;
-  box-shadow: 0 1rem 1.6rem -0.6rem rgb(0 0 0 / 0.4);
+  box-shadow: 0 2px 0 #c9c9c4, var(--sticker-box-drop);
 }
 .sticker-tag svg { width: 1.15em; height: 1.15em; flex: none; }
 .sticker-tag[data-tone="white"] { --sticker-fill: var(--sticker-cut); padding: 0.8rem 1.1rem; border-radius: 0.9rem; color: var(--sticker-ink); }

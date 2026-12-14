@@ -79,7 +79,7 @@ export function PostText({
     if (!collapsible || !caption) return;
     const observer = new ResizeObserver(() => {
       const lineHeight = Number.parseFloat(getComputedStyle(caption).lineHeight);
-      const height = Math.ceil(caption.getBoundingClientRect().height);
+      const height = caption.offsetHeight;
       flushSync(() =>
         setOverflowHeight(height > lineHeight * previewLines + 1 ? height : 0),
       );

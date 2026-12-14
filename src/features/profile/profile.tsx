@@ -518,7 +518,7 @@ export function ProfilePage({
         <>
           <div className="relative">
           {cosmetics.snow && <ProfileSnow className="-top-14 [mask-image:linear-gradient(to_bottom,black_85%,transparent)]" />}
-          <div className={cn("relative mb-12 aspect-3/1 rounded-xl bg-linear-to-br from-muted to-muted/40", cosmetics.frame && "mt-8 max-sm:mx-7")}>
+          <div className={cn("relative mb-12 aspect-3/1 rounded-xl bg-linear-to-br from-muted to-muted/40", cosmetics.frame && "mt-8")}>
             {profile.profile.bannerUrl && (
               <BannerImage
                 src={gifMediaUrl(profile.profile.bannerUrl)}
