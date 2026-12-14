@@ -526,7 +526,7 @@ export function ProfilePage({
                 alt={`${profile.profile.displayName}'s banner`}
               />
             )}
-            {cosmetics.frame && <BannerFrame fit="outside" />}
+            {cosmetics.frame && <BannerFrame />}
             {canEditProfile && (
               <BannerEditor
                 bannerUrl={profile.profile.bannerUrl}

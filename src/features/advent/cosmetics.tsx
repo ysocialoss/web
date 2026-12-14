@@ -100,28 +100,21 @@ export function ChristmasBadgeArt({ className }: { className?: string }) {
   );
 }
 
-const FRAME = { width: 1810, height: 637, left: 178, right: 1632, top: 102 };
-type FrameFit = "outside" | "edge";
-const fitInset: Record<FrameFit, number> = { outside: 0, edge: 0.5 };
-
-function frameGeometry(fit: FrameFit) {
-  const out = 1 - fitInset[fit];
-  const side = FRAME.left * out;
-  const top = FRAME.top * out;
-  const banner = FRAME.right - FRAME.left + 2 * FRAME.left * fitInset[fit];
-  return { side, top, banner };
-}
+const FRAME = { width: 1810, height: 637, left: 119, right: 1686, top: 76, inkLeft: 4, inkTop: 5 };
+const frameBanner = FRAME.right - FRAME.left;
+const frameReach = (FRAME.left - FRAME.inkLeft) / frameBanner;
 
 export const FRAME_SPACE = { side: "10%", top: "6%" };
+export const FRAME_RISE = `${((FRAME.top - FRAME.inkTop) / frameBanner) * 100}%`;
 
-export function frameOverhang(fit: FrameFit = "edge") {
-  const { top, banner } = frameGeometry(fit);
-  return `${(top / banner) * 100}%`;
+export function frameRoom(padding: string) {
+  return {
+    marginTop: FRAME_RISE,
+    marginInline: `max(0px, calc((${frameReach * 100}% - ${padding}) / ${1 + 2 * frameReach}))`,
+  };
 }
 
-
-export function BannerFrame({ className, fit = "edge" }: { className?: string; fit?: FrameFit }) {
-  const { side, top, banner } = frameGeometry(fit);
+export function BannerFrame({ className }: { className?: string }) {
   return (
     <img
       src="/christmas-frame.png"
@@ -131,10 +124,10 @@ export function BannerFrame({ className, fit = "edge" }: { className?: string; f
       draggable={false}
       className={cn("sticker-lift pointer-events-none absolute z-[5] h-auto max-w-none select-none", className)}
       style={{
-        left: `${(-side / banner) * 100}%`,
+        left: `${(-FRAME.left / frameBanner) * 100}%`,
         top: 0,
-        width: `${(FRAME.width / banner) * 100}%`,
-        transform: `translateY(${(-top / FRAME.height) * 100}%)`,
+        width: `${(FRAME.width / frameBanner) * 100}%`,
+        transform: `translateY(${(-FRAME.top / FRAME.height) * 100}%)`,
       }}
     />
   );

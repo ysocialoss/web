@@ -21,7 +21,7 @@ export function AccountSidebar({ auth }: { auth: AuthState }) {
             : "Trending topics"
       }
       aria-busy={session === null}
-      className="hidden min-h-0 min-w-0 flex-col overflow-x-visible overflow-y-clip p-1 pt-4 md:flex md:pt-6 lg:p-3 lg:pt-6 has-[[data-banner-frame]]:pr-[5.5%]"
+      className="hidden min-h-0 min-w-0 flex-col overflow-x-visible overflow-y-clip p-1 pt-4 md:flex md:pt-6 lg:p-3 lg:pt-6 has-[[data-banner-frame]]:pr-[7.5%]"
     >
       {session === null && (
         <div className="hidden lg:block">
