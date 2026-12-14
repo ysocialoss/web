@@ -205,19 +205,20 @@ function Sticker({
   }, [pops]);
   return (
     <m.div style={reduced ? undefined : { x, y }} className={cn("absolute", className)}>
-      <m.div
-        role="presentation"
-        className="relative size-full cursor-pointer select-none"
-        initial={{ rotate: tilt }}
-        animate={reduced ? { rotate: tilt } : { y: [0, -12, 0], rotate: [tilt, tilt + 5, tilt] }}
-        transition={reduced ? undefined : { duration: float, repeat: Infinity, ease: "easeInOut" }}
-        whileHover={reduced ? undefined : { scale: 1.14, rotate: tilt - 8 }}
-        whileTap={reduced ? undefined : { scale: 0.82, rotate: tilt + 40 }}
-        onTap={() => setPops((count) => count + 1)}
-      >
-        <EventSticker kind={kind} />
-        {pops > 0 && <Burst key={pops} id={pops} />}
-      </m.div>
+      <div className="event-art-float size-full" style={{ animationDuration: `${float}s` }}>
+        <m.div
+          role="presentation"
+          className="relative size-full cursor-pointer select-none"
+          initial={{ rotate: tilt }}
+          animate={{ rotate: tilt, scale: 1 }}
+          whileHover={reduced ? undefined : { scale: 1.14, rotate: tilt - 8 }}
+          whileTap={reduced ? undefined : { scale: 0.82, rotate: tilt + 40 }}
+          onTap={() => setPops((count) => count + 1)}
+        >
+          <EventSticker kind={kind} />
+          {pops > 0 && <Burst key={pops} id={pops} />}
+        </m.div>
+      </div>
     </m.div>
   );
 }

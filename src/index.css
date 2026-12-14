@@ -164,6 +164,12 @@
   70% { transform: scale(0.92); }
   100% { transform: scale(1); }
 }
+.event-art-float {
+  animation: event-art-float 5s ease-in-out infinite;
+}
+@keyframes event-art-float {
+  50% { transform: translateY(-12px) rotate(5deg); }
+}
 @keyframes advent-float {
   0%, 100% { transform: translateY(0) rotate(0deg); }
   50% { transform: translateY(-4px) rotate(-1.5deg); }
