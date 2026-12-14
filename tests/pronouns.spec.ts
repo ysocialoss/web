@@ -210,6 +210,7 @@ test("onboarding and profile editing save suggested and custom pronouns", async 
   await next.click();
   await expect(page.getByRole("heading", { name: "Your feed, your call" })).toBeVisible();
   await page.getByRole("button", { name: /Keep it simple/ }).click();
+  await page.getByRole("button", { name: "Confirm", exact: true }).click();
   await expect.poll(() => profileCreations).toBe(1);
   await page.waitForURL((url) => url.pathname === "/");
 
