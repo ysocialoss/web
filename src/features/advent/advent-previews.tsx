@@ -192,7 +192,7 @@ function FramePreview({ viewer }: { viewer: Viewer }) {
           viewer={viewer}
           className="absolute inset-0 rounded-xl"
         />
-        <BannerFrame />
+        <BannerFrame fit="outside" />
       </div>
     </div>
   );

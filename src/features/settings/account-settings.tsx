@@ -1,4 +1,4 @@
-import { BADGE_DAY, BannerFrame, FRAME_DAY, FRAME_OVERHANG, SNOW_DAY, useCosmetics } from "@/features/advent/cosmetics";
+import { BADGE_DAY, BannerFrame, FRAME_DAY, frameOverhang, SNOW_DAY, useCosmetics } from "@/features/advent/cosmetics";
 import { setRewardEnabled, useRewards, type Reward } from "@/features/advent/advent-store";
 import { EVE_DAY, EveStarArt, eveStarShown, eveTierFor } from "@/features/advent/eve-star";
 import {
@@ -445,7 +445,7 @@ function SignedInSettings({
             {editable && (
               <>
                 <Section title="Account">
-                  <div className={`rounded-lg border bg-card text-card-foreground${cosmetics.frame ? "" : " overflow-hidden"}`} style={cosmetics.frame ? { marginTop: FRAME_OVERHANG } : undefined}>
+                  <div className={`rounded-lg border bg-card text-card-foreground${cosmetics.frame ? "" : " overflow-hidden"}`} style={cosmetics.frame ? { marginTop: frameOverhang() } : undefined}>
                     <div className={`relative aspect-3/1 bg-linear-to-br from-muted to-muted/40${cosmetics.frame ? " rounded-xl" : ""}`}>
                       {user.bannerUrl && (
                         <BannerImage
@@ -510,7 +510,7 @@ function SignedInSettings({
                         <Button
                           size="sm"
                           variant="outline"
-                          className="mt-3"
+                          className={cosmetics.frame ? "mt-6" : "mt-3"}
                           aria-haspopup="dialog"
                           disabled={!profile}
                           onClick={() => edit("profile")}

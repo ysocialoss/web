@@ -101,12 +101,32 @@ export function ChristmasBadgeArt({ className }: { className?: string }) {
 }
 
 const FRAME = { width: 1810, height: 637, left: 178, right: 1632, top: 102 };
-const frameBox = FRAME.right - FRAME.left;
+type FrameFit = "outside" | "edge";
+const fitInset: Record<FrameFit, number> = { outside: 0, edge: 0.5 };
+
+function frameGeometry(fit: FrameFit) {
+  const out = 1 - fitInset[fit];
+  const side = FRAME.left * out;
+  const top = FRAME.top * out;
+  const banner = FRAME.right - FRAME.left + 2 * FRAME.left * fitInset[fit];
+  return { side, top, banner };
+}
 
 export const FRAME_SPACE = { side: "10%", top: "6%" };
-export const FRAME_OVERHANG = `${(FRAME.top / frameBox) * 100}%`;
 
-export function BannerFrame({ className }: { className?: string }) {
+export function frameOverhang(fit: FrameFit = "edge") {
+  const { top, banner } = frameGeometry(fit);
+  return `${(top / banner) * 100}%`;
+}
+
+export function frameRoom(fit: FrameFit = "edge") {
+  const { side, top, banner } = frameGeometry(fit);
+  const outer = banner + 2 * side;
+  return { marginInline: `${(side / outer) * 100}%`, marginTop: `${(top / outer) * 100}%` };
+}
+
+export function BannerFrame({ className, fit = "edge" }: { className?: string; fit?: FrameFit }) {
+  const { side, top, banner } = frameGeometry(fit);
   return (
     <img
       src="/christmas-frame.png"
@@ -115,10 +135,10 @@ export function BannerFrame({ className }: { className?: string }) {
       draggable={false}
       className={cn("sticker-lift pointer-events-none absolute z-[5] h-auto max-w-none select-none", className)}
       style={{
-        left: `${(-FRAME.left / frameBox) * 100}%`,
+        left: `${(-side / banner) * 100}%`,
         top: 0,
-        width: `${(FRAME.width / frameBox) * 100}%`,
-        transform: `translateY(${(-FRAME.top / FRAME.height) * 100}%)`,
+        width: `${(FRAME.width / banner) * 100}%`,
+        transform: `translateY(${(-top / FRAME.height) * 100}%)`,
       }}
     />
   );
