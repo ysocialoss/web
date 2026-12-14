@@ -104,6 +104,7 @@ const FRAME = { width: 1810, height: 637, left: 178, right: 1632, top: 102 };
 const frameBox = FRAME.right - FRAME.left;
 
 export const FRAME_SPACE = { side: "10%", top: "6%" };
+export const FRAME_OVERHANG = `${(FRAME.top / frameBox) * 100}%`;
 
 export function BannerFrame({ className }: { className?: string }) {
   return (
