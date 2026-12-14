@@ -90,7 +90,7 @@
 .ap-steps:has(li:nth-child(4)) li:not([aria-current="step"]) .ap-step-label { display: none; }
 
 .ap-flag { display: flex; align-items: center; gap: 0.5rem; margin: 0 0 1rem; font-size: 0.88rem; font-weight: 600; color: var(--muted-foreground); }
-.ap-avatar { width: 3.4rem; aspect-ratio: 1; flex: none; border-radius: 50%; border: 3px solid var(--sticker-cut); background: var(--muted); object-fit: cover; box-shadow: 0 0.5rem 1rem -0.3rem rgb(0 0 0 / 0.4); rotate: -6deg; }
+.ap-avatar { width: 3.4rem; aspect-ratio: 1; flex: none; border-radius: 50%; border: 3px solid var(--sticker-cut); background: var(--muted); object-fit: cover; box-shadow: var(--sticker-box-drop); rotate: -6deg; }
 .ap-flag .ap-avatar { width: 1.6rem; border-width: 2px; rotate: 0deg; box-shadow: none; }
 .ap-inviter { display: flex; align-items: center; gap: 0.8rem; margin: 0 0 1.2rem; }
 .ap-inviter-copy { display: grid; line-height: 1.25; }
@@ -141,7 +141,7 @@
 .ap-choice b { display: flex; align-items: center; gap: 0.45rem; font: 800 1.1rem/1.1 var(--sticker-display); }
 .ap-choice b svg { width: 1.1rem; height: 1.1rem; flex: none; }
 .ap-choice span { font-size: 0.82rem; color: var(--muted-foreground); }
-.ap-choice button[aria-checked="true"] { --sticker-fill: var(--sticker-brand); --sticker-cut-w: 3px; background: linear-gradient(var(--sticker-fill), var(--sticker-fill)) padding-box, linear-gradient(var(--sticker-cut), var(--sticker-cut)) border-box; border: var(--sticker-cut-w) solid transparent; color: var(--sticker-forest); box-shadow: 0 0.7rem 1.4rem -0.5rem rgb(0 0 0 / 0.35); }
+.ap-choice button[aria-checked="true"] { --sticker-fill: var(--sticker-brand); --sticker-cut-w: 3px; background: linear-gradient(var(--sticker-fill), var(--sticker-fill)) padding-box, linear-gradient(var(--sticker-cut), var(--sticker-cut)) border-box; border: var(--sticker-cut-w) solid transparent; color: var(--sticker-forest); box-shadow: var(--sticker-box-drop); }
 .ap-choice button[aria-checked="true"] span { color: color-mix(in oklab, var(--sticker-forest) 75%, transparent); }
 
 .ap-nav { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; margin: 1.8rem 0 0; }
