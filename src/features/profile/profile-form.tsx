@@ -76,7 +76,10 @@ export function ProfileForm({
   const [error, setError] = useState("");
   const changes = profileChanges(baseline, draft);
   const changed = Object.keys(changes).length > 0;
-  const nameProblem = displayNameProblem(draft.displayName);
+  const nameProblem =
+    draft.displayName === baseline.displayName
+      ? ""
+      : displayNameProblem(draft.displayName);
   const availability = useHandleAvailability(draft.handle, baseline.handle);
   const handleBlocked =
     availability === "taken" ||
